@@ -26,8 +26,11 @@
 // Nothing here is adopted and no constant is changed. It reports how large a
 // change each key can see.
 
-import { loadPayload, loadViewer as load, loadKey, grade, patchConstant, skippingListed }
-  from "../similarity_harness/harness.mjs";
+import { loadPayload, loadViewer as load, loadKey, grade, patchConstant, skippingListed,
+  memoised, catalogue, describeCatalogue } from "../similarity_harness/harness.mjs";
+import { mulberry32, mean, bootstrap, holm, pairedCell, reciprocalRanks as rr,
+  detectable, questionsNeeded, median, signed as f, SETTINGS, SMALL_SETTINGS }
+  from "../similarity_harness/paired.mjs";
 
 const argv = process.argv.slice(2);
 const bAt = argv.indexOf("--b");
@@ -36,69 +39,25 @@ const B = bAt >= 0 ? Number(argv[bAt + 1]) : 10000;
 // out, as the floor test grades: no class key can label them, so as built
 // each one ranked above a classmate is a miss however apt.
 const skipListed = argv.includes("--skip-listed");
-const loadViewer = (data, patch) => (skipListed ? skippingListed(load(data, patch)) : load(data, patch));
+const loadViewer = (data, patch) =>
+  memoised(skipListed ? skippingListed(load(data, patch)) : load(data, patch));
 
-const KEY_NAMES = ["atc", "atc-repaired", "mesh", "epc", "pe", "onsides", "onsides-all"];
-const SETTINGS = [
-  ["opposed_pair_factor", 1.0, "D15 off (OPPOSED_PAIR_FACTOR 1.0)"],
-  ["evidence_curated", 1.0, "curated-only 0.75 -> 1.0"],
-  ["evidence_multi", 0.75, "replicated-only 0.9 -> 0.75"],
-  ["target_weight_broad", 1.0, "family weight 0.5 -> 1.0"],
-  ["evidence_preliminary", 0.25, "Preliminary 0.5 -> 0.25"],
-  ["species_exponent", 0.75, "SPECIES_EXPONENT 0.5 -> 0.75"],
-];
+export const KEY_NAMES = ["atc", "atc-repaired", "mesh", "epc", "pe", "onsides", "onsides-all"];
 
-// A seeded generator, so two runs print the same intervals.
-function mulberry32(seed) {
-  return function () {
-    seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+/**
+ * Each key's resolution: the median spread of per-question changes under the
+ * five small settings, and the smallest paired change that spread lets the
+ * key detect at 5% with 80% power. `cells` are pairedCell results carrying
+ * `key` and `label`.
+ */
+export function resolutionOf(cells, keyName) {
+  const small = new Set(SMALL_SETTINGS.map((s) => s[2]));
+  const mine = cells.filter((c) => c.key === keyName && small.has(c.label));
+  const sdev = median(mine.map((c) => c.sd));
+  const n = mine[0].n;
+  return { key: keyName, n, sd: sdev, detectable: detectable(sdev, n),
+           needed_for_0_004: questionsNeeded(sdev, 0.004) };
 }
-
-const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
-const quantile = (sorted, q) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(q * sorted.length)))];
-
-/** 95% interval of the mean of `groups` (arrays of deltas), resampling groups. */
-function bootstrap(groups, rand) {
-  const n = groups.length;
-  const sums = groups.map((g) => g.reduce((a, b) => a + b, 0));
-  const sizes = groups.map((g) => g.length);
-  const out = new Float64Array(B);
-  for (let b = 0; b < B; b++) {
-    let s = 0, c = 0;
-    for (let i = 0; i < n; i++) {
-      const j = Math.floor(rand() * n);
-      s += sums[j]; c += sizes[j];
-    }
-    out[b] = s / c;
-  }
-  const sorted = Array.from(out).sort((a, b) => a - b);
-  return [quantile(sorted, 0.025), quantile(sorted, 0.975)];
-}
-
-/** Two-sided sign-flip randomisation p-value for the mean of paired deltas. */
-function signFlip(deltas, rand) {
-  const obs = Math.abs(mean(deltas));
-  if (obs === 0) return 1;
-  let hit = 0;
-  for (let b = 0; b < B; b++) {
-    let s = 0;
-    for (const d of deltas) s += rand() < 0.5 ? d : -d;
-    if (Math.abs(s / deltas.length) >= obs - 1e-15) hit++;
-  }
-  return (hit + 1) / (B + 1);
-}
-
-/** Each question's first class that has a classmate, or null for the label key. */
-function clusterOf(key, id) {
-  const cs = [...(key.classesOf.get(id) || [])].filter((c) => key.members.has(c)).sort();
-  return cs.length ? cs[0] : null;
-}
-
-const rr = (g) => new Map([...g.ranks].map(([id, r]) => [id, 1 / r.rank]));
 
 async function main() {
   const data = loadPayload();
@@ -110,12 +69,13 @@ async function main() {
 
   console.log(`Can each key see the sweep's changes? Paired over questions, B = ${B}` +
     (skipListed ? ", listed entries skipped" : ""));
+  console.log(describeCatalogue(catalogue(data), skipListed));
   console.log("=".repeat(100));
   console.log("Baseline MRR with a 95% bootstrap interval over questions:");
   const rand0 = mulberry32(1);
   for (const k of KEY_NAMES) {
     const v = [...baseRR[k].values()];
-    const [lo, hi] = bootstrap(v.map((x) => [x]), rand0);
+    const [lo, hi] = bootstrap(v.map((x) => [x]), rand0, B);
     console.log(`  ${k.padEnd(13)} n ${String(v.length).padStart(4)}   MRR ${mean(v).toFixed(4)}` +
       `   [${lo.toFixed(4)}, ${hi.toFixed(4)}]   half-width ${((hi - lo) / 2).toFixed(4)}`);
   }
@@ -124,42 +84,13 @@ async function main() {
   for (const [name, value, label] of SETTINGS) {
     const viewer = loadViewer(data, patchConstant(name, value));
     for (const k of KEY_NAMES) {
-      const after = rr(grade(viewer, keys[k]));
-      const ids = [...baseRR[k].keys()];
-      if (ids.length !== after.size || ids.some((id) => !after.has(id))) {
-        throw new Error(`${label} under ${k}: the scoreable set moved; the deltas would not be paired`);
-      }
-      const deltas = ids.map((id) => after.get(id) - baseRR[k].get(id));
-      const rand = mulberry32(7);
-      const ci = bootstrap(deltas.map((d) => [d]), rand);
-      let ciClass = null;
-      if (keys[k].members.size) {
-        const by = new Map();
-        ids.forEach((id, i) => {
-          const c = clusterOf(keys[k], id) ?? `self:${id}`;
-          if (!by.has(c)) by.set(c, []);
-          by.get(c).push(deltas[i]);
-        });
-        ciClass = bootstrap([...by.values()], rand);
-      }
-      cells.push({
-        label, key: k, n: deltas.length, delta: mean(deltas), ci, ciClass,
-        sd: Math.sqrt(deltas.reduce((a, d) => a + (d - mean(deltas)) ** 2, 0) / (deltas.length - 1)),
-        up: deltas.filter((d) => d > 0).length, down: deltas.filter((d) => d < 0).length,
-        p: signFlip(deltas, rand),
-      });
+      const cell = pairedCell(baseRR[k], rr(grade(viewer, keys[k])), keys[k],
+        { B, label: `${label} under ${k}` });
+      cells.push({ label, key: k, ...cell });
     }
   }
-
-  // Holm: sort by p, compare the i-th smallest with alpha / (m - i), stop at
-  // the first that fails.
+  holm(cells);
   const m = cells.length;
-  const order = [...cells].sort((a, b) => a.p - b.p);
-  let stillRejecting = true;
-  order.forEach((c, i) => {
-    stillRejecting = stillRejecting && c.p <= 0.05 / (m - i);
-    c.holm = stillRejecting;
-  });
 
   for (const [, , label] of SETTINGS) {
     console.log("");
@@ -167,7 +98,6 @@ async function main() {
     console.log("-".repeat(100));
     console.log("  key              n    dMRR   95% (questions)      95% (classes)      better worse      p  Holm");
     for (const c of cells.filter((x) => x.label === label)) {
-      const f = (x) => (x >= 0 ? "+" : "") + x.toFixed(4);
       const iv = (r) => (r ? `[${f(r[0])}, ${f(r[1])}]` : "-").padEnd(19);
       console.log(`  ${c.key.padEnd(13)} ${String(c.n).padStart(4)}  ${f(c.delta)}  ${iv(c.ci)} ${iv(c.ciClass)}` +
         `${String(c.up).padStart(6)} ${String(c.down).padStart(5)}  ${c.p.toFixed(4)}  ${c.holm ? "yes" : "no"}`);
@@ -184,11 +114,9 @@ async function main() {
   console.log("Smallest change each key can detect (5%, 80% power), from the per-question");
   console.log("spread under the five settings other than D15:");
   for (const k of KEY_NAMES) {
-    const sds = cells.filter((c) => c.key === k && !c.label.startsWith("D15")).map((c) => c.sd).sort((a, b) => a - b);
-    const sd = sds[Math.floor(sds.length / 2)];
-    const n = cells.find((c) => c.key === k).n;
-    console.log(`  ${k.padEnd(13)} median sd ${sd.toFixed(4)}   detectable ${(2.8 * sd / Math.sqrt(n)).toFixed(4)}` +
-      `   questions needed for 0.004: ${Math.round(7.84 * (sd / 0.004) ** 2)}`);
+    const r = resolutionOf(cells, k);
+    console.log(`  ${k.padEnd(13)} median sd ${r.sd.toFixed(4)}   detectable ${r.detectable.toFixed(4)}` +
+      `   questions needed for 0.004: ${r.needed_for_0_004}`);
   }
 
   console.log("");
@@ -200,4 +128,4 @@ async function main() {
     `${cells.filter((c) => c.ciClass).length} class-key cells still do when whole classes are resampled.`);
 }
 
-main();
+if (import.meta.url === `file://${process.argv[1]}`) main();

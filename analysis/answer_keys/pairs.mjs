@@ -132,6 +132,34 @@ export function gradePairs(spec, rankIn, keep = () => true) {
   return { summary, rows };
 }
 
+/** The pairs file, validated against the catalogue; throws when it does not validate. */
+export function loadPairs(data) {
+  const spec = JSON.parse(readFileSync(PAIRS, "utf8"));
+  const F = data.fields.molecules;
+  const cI = F.indexOf("chembl_id"), nI = F.indexOf("name");
+  const str = (x) => (typeof x === "number" ? data.strings[x] : x);
+  const catalogue = new Map(data.molecules.map((r) => [str(r[cI]), str(r[nI])]));
+  const problems = validate(spec, catalogue);
+  if (problems.length) {
+    throw new HarnessError("pairs.json does not validate:\n  " + problems.join("\n  "));
+  }
+  return { spec, catalogue };
+}
+
+/** `rankIn(query, other)` over a viewer's lists, by ChEMBL id, each list computed once. */
+export function rankerFor(data, viewer) {
+  const F = data.fields.molecules;
+  const idI = F.indexOf("id"), cI = F.indexOf("chembl_id");
+  const str = (x) => (typeof x === "number" ? data.strings[x] : x);
+  const byChembl = new Map(data.molecules.map((r) => [str(r[cI]), r[idI]]));
+  const lists = new Map();
+  return (q, m) => {
+    const qi = byChembl.get(q), mi = byChembl.get(m);
+    if (!lists.has(qi)) lists.set(qi, viewer.sharedTargets(qi).map((r) => r.molecule.id));
+    return lists.get(qi).indexOf(mi) + 1;
+  };
+}
+
 function report(title, s, k) {
   console.log(title);
   const p = s.positive, n = s.negative, o = s.opposite;
@@ -147,17 +175,8 @@ function report(title, s, k) {
 
 async function main() {
   const argv = process.argv.slice(2);
-  const spec = JSON.parse(readFileSync(PAIRS, "utf8"));
   const data = loadPayload();
-  const F = data.fields.molecules;
-  const idI = F.indexOf("id"), cI = F.indexOf("chembl_id"), nI = F.indexOf("name");
-  const str = (x) => (typeof x === "number" ? data.strings[x] : x);
-  const byChembl = new Map(data.molecules.map((r) => [str(r[cI]), r[idI]]));
-  const catalogue = new Map(data.molecules.map((r) => [str(r[cI]), str(r[nI])]));
-  const problems = validate(spec, catalogue);
-  if (problems.length) {
-    throw new HarnessError("pairs.json does not validate:\n  " + problems.join("\n  "));
-  }
+  const { spec, catalogue } = loadPairs(data);
   const counts = Object.fromEntries(KINDS.map((x) => [x, spec.pairs.filter((p) => p.kind === x).length]));
   if (!argv.includes("--json")) console.log(`Pre-registered pairwise key v${spec.version}, frozen ${spec.frozen}: ` +
     `${spec.pairs.length} pairs (${KINDS.map((x) => `${counts[x]} ${x}`).join(", ")}), ` +
@@ -167,13 +186,7 @@ async function main() {
     return;
   }
 
-  const viewer = loadViewer(data);
-  const lists = new Map();
-  const rankIn = (q, m) => {
-    const qi = byChembl.get(q), mi = byChembl.get(m);
-    if (!lists.has(qi)) lists.set(qi, viewer.sharedTargets(qi).map((r) => r.molecule.id));
-    return lists.get(qi).indexOf(mi) + 1;
-  };
+  const rankIn = rankerFor(data, loadViewer(data));
   const k = spec.rules.top_k;
   const all = gradePairs(spec, rankIn);
   if (argv.includes("--json")) {

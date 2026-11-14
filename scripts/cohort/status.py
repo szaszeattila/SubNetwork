@@ -324,8 +324,11 @@ def suite_figures() -> dict:
     # to run, and it picks this file up -- so a total here that left it out
     # would be a figure the documented command contradicts, which is precisely
     # the drift this module exists to stop.
-    harness = (node_test_count("tests/similarity_harness.test.mjs")
-               + node_test_count("tests/pairs_key.test.mjs"))
+    # The rest of what that command runs - the harness, the pairwise key and
+    # the adoption rule's suites - is the whole run less the two viewer
+    # globs, so a new file is counted the day it lands rather than when
+    # someone remembers to name it here (adoption_rule.test.mjs was not).
+    harness = node_test_count("tests/*.test.mjs") - cohort - legacy
     return {
         "python_tests": python_test_count(),
         "viewer_cohort_tests": cohort,
@@ -376,7 +379,22 @@ def harness_figures() -> dict:
     # pairwise key (step 4), read by its own script since no --key loads it.
     ons = run("--key", "onsides")
     pairs = run(script="analysis/answer_keys/pairs.mjs")
+    # What each grade can decide, stated beside it as coverage is
+    # (docs/ANSWER-KEYS-REVIEW.md §7, step 1): the smallest paired change in
+    # MRR each key can detect, from five settings of the score (~70 s).
+    res = run(script="analysis/answer_keys/resolution.mjs")["keys"]
+    rule = json.loads(
+        (common.ROOT / "analysis" / "answer_keys" / "adoption_rule.json").read_text(encoding="utf-8"))
     return {
+        "rule_version": rule["version"],
+        "sim_resolution": res["atc"]["detectable"],
+        "simr_resolution": res["atc-repaired"]["detectable"],
+        "simm_resolution": res["mesh"]["detectable"],
+        "sime_resolution": res["epc"]["detectable"],
+        "simo_resolution": res["onsides"]["detectable"],
+        "sim_class_mrr": got["class_mrr"],
+        "simr_class_mrr": rep["class_mrr"],
+        "sime_class_mrr": epc["class_mrr"],
         "simo_version": ons["version"],
         "simo_labelled": ons["labelled"],
         "simo_scoreable": ons["scoreable"],
@@ -638,6 +656,28 @@ def render_status(fig: dict) -> str:
             {_n(fig['simp_opposite_asked'])} opposite directions stay out of
             it, and a positive ranks above a negative or opposite
             **{fig['simp_ordering'] * 100:.1f}%** of the time.
+        """),
+
+        _para(f"""
+            What a grade can decide is stated beside it. With two settings
+            compared paired on this {_n(fig['molecules'])}-entry build, the
+            smallest change in MRR a key can detect at 5% with 80% power
+            (`node analysis/answer_keys/resolution.mjs`) is
+            **{fig['sim_resolution']:.4f}** under ATC,
+            **{fig['simr_resolution']:.4f}** under the repaired key,
+            **{fig['simm_resolution']:.4f}** under MeSH,
+            **{fig['sime_resolution']:.4f}** under EPC and
+            **{fig['simo_resolution']:.4f}** under the label key; a smaller
+            change is a sign, not a finding. Averaged over classes rather than
+            questions, so that a few large classes cannot carry it, MRR is
+            {fig['sim_class_mrr']:.4f} under ATC,
+            {fig['simr_class_mrr']:.4f} under the repaired key and
+            {fig['sime_class_mrr']:.4f} under EPC. A scoring constant changes
+            only under the adoption rule (v{fig['rule_version']},
+            `analysis/answer_keys/adoption_rule.json`, applied by
+            `node analysis/answer_keys/decide.mjs`): detected, after Holm's
+            correction, under keys of two provenances, one of them reading no
+            curation, and then confirmed once on the pairwise key.
         """),
     ]
     return "\n\n".join(paragraphs)

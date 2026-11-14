@@ -1040,3 +1040,60 @@ again mostly apt: 7-hydroxymitragynine (μ-opioid) and deprenyl (racemic
 selegiline) three times each, L-655,708 (GABA-A α5 inverse agonist),
 esmodafinil and salvinorin A (κ-opioid) twice; serotonin and phenethylamine,
 both listed by PsychonautWiki or TripSit, once each.
+
+## 19. The decision rule (2026-11-14)
+
+Step 1 of [ANSWER-KEYS-REVIEW.md](ANSWER-KEYS-REVIEW.md) §7: the rule for
+changing a constant is fixed before the next one moves, and nothing in this
+change moves one.
+
+- **One implementation of the test.** `analysis/similarity_harness/paired.mjs`
+  holds the paired bootstrap (over questions, and for a class key over whole
+  classes), the sign-flip test, Holm's correction and the detectable-change
+  formula. `power.mjs` was moved onto it and prints what it printed before.
+- **The sweep reports every grid point as a paired comparison** with the
+  current setting, with both intervals, MRR averaged over classes, how many
+  questions moved each way, and a sign-flip p with Holm's correction across
+  every cell the run grades. `--key` takes several keys, one Holm family;
+  `--skip-listed` and `--b` as in `power.mjs`. "Holm yes" says a key can see a
+  change, not that it is adopted.
+- **Each key's resolution is generated beside its grade** in Status, from
+  `analysis/answer_keys/resolution.mjs`: the median spread of per-question
+  changes under §15's five small settings and the smallest change it lets the
+  key detect, 2.8 × sd / √n. On the 3,291-entry build: 0.0175 ATC, 0.0191
+  repaired, 0.0096 MeSH, 0.0148 EPC, 0.0119 PE, 0.0121 and 0.0118 the two
+  label readings, as the review's §2.
+- **MRR averaged over classes** (each question in its first class with a
+  classmate, as `difficulty.mjs` measured it) is printed by `evaluate.mjs`,
+  `sweep.mjs` and `decide.mjs`, carried in `--json` as `class_mrr`, and quoted
+  in Status for ATC, the repaired key and EPC.
+- **The catalogue's size and build are printed beside every grade**, and in
+  `--json`, since a grade moves with the catalogue as well as with the score
+  (review §6).
+- **The rule is written down and versioned**,
+  `analysis/answer_keys/adoption_rule.json` v1.0.0, the review's suggested form
+  as written: a change is *detected* under a key when its sign-flip test
+  survives Holm across every key-by-candidate cell the run grades and its MRR
+  change is positive; it qualifies when detected under keys of at least two
+  provenances (WHO ATC, NLM MeSH, FDA's classes, drug labels), one of them
+  reading no curation (the label keys); and it is then confirmed once on the
+  held-out pairwise key, whose negatives, opposites and ordering must be no
+  worse. Two settings are compared only on one build, two builds only with
+  `--skip-listed`. A change to the rule is a new version with a changelog
+  entry, never made in the same change as a constant.
+- **`node analysis/answer_keys/decide.mjs` applies it.** It reads the pairwise
+  key only under `--confirm`, for one candidate that has already qualified,
+  and refuses otherwise. Every candidate considered should be named in the
+  one run, since the Holm family is the cells it grades.
+
+Run on the six settings of §15 (42 cells, B = 10,000), the rule reproduces the
+review: switching D15 off is detected as a worsening under all seven keys, so
+D15 is the one setting the rule supports, and it is already adopted. The
+family weight at 1.0 is detected as a gain under MeSH, EPC and PE and under
+neither label reading, so it does not qualify. The other four are detected
+under no key. Nothing was changed.
+
+The rule as written lets a change qualify while a third key detects it as a
+worsening; `decide.mjs` prints that case and does not refuse it. Whether
+v1.1.0 should is open.
+

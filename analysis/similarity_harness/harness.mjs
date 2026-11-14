@@ -42,6 +42,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import vm from "node:vm";
+import { firstClass } from "./paired.mjs";
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const GRAPH_DATA = join(ROOT, "viz", "graph.data.js");
@@ -847,7 +848,7 @@ export function grade(viewer, key) {
   return {
     scoreable, unanswerable, ranks,
     top1: top1 / scoreable, top5: top5 / scoreable, top10: top10 / scoreable,
-    mrr: mrr / scoreable,
+    mrr: mrr / scoreable, classMrr: classMrr(ranks, key),
     ndcg: ndcg / scoreable,
     filtered: {
       top1: f.top1 / scoreable, top5: f.top5 / scoreable, top10: f.top10 / scoreable,
@@ -855,6 +856,66 @@ export function grade(viewer, key) {
     },
   };
 }
+
+/**
+ * MRR averaged over classes rather than questions, or null for a key with no
+ * classes (the label key). Each question counts once, in its first class with
+ * a classmate, as power.mjs's class bootstrap places it; each class's mean
+ * reciprocal rank then counts once. Under MRR over questions the five largest
+ * MeSH classes can carry a change on their own; beside it, this says whether
+ * a change is broad (docs/ANSWER-KEYS-REVIEW.md §7, step 1).
+ */
+export function classMrr(ranks, key) {
+  if (!key.members || !key.members.size) return null;
+  const by = new Map();
+  for (const [id, r] of ranks) {
+    const c = firstClass(key, id);
+    if (c == null) continue;
+    if (!by.has(c)) by.set(c, [0, 0]);
+    const t = by.get(c);
+    t[0] += 1 / r.rank; t[1]++;
+  }
+  if (!by.size) return null;
+  let s = 0;
+  for (const [sum, n] of by.values()) s += sum / n;
+  return s / by.size;
+}
+
+/**
+ * The viewer with each molecule's list computed once and kept, for a script
+ * that grades one viewer under several keys. Only what the graders read is
+ * kept - each row's molecule id, name and admission reason - since full rows
+ * for every question of seven keys come to gigabytes; a caller needing more of
+ * a row asks the viewer itself.
+ */
+export function memoised(viewer) {
+  const lists = new Map();
+  const slim = (r) => ({ molecule: { id: r.molecule.id, name: r.molecule.name,
+                                     admission_reason: r.molecule.admission_reason } });
+  const shared = (id) => {
+    if (!lists.has(id)) lists.set(id, viewer.sharedTargets(id).map(slim));
+    return lists.get(id);
+  };
+  return new Proxy(viewer, {
+    get: (target, prop) => (prop === "sharedTargets" ? shared : target[prop]),
+  });
+}
+
+/**
+ * The catalogue a grade was taken on: its size and its build. Stated beside
+ * every grade, since a grade moves with the catalogue as well as the score
+ * (docs/ANSWER-KEYS-REVIEW.md §6), and two builds are compared only with the
+ * entries no key can label skipped in each list.
+ */
+export function catalogue(data) {
+  const meta = data.meta || {};
+  return { entries: data.molecules.length, built: meta.built_at || null,
+           release: meta.chembl_release || null };
+}
+
+export const describeCatalogue = (c, skipListed = false) =>
+  `catalogue    ${c.entries.toLocaleString("en-US")} entries, built ${c.built ?? "?"}` +
+  (skipListed ? ", listed entries skipped in each list" : "");
 
 /**
  * The viewer with every listed_only entry (D25-D27) left out of each ranked

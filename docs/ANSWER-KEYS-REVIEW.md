@@ -7,7 +7,8 @@ in §2–§4 was measured again on the larger build. §6 is new: what adding tho
 molecules did to the keys, and what adding more would do. The 2,452-entry
 figures appear only where §6 sets the two builds side by side.
 **A review and a proposal; nothing in it is adopted, and no key, constant or
-page behaviour was changed.** Every measurement is reproduced by a read-only
+page behaviour was changed.** Step 1 of §7, the decision rule, was built on
+2026-11-14 (SIMILARITY-HARNESS §19); it too changed no constant. Every measurement is reproduced by a read-only
 script under `analysis/answer_keys/`, named where it is used.
 
 [SIMILARITY-LITERATURE.md](SIMILARITY-LITERATURE.md) (2026-10-13) asked what
@@ -618,7 +619,10 @@ one build or with the new entries skipped.
 Each step is its own change and adopts nothing about the score.
 
 **Step 1: fix the decision rule before the next constant moves (no new
-data).**
+data).** *Done 2026-11-14* ([SIMILARITY-HARNESS.md](SIMILARITY-HARNESS.md)
+§19): `paired.mjs`, a paired `sweep.mjs`, `resolution.mjs` in Status,
+`adoption_rule.json` v1.0.0 as suggested below, and `decide.mjs`, which
+applies it and finds only D15 qualifying. The bullets are kept as proposed.
 
 - Report every sweep cell with its paired interval, question-level and
   class-resampled, and the Holm-adjusted test across the cells actually run.

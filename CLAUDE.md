@@ -158,7 +158,10 @@ node analysis/answer_keys/agreement.mjs         # how far the answer keys agree 
 node analysis/answer_keys/chance.mjs            # each key's grade beside a shuffle of the same lists
 node analysis/answer_keys/pairs.mjs             # the pre-registered pairwise key; held out of every sweep
 node analysis/answer_keys/power.mjs             # whether each key can see each sweep change (paired, Holm)
-node analysis/similarity_harness/sweep.mjs      # what each scoring constant is worth
+node analysis/answer_keys/resolution.mjs        # the smallest change each key can detect (Status quotes it)
+node analysis/answer_keys/decide.mjs evidence_curated=1.0   # the adoption rule's verdict on a change
+node analysis/answer_keys/decide.mjs a=1 b=2 --confirm a=1  # ...then the pairwise key, once, for the chosen one
+node analysis/similarity_harness/sweep.mjs      # what each scoring constant is worth, paired, Holm across the run
 
 python3 -m unittest discover -s tests      # pipeline
 node --test "tests/*.test.mjs"             # viewer + harness
@@ -281,6 +284,8 @@ tests/test_cohort_*.py    offline pipeline and backfill tests; test_cohort_statu
 tests/cohort_viewer*.test.mjs  what the page claims; cohort_harness.mjs loads it
 tests/similarity_harness.test.mjs  holds the similarity grade to a floor
 tests/pairs_key.test.mjs  the pairwise key's grader and shape, never its grade
+tests/adoption_rule.test.mjs  the paired statistics, the rule file and its verdict,
+                          offline on synthetic inputs
 analysis/similarity_harness/  grades the ranking against ATC level-4 classes
                           (harness, evaluate, sweep). Read-only; adopts nothing.
 analysis/probe/           50 settled drug relationships put to the ranking, and
@@ -299,7 +304,9 @@ analysis/answer_keys/     what the ATC answer key calls a miss, and whether it
                           pairs.json, the pre-registered pairwise key, held
                           out of every sweep, and what the keys can resolve,
                           how reliable and how confounded they are
-                          (docs/ANSWER-KEYS-REVIEW.md). Read-only.
+                          (docs/ANSWER-KEYS-REVIEW.md); adoption_rule.json,
+                          the versioned rule a constant changes under, and
+                          decide.mjs, which applies it. Read-only.
 analysis/cohort1/         the read-only analysis behind COHORT-REPORT.md
 analysis/mesh_route_b/    MeSH actions through the FDA UNII against the PubChem
                           route (docs/MESH-ACTIONS-ROUTE-B.md); read-only
@@ -702,8 +709,8 @@ MeSH structure classes, **663** link one too, in the `class_wikipedia` table:
 no article through the main article its English category declares (Xanthines
 to *Xanthine*).
 
-The pipeline suite is 658 tests and the node suites are 782 (533 cohort
-viewer, 222 legacy viewer, 27 similarity harness and answer keys).
+The pipeline suite is 658 tests and the node suites are 804 (533 cohort
+viewer, 222 legacy viewer, 49 similarity harness and answer keys).
 
 The similarity ranking is graded by `analysis/similarity_harness/evaluate.mjs`
 against ATC level-4 classes, the WHO's own "chemical, pharmacological or
@@ -740,6 +747,19 @@ analysis/answer_keys/pairs.mjs`) holds 243 sourced pairs: **69.8%** of 232
 positive directions rank within the top 10, **98.8%** of 160 known-unlike and
 **94.7%** of 94 opposite directions stay out of it, and a positive ranks above
 a negative or opposite **96.0%** of the time.
+
+What a grade can decide is stated beside it. With two settings compared paired
+on this 3,291-entry build, the smallest change in MRR a key can detect at 5%
+with 80% power (`node analysis/answer_keys/resolution.mjs`) is **0.0175**
+under ATC, **0.0191** under the repaired key, **0.0096** under MeSH,
+**0.0148** under EPC and **0.0121** under the label key; a smaller change is a
+sign, not a finding. Averaged over classes rather than questions, so that a
+few large classes cannot carry it, MRR is 0.3882 under ATC, 0.4271 under the
+repaired key and 0.5156 under EPC. A scoring constant changes only under the
+adoption rule (v1.0.0, `analysis/answer_keys/adoption_rule.json`, applied by
+`node analysis/answer_keys/decide.mjs`): detected, after Holm's correction,
+under keys of two provenances, one of them reading no curation, and then
+confirmed once on the pairwise key.
 <!-- END GENERATED: cohort-status -->
 
 Three browser measurements sit outside the block because they were taken once,
@@ -1129,7 +1149,11 @@ molecules) are in [docs/COHORT-2.md](docs/COHORT-2.md) and come first.
   replicated-only changes are inside every key's noise, and the smallest
   change any key can detect is 0.010 to 0.019 MRR. A larger catalogue does not
   shrink that: a key gains only labelled questions, and the 841 listed entries
-  added 112 to MeSH and almost none elsewhere (§6 there).
+  added 112 to MeSH and almost none elsewhere (§6 there). Since 2026-11-14 a
+  constant changes only under a written rule, `adoption_rule.json` v1.0.0,
+  applied by `decide.mjs`: detected after Holm under keys of two provenances,
+  one reading no curation, then confirmed once on the pairwise key. Of the six
+  settings only D15 meets it (SIMILARITY-HARNESS §19).
 - **D20 keeps rarity per record,** so a rodent record, measured on by fewer
   molecules, often stands for its protein in a pair's score. Both obvious fixes
   graded worse ([docs/COHORT-2.md](docs/COHORT-2.md), D20).

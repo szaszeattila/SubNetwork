@@ -69,6 +69,9 @@ def _fake_figures(**overrides):
         "simp_positive_asked": 232, "simp_positive": 0.754,
         "simp_negative_asked": 160, "simp_negative": 0.981,
         "simp_opposite_asked": 94, "simp_opposite": 0.904, "simp_ordering": 0.96,
+        "rule_version": "1.0.0", "sim_resolution": 0.0175, "simr_resolution": 0.0191,
+        "simm_resolution": 0.0096, "sime_resolution": 0.0148, "simo_resolution": 0.0121,
+        "sim_class_mrr": 0.3882, "simr_class_mrr": 0.4271, "sime_class_mrr": 0.5156,
     }
     fig.update(overrides)
     return fig

@@ -28,7 +28,8 @@ grading nothing and printing a number.
 | `fda_keys.json` | the FDA keys' no-credit mechanism classes, versioned |
 | `onsides_key.json` | the label key's every setting, versioned and fixed before it first graded |
 | `evaluate.mjs` | the grade, the worst-ranked molecules, and the per-class breakdown |
-| `sweep.mjs` | one constant at a time over a grid, with `--movers` |
+| `sweep.mjs` | one constant at a time over a grid, each point paired against the current setting with both intervals, MRR over classes and Holm across the run (§19); `--movers`, `--key a,b`, `--skip-listed` |
+| `paired.mjs` | the paired statistics `sweep.mjs`, `power.mjs` and `decide.mjs` share |
 
 The method, why the answer key is generated rather than written, and what the
 first sweep found are in [../../docs/SIMILARITY-HARNESS.md](../../docs/SIMILARITY-HARNESS.md).

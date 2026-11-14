@@ -111,3 +111,23 @@ how many of each key's questions are listed entries and what the old questions
 grade without them, the pairwise key's rates and the lists' length both ways,
 and hubness both ways with whose lists the hubs sit in. The difference is what
 entering molecules the keys cannot label does to the keys.
+
+```bash
+node analysis/answer_keys/resolution.mjs                     # each key's smallest detectable change (~1 min)
+node analysis/answer_keys/decide.mjs                         # the rule on the six settings above (~1.5 min)
+node analysis/answer_keys/decide.mjs evidence_curated=1.0 target_weight_broad=1.0
+node analysis/answer_keys/decide.mjs a=1 b=2 --confirm a=1   # then the pairwise key, once, for the chosen one
+```
+
+These are step 1 of the review's §7 (docs/SIMILARITY-HARNESS.md §19).
+`resolution.mjs` is `power.mjs`'s last table without the bootstraps, and is
+what Status quotes beside each grade. `adoption_rule.json` is the rule a
+scoring constant changes under, versioned like a key: detected (a sign-flip
+test surviving Holm across every cell the run grades, with a positive MRR
+change) under keys of two provenances, one of them reading no curation, and
+then confirmed once on the pairwise key, whose negatives, opposites and
+ordering must be no worse. `decide.mjs` applies it to each `constant=value`
+candidate named, and reads `pairs.json` only under `--confirm`, for one
+candidate that has already qualified. Name every candidate considered in one
+run: the Holm family is the cells that run grades. The statistics are shared
+with `power.mjs` and `sweep.mjs` in `../similarity_harness/paired.mjs`.

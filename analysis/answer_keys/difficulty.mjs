@@ -80,7 +80,7 @@ for (const name of ["atc", "atc-repaired", "mesh", "epc", "pe"]) {
   }
   const sizes = [...by.values()].map((v) => v.length).sort((a, b) => b - a);
   const top5 = sizes.slice(0, 5).reduce((a, b) => a + b, 0);
-  const macro = [...by.values()].reduce((a, v) => a + v.reduce((x, y) => x + y, 0) / v.length, 0) / by.size;
+  const macro = g.classMrr;   // the harness's definition, the one evaluate.mjs and sweep.mjs print
   console.log(`  ${name.padEnd(13)} ${String(g.scoreable).padStart(4)} questions in ${String(by.size).padStart(3)} classes; ` +
     `largest five hold ${pct(top5 / g.scoreable).padStart(6)}; MRR ${g.mrr.toFixed(4)} by question, ` +
     `${macro.toFixed(4)} by class`);

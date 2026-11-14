@@ -10,12 +10,17 @@
 //                                         # nervous-system effects on the label (also onsides-all)
 //   node analysis/similarity_harness/evaluate.mjs --skip-listed  # listed entries out of each list
 //
+// The catalogue's size and build are printed beside every grade, since the
+// grade moves with the catalogue as well as with the score; two builds are
+// compared only under --skip-listed (docs/ANSWER-KEYS-REVIEW.md §6, §7). How
+// small a change the key can see is analysis/answer_keys/resolution.mjs.
+//
 // The per-class table below the headline is the part worth reading. A class at
 // 0% is either a ranking failure or a label that was never a fair question, and
 // the aggregate cannot tell you which -- only the name of the class can.
 
 import { loadPayload, loadViewer, loadKey, KEYS, grade, byClass, pct, NDCG_K,
-  HarnessError, skippingListed } from "./harness.mjs";
+  HarnessError, skippingListed, catalogue, describeCatalogue } from "./harness.mjs";
 
 const argv = process.argv.slice(2);
 const asJson = argv.includes("--json");
@@ -27,7 +32,8 @@ const keyName = keyArg >= 0 ? argv[keyArg + 1] : "atc";
 async function main() {
   const data = loadPayload();
   const key = await loadKey(keyName, data);
-  const viewer = argv.includes("--skip-listed") ? skippingListed(loadViewer(data)) : loadViewer(data);
+  const skipListed = argv.includes("--skip-listed");
+  const viewer = skipListed ? skippingListed(loadViewer(data)) : loadViewer(data);
   const started = Date.now();
   const g = grade(viewer, key);
   const elapsed = Date.now() - started;
@@ -39,7 +45,9 @@ async function main() {
       labelled: key.labelled.length, classes: key.members.size,
       scoreable: g.scoreable, unanswerable: g.unanswerable,
       top1: g.top1, top5: g.top5, top10: g.top10, mrr: g.mrr, ndcg: g.ndcg,
-      filtered: g.filtered, ...(key.version ? { version: key.version } : {}),
+      class_mrr: g.classMrr, filtered: g.filtered,
+      catalogue: catalogue(data), skip_listed: skipListed,
+      ...(key.version ? { version: key.version } : {}),
     }) + "\n");
     return;
   }
@@ -47,6 +55,7 @@ async function main() {
   console.log(`Similarity ranking, graded against ${KEYS[keyName].title}` +
               (key.version ? ` (v${key.version})` : ""));
   console.log("=".repeat(62));
+  console.log(describeCatalogue(catalogue(data), skipListed));
   console.log(key.members.size
     ? `answer key   ${key.labelled.length} molecules in ${key.members.size} classes`
     : `answer key   ${key.labelled.length} molecules, each judged by its nearest label neighbours`);
@@ -57,7 +66,8 @@ async function main() {
   console.log(`top-1        ${pct(g.top1)}`);
   console.log(`top-5        ${pct(g.top5)}`);
   console.log(`top-10       ${pct(g.top10)}`);
-  console.log(`MRR          ${g.mrr.toFixed(4)}`);
+  console.log(`MRR          ${g.mrr.toFixed(4)}` +
+              (g.classMrr == null ? "" : `   (${g.classMrr.toFixed(4)} averaged over classes)`));
   console.log(`nDCG@${NDCG_K}      ${g.ndcg.toFixed(4)}` +
               (!key.gain ? "" : keyName.startsWith("onsides")
                 ? "  (the sixth to tenth label neighbours earn half)"

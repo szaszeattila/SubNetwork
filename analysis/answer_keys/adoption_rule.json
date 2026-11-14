@@ -1,0 +1,50 @@
+{
+  "version": "1.0.0",
+  "frozen": "2026-11-14",
+  "source": "docs/ANSWER-KEYS-REVIEW.md §7, step 1, the suggested form, adopted as written",
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-11-14",
+      "change": "First version. A change to a scoring constant is adopted only when it is detected under two keys of different provenance, one of them reading no curation, and the held-out pairwise key, read once after the change is chosen, finds its negatives, opposites and ordering no worse."
+    }
+  ],
+  "test": {
+    "statistic": "MRR, averaged over questions",
+    "pairing": "per question, the reciprocal rank under the candidate minus under the current setting, on one build",
+    "p_value": "two-sided sign-flip randomisation test of the mean change",
+    "resamples": 10000,
+    "alpha": 0.05,
+    "correction": "Holm, across every key-by-candidate cell the run grades",
+    "detected": "the cell survives Holm and its mean change is above zero",
+    "reported_beside": [
+      "the paired 95% bootstrap interval over questions",
+      "for a class key, the same interval resampling whole classes",
+      "MRR averaged over classes",
+      "how many questions moved each way",
+      "the catalogue's size and build"
+    ]
+  },
+  "keys": {
+    "atc": { "provenance": "WHO ATC", "reads_curation": true },
+    "atc-repaired": { "provenance": "WHO ATC", "reads_curation": true },
+    "mesh": { "provenance": "NLM MeSH", "reads_curation": true },
+    "epc": { "provenance": "FDA pharmacologic classes", "reads_curation": true },
+    "pe": { "provenance": "FDA pharmacologic classes", "reads_curation": true },
+    "onsides": { "provenance": "drug labels (OnSIDES)", "reads_curation": false },
+    "onsides-all": { "provenance": "drug labels (OnSIDES)", "reads_curation": false }
+  },
+  "adopt_when": {
+    "min_provenances_detected": 2,
+    "one_reading_no_curation": true,
+    "pairwise_key": {
+      "when": "once, after the change is chosen by the rule above, never before and never to choose between candidates",
+      "no_worse": ["negative", "opposite", "ordering"]
+    }
+  },
+  "comparisons": {
+    "two_settings": "only on one build, paired over the same questions",
+    "two_builds": "only with the entries a key cannot label skipped in each list (--skip-listed), the catalogue's size stated beside every grade",
+    "below_resolution": "a change smaller than a key's smallest detectable change (resolution.mjs) is reported as a sign, never as a finding"
+  }
+}
