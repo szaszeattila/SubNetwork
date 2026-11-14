@@ -310,6 +310,21 @@
   .swatch.node { width: 11px; height: 11px; box-sizing: border-box; }
   .swatch.line { width: 22px; height: 0; }
   #detail-empty { color: var(--text-dim); font-size: 13px; line-height: 1.5; }
+  /* Find in this panel: pinned to the top of the scrolling panel, so the box
+     is in reach however far down the rows it narrowed to are. The negative
+     margins cancel #sidebar's padding so the strip covers the rows beneath. */
+  #panel-filter-wrap {
+    position: sticky; top: -12px; z-index: 5; background: var(--panel-bg);
+    margin: -12px -14px 8px; padding: 10px 14px 8px; border-bottom: 1px solid var(--border);
+  }
+  #panel-filter-wrap[hidden] { display: none; }
+  #panel-filter {
+    width: 100%; box-sizing: border-box; padding: 5px 9px; border-radius: 5px;
+    border: 1px solid var(--border); background: #0c0e12; color: var(--text); font-size: 13px;
+  }
+  #panel-filter-status { margin-top: 4px; }
+  #panel-filter-status:empty { display: none; }
+  .pf-hidden { display: none !important; }
   /* The panel folds away to give the graph the whole width. The toggle sits on
      the graph's top-right corner, next to the thing it hides, and stays there
      folded so the panel is one click from coming back. Back sits beside it
@@ -439,6 +454,12 @@
       </div>
     </div>
     <div id="sidebar">
+      <div id="panel-filter-wrap" hidden>
+        <input id="panel-filter" type="text" autocomplete="off" spellcheck="false"
+               placeholder="Find in this panel" aria-label="Find in this panel"
+               aria-controls="detail">
+        <div id="panel-filter-status" class="small muted" role="status" aria-live="polite"></div>
+      </div>
       <div id="detail-empty" hidden>Nothing selected. Click a molecule, a target or a
         line, or search, to light its neighbourhood.</div>
       <div id="detail" hidden></div>
@@ -1275,10 +1296,19 @@ function filterDefaults() {
 function resetFilters() { applyFilters(filterDefaults()); }
 
 const selection = { kind: null, id: null, extra: null };
+// What is typed in "Find in this panel" (applyPanelFilter).
+let panelFilterQuery = "";
+function getPanelFilter() { return panelFilterQuery; }
+function setPanelFilter(q) { panelFilterQuery = String(q || ""); return panelFilterQuery; }
 function getSelection() { return selection; }
 function setSelection(kind, id, extra) {
+  const next = extra === undefined ? null : extra;
+  // A find typed for one panel is not carried into the next (renderPanel).
+  if (selection.kind !== kind || selection.id !== id || selection.extra !== next) {
+    clearPanelFilter();
+  }
   selection.kind = kind; selection.id = id;
-  selection.extra = extra === undefined ? null : extra;
+  selection.extra = next;
   return selection;
 }
 
@@ -9564,6 +9594,158 @@ function renderPanel() {
   const html = panelHTML();
   if (detail) { detail.innerHTML = html; detail.hidden = !html; }
   if (empty) empty.hidden = !!html;
+  const wrap = byId("panel-filter-wrap");
+  if (wrap) wrap.hidden = !html;
+  // Every re-render (a filter change, a shard arriving, a regrouping) rebuilds
+  // the rows, so the reader's text is applied to the new ones.
+  renderPanelFilter();
+}
+
+/* ------------------------------------------------------ find in this panel */
+
+// A box over the panel that narrows it to the rows containing what is typed,
+// letter by letter (2026-11-14, at the user's request: caffeine's "Serine-protein
+// kinase ATM" claim should be findable without opening every action). It reads
+// only what the panel is already showing - nothing is fetched, recomputed or
+// re-scored - and hides rows, never claims: no count, filter, ranking or
+// highlight moves, and the section headings keep their own counts, so a folded
+// heading still says how many rows it holds unfiltered.
+//
+// A row is a unit the panel lists one of per thing: a claim, a ranked
+// neighbour, a disease, a claim block, a table row. A row is kept when its text
+// contains the query; a section is kept, and opened, when it holds a kept row
+// or its own heading matches (then all of it shows - typing "antagonist" keeps
+// the Antagonist section whole). A section opened that way is opened in the
+// page only, never in sectionFolds, so clearing the box puts every fold back
+// where the reader left it. Help text is not read: it is in the DOM, hidden,
+// and "receptor" would otherwise match every row whose label explains one.
+//
+// Cleared when the selection changes: it is a search of one panel, and a new
+// panel opening already filtered by words typed for the last one would read as
+// missing rows.
+// (panelFilterQuery is declared beside the selection, which clears it.)
+
+// Case, runs of whitespace and hyphens are not differences a reader means:
+// "serine protein" finds "Serine-protein kinase ATM".
+function panelFilterNormalize(s) {
+  return String(s || "").toLowerCase()
+    .replace(/[\s \-‐-―_]+/g, " ").trim();
+}
+
+function hasClass(el, name) {
+  return !!(el && el.classList && el.classList.contains(name));
+}
+
+function isPanelFilterRow(el) {
+  return el.tagName === "TR" || hasClass(el, "row-item") || hasClass(el, "ind") ||
+         hasClass(el, "claim-block");
+}
+
+// The text a reader can see, with a space where one block of text ends and the
+// next begins, so a target name and the line under it do not run together.
+const PANEL_FILTER_BLOCKS = { DIV: 1, TR: 1, TD: 1, TH: 1, P: 1, LI: 1, BR: 1,
+                              SUMMARY: 1, H3: 1, H4: 1, TABLE: 1, DETAILS: 1 };
+function panelFilterText(node, skip) {
+  if (node.nodeType === 3) return node.nodeValue || "";
+  if (node.nodeType !== 1 || hasClass(node, "help-text") || node === skip) return "";
+  let s = "";
+  const kids = node.childNodes || [];
+  for (let i = 0; i < kids.length; i++) s += panelFilterText(kids[i], skip);
+  return PANEL_FILTER_BLOCKS[node.tagName] ? " " + s + " " : s;
+}
+
+function panelFilterSummary(details) {
+  const kids = details.childNodes || [];
+  for (let i = 0; i < kids.length; i++) {
+    if (kids[i].nodeType === 1 && kids[i].tagName === "SUMMARY") return kids[i];
+  }
+  return null;
+}
+
+// Applies the query to the rendered panel. Returns how many rows match, or
+// null with no query (or no DOM to apply it to).
+function applyPanelFilter(root, query) {
+  if (!root || !root.childNodes) return null;
+  // Undo the last pass first, so each keystroke starts from the panel as drawn.
+  const units = [];
+  (function walk(node) {
+    const kids = node.childNodes || [];
+    for (let i = 0; i < kids.length; i++) {
+      const el = kids[i];
+      if (el.nodeType !== 1) continue;
+      if (hasClass(el, "pf-hidden")) el.classList.remove("pf-hidden");
+      if (el.tagName === "DETAILS" && el.getAttribute("data-pf-opened") !== null) {
+        el.open = false;
+        el.removeAttribute("data-pf-opened");
+      }
+      if (el.tagName === "DETAILS" || isPanelFilterRow(el)) units.push(el);
+      walk(el);
+    }
+  })(root);
+  const q = panelFilterNormalize(query);
+  if (!q) return null;
+
+  // A section matches on its heading where it holds rows, and on everything
+  // in it where it holds none (the Coverage note, the retained-claims link).
+  const withRows = new Set();
+  for (const u of units) {
+    if (!isPanelFilterRow(u)) continue;
+    for (let p = u.parentNode; p && p !== root && !withRows.has(p); p = p.parentNode) {
+      if (p.tagName === "DETAILS") withRows.add(p);
+    }
+  }
+  const matched = new Set();
+  for (const u of units) {
+    let text;
+    if (u.tagName === "DETAILS") {
+      const holdsRows = withRows.has(u);
+      const summary = panelFilterSummary(u);
+      text = holdsRows ? (summary ? panelFilterText(summary) : "") : panelFilterText(u);
+    } else {
+      text = panelFilterText(u);
+    }
+    if (panelFilterNormalize(text).indexOf(q) >= 0) matched.add(u);
+  }
+  // Everything a match sits inside stays, and so does everything inside it.
+  const holds = new Set();
+  for (const m of matched) {
+    for (let p = m; p && p !== root; p = p.parentNode) holds.add(p);
+  }
+  let rows = 0;
+  for (const u of units) {
+    let kept = holds.has(u);
+    for (let p = u.parentNode; !kept && p && p !== root; p = p.parentNode) {
+      if (matched.has(p)) kept = true;
+    }
+    if (!kept) { u.classList.add("pf-hidden"); continue; }
+    if (isPanelFilterRow(u) && matched.has(u)) rows++;
+    if (u.tagName === "DETAILS" && holds.has(u) && !u.open) {
+      u.open = true;
+      u.setAttribute("data-pf-opened", "");
+    }
+  }
+  return rows;
+}
+
+function panelFilterStatusText(query, rows) {
+  if (rows === null) return "";
+  return rows ? plural(rows, "matching row")
+              : "Nothing in this panel matches “" + String(query).trim() + "”.";
+}
+
+function renderPanelFilter() {
+  const rows = applyPanelFilter(byId("detail"), getPanelFilter());
+  const status = byId("panel-filter-status");
+  if (status) status.textContent = panelFilterStatusText(getPanelFilter(), rows);
+}
+
+function clearPanelFilter() {
+  if (!getPanelFilter()) return false;
+  setPanelFilter("");
+  const input = byId("panel-filter");
+  if (input) input.value = "";
+  renderPanelFilter();
+  return true;
 }
 
 function renderSearch() {
@@ -10443,6 +10625,19 @@ function init() {
       renderSearch();
     });
     search.addEventListener("keydown", onSearchKeydown);
+  }
+  const panelFind = byId("panel-filter");
+  if (panelFind) {
+    panelFind.addEventListener("input", function (e) {
+      setPanelFilter(e.target.value);
+      renderPanelFilter();
+    });
+    // Escape empties the box, as it dismisses the catalogue search's list.
+    panelFind.addEventListener("keydown", function (e) {
+      if (e && e.key === "Escape") clearPanelFilter();
+    });
+  }
+  if (search) {
     // Dismissing the list does not throw the query away, so clicking back into
     // the box offers the same answers again rather than making the reader
     // retype them.

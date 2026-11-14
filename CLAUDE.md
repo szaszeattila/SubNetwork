@@ -665,7 +665,7 @@ MeSH structure classes, **663** link one too, in the `class_wikipedia` table:
 no article through the main article its English category declares (Xanthines
 to *Xanthine*).
 
-The pipeline suite is 614 tests and the node suites are 785 (556 cohort
+The pipeline suite is 614 tests and the node suites are 794 (565 cohort
 viewer, 222 legacy viewer, 7 similarity harness).
 
 The similarity ranking is graded by `analysis/similarity_harness/evaluate.mjs`
@@ -911,6 +911,12 @@ behaviour a rule here describes.
   GtoPdb), Binding and Functional subgroups. A row says neither its heading's
   action nor its role again, only whose the direction is, and names its
   target's species beside the name.
+- **"Find in this panel" hides rows, never claims** (2026-11-14, the user's
+  request): it narrows the rendered panel letter by letter (`applyPanelFilter`),
+  moves no count, filter, score or highlight, and leaves every heading's count
+  unfiltered. It opens sections in the page only, never in `sectionFolds`, so
+  clearing it restores the reader's folds; it skips help text, and a new
+  selection clears it.
 - **A claim has no panel of its own** — an edge opens the whole pair,
   grouped into drawn / held-back / retained, none summed; 2,601 of
   11,599 edges carry more than one claim.
