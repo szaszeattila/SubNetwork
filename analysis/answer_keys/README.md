@@ -119,6 +119,18 @@ node analysis/answer_keys/decide.mjs evidence_curated=1.0 target_weight_broad=1.
 node analysis/answer_keys/decide.mjs a=1 b=2 --confirm a=1   # then the pairwise key, once, for the chosen one
 ```
 
+```bash
+node analysis/answer_keys/metric_power.mjs                   # RR, AP, nDCG@10 and AUC: which metric sees a change (~1 min)
+node analysis/answer_keys/metric_power.mjs --skip-listed
+node analysis/answer_keys/metric_cluster.mjs                 # the same statistic with whole classes as the unit (~1 min)
+node analysis/answer_keys/degree_baseline.mjs                # each key's grade for a ranker that knows only how connected a candidate is
+```
+
+`metric_power.mjs` is docs/ANSWER-KEYS-REDESIGN.md §4: for each key and
+setting, the paired t statistic under four per-question metrics over the same
+questions, to show how much of a key's bluntness is first-hit reciprocal
+rank's. It prints no verdict; `decide.mjs` still grades by MRR.
+
 These are step 1 of the review's §7 (docs/SIMILARITY-HARNESS.md §19).
 `resolution.mjs` is `power.mjs`'s last table without the bootstraps, and is
 what Status quotes beside each grade. `adoption_rule.json` is the rule a
