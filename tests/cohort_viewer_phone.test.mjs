@@ -37,7 +37,6 @@ describe("the page tells a phone from a desktop", () => {
     const storage = memoryStorage();
     storage.setItem("sidebarOpen", "1");
     const v = phone({ storage });
-    assert.equal(v.getPhoneLayout(), "sheet");
     assert.equal(v.getPhoneView(), "map");
     assert.equal(v.isSidebarOpen(), false);
     assert.match(v.legendHTML(), /▸/);
@@ -126,32 +125,34 @@ describe("what is said on hover is said on a tap", () => {
 });
 
 describe("the map and the details share the screen", () => {
-  test("the trial layout is remembered, and one it does not know is not used", () => {
-    const storage = memoryStorage();
-    const v = phone({ storage });
-    v.setPhoneLayout("split");
-    assert.equal(phone({ storage }).getPhoneLayout(), "split");
-    assert.equal(phone({ storage }).getPhoneView(), "both");
-    storage.setItem("phoneLayout", "origami");
-    assert.equal(phone({ storage }).getPhoneLayout(), "sheet");
-  });
-
-  test("a dragged sheet rests at the nearest stop, and a flick carries it on", () => {
+  test("a dragged bar stays where it is left, and an end takes it when near", () => {
     const v = phone();
     const space = { size: 556, bar: 56 };
-    assert.equal(v.restingView(480, 0, space), "map");
-    assert.equal(v.restingView(240, 0, space), "both");
-    assert.equal(v.restingView(20, 0, space), "details");
-    // From the map: a short flick up is one stop, and so is one that passes it.
-    assert.equal(v.restingView(460, -1.5, space), "both");
-    assert.equal(v.restingView(210, -1.5, space), "both");
+    for (const at of [100, 180, 333, 420]) {
+      assert.equal(v.restBar(at, 0, space), "both");
+      assert.equal(v.barStop("both", space), at);
+    }
+    assert.equal(v.restBar(470, 0, space), "map");
+    assert.equal(v.restBar(30, 0, space), "details");
+    // Hiding a side does not forget where the bar stood.
+    assert.equal(v.barStop("both", space), 420);
+    // Thrown at an end, it goes there; a short flick off one opens again.
     v.changeView("both");
-    assert.equal(v.restingView(200, -1.5, space), "details");
-    assert.equal(v.restingView(250, 1.5, space), "map");
-    // The split's bar stays where it is put, except near an end.
-    v.setPhoneLayout("split");
-    assert.equal(v.restingView(380, 0, space), "both");
-    assert.equal(v.restingView(470, 0, space), "map");
+    assert.equal(v.restBar(380, 1.5, space), "map");
+    v.changeView("map");
+    assert.equal(v.restBar(480, -1.5, space), "both");
+    assert.equal(v.barStop("both", space), 420);
+  });
+
+  test("the one-line strip says it is not advice, and About says the rest", () => {
+    const html = viewerHtml();
+    const short = html.match(/<span id="strip-short">([\s\S]*?)<\/span>/)[1];
+    assert.match(short, /not medical advice/);
+    assert.match(short, /id="strip-about"/);
+    const about = html.slice(html.indexOf('<div id="about-body">'), html.indexOf('<div id="about-cite">')).replace(/\s+/g, " ");
+    assert.match(about, /not substitutes/);
+    assert.match(about, /does not cover interactions/);
+    assert.match(about, /SubNetwork\/issues/);
   });
 
   test("a row found from the map brings the details up, in one step", () => {

@@ -994,19 +994,18 @@ and touch*)
   (`isPhone`, `isTouch`, and the stylesheet's `pointer: coarse`). A tablet is
   wide and cannot hover; a narrow desktop window is small and can.
   `PHONE_QUERY` and the stylesheet's query must stay the same words.
-- **On a phone the map and the details share the screen, the map first, with
-  one bar between them** (2026-12-22, the user's call, replacing two views that
-  took turns). `phoneView` is `map`, `both` or `details` in every layout. The
-  graph's own box never changes size: vis rescales the picture when it does, so
-  the graph is covered or slid instead. The map stands on the selection
-  (`frameSelection`), since the whole network is half-pixel dots, moves only
-  for a selection it has not shown or one the bar has covered, and holds still
-  under a tap.
-- **TRIAL: three layouts, switched in the menu** (`PHONE_LAYOUTS`: a sheet, a
-  long page, a split). The user picks one on staging; the other two and
-  `#layout-trial` are removed **before any production deploy**. What becomes of
-  the disclaimer on a phone waits for that choice
-  ([docs/MOBILE.md](docs/MOBILE.md), *Three layouts on trial*).
+- **On a phone the details are a sheet over the map, the map first, and the
+  bar between them stays wherever the reader leaves it** (2026-12-22, the
+  user's call, from three layouts tried on a phone). `phoneView` is `map`,
+  `both` or `details`; near an end the bar goes to it.
+- **Moving the bar never moves the map** (the user's call: it read as a bug).
+  The map comes to a selection made elsewhere, once (`frameSelection`), placed
+  high enough that raising the sheet half way does not cover it, and placed at
+  once even while covered; a tap on the map moves nothing. The graph's box never
+  changes size either, since vis rescales the picture when it does.
+- **On a phone the disclaimer is one line with a link to About** (the user's
+  call), never covered, and About has to carry everything the full strip says.
+  A wide screen keeps the full strip.
 - **Whatever is said on hover is said on a tap** (`tapExplanation`), in one
   box above the disclaimer; "on hover" in these rules means both. A tap that
   explains does nothing else, and a label that is also a fold heading or a link
@@ -1016,7 +1015,7 @@ and touch*)
 - **On a phone, Back undoes the reader's last step, a selection or a view, and
   the page's button and the browser's gesture do the same** (2026-12-22, the
   user's call). Each step and an open sheet hold one history entry
-  (`syncLayers`); scrolling the long page is not a step. Going back restores
+  (`syncLayers`); moving the bar within `both` is not a step. Going back restores
   the address an entry was left with, filters included, so `onPopState`
   rewrites it before `hashchange` reads it.
 - **`node tools/phone/check.mjs` passes before a deploy that touches the

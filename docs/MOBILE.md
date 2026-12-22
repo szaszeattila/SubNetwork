@@ -33,28 +33,18 @@ phones with the desktop page unchanged. The rules are in
   a real keyboard, and WebKit gets synthetic pointer events for its one drag.
   "Slow 4G" and the optional iOS Simulator session were not run.
 
-## Three layouts on trial
+## Three layouts tried, one kept
 
-2026-12-22, after the user tried the first version on a phone. It replaces
+2026-12-22, after the user tried the first version on a phone. This replaces
 "Details and Map take turns" and "Details first" below: the page opens on the
-map, and both can be seen at once. The top bar is one row, with the rest behind
-☰, and so is the switch between the three:
+map, and both can be seen at once. The top bar is one row, the rest behind ☰.
 
-1. **Sheet**: the details slide over a still map, and rest at three stops. Opens
-   down, showing the map.
-2. **Long page**: the map above, the details below, one scroll. The map folds to
-   its bar at the top. The bar is not dragged.
-3. **Split**: a divider that stays where it is put; near an end it hides one side.
-
-On its side, a phone has 1 and 3 side by side. The two arrows on the bar do in
-every layout what the drag does. Back undoes one step at a time, selections and
-views alike.
-
-**Open:** which layout stays (the other two are then removed, before
-production), and after that whether the disclaimer moves into About, which the
-user has asked for. `check.mjs` runs every phone in every layout; `--layout`
-runs one. Once, on the long page sideways, it found the selected node out of
-sight at opening; 24 more openings and three reruns did not repeat it.
+A sheet with three stops, one long page and a split with a free divider went to
+staging behind a switch. **Kept: the sheet, with the split's freedom to rest
+anywhere.** The other two and the switch are gone (they are in commit
+`9881b06`). The map no longer moves when the bar does, and the disclaimer is
+one line on a phone, with About carrying the rest. Back undoes one step at a
+time, selections and views alike.
 
 ## What was wrong with the first version
 

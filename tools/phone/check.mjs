@@ -5,7 +5,6 @@
 //   cd tools/phone && npm install && npx playwright install webkit
 //   node tools/phone/check.mjs                  # every device
 //   node tools/phone/check.mjs "iPhone SE"      # one
-//   node tools/phone/check.mjs --layout split   # one of the trial layouts
 //   node tools/phone/check.mjs --page old.html  # another copy of the page
 //   node tools/phone/check.mjs --baseline HEAD~1  # desktop compared with that commit
 //
@@ -33,8 +32,6 @@ const option = (name) => {
   return i < 0 ? null : args.splice(i, 2)[1];
 };
 const pageFile = option("--page") || join(VIZ, "index.html");
-const LAYOUTS = ["sheet", "scroll", "split"];
-const oneLayout = option("--layout");
 const baseline = option("--baseline") || "origin/main";
 const wanted = args.length ? args : PHONES.concat("desktop");
 
@@ -163,15 +160,14 @@ function installProbe() {
   // The page's own getSelection is a script function that shadows the browser's.
 }
 
-async function phone(name, url, layout) {
+async function phone(name, url) {
   const isWebKit = devices[name].defaultBrowserType === "webkit";
   const browser = await (isWebKit ? webkit.launch() : chromium.launch({ channel: "chrome" }));
   const results = [];
   const shot = (page, what) =>
-    page.screenshot({ path: join(SHOTS, name.replace(/\W+/g, "-") + "-" + layout + "-" + what + ".png") });
+    page.screenshot({ path: join(SHOTS, name.replace(/\W+/g, "-") + "-" + what + ".png") });
   try {
     const context = await browser.newContext({ ...devices[name] });
-    await context.addInitScript((l) => { localStorage.setItem("phoneLayout", l); }, layout);
     const page = await context.newPage();
     page.setDefaultTimeout(5000);
     const errors = [];
@@ -257,9 +253,8 @@ async function phone(name, url, layout) {
       await shot(page, view);
     };
     await check("opens on the map, the selection in sight", async () => {
-      const want = layout === "sheet" ? "map" : "both";
       const out = await nodeSeen(LIMITS.nodePx);
-      if (await view() !== want) out.push("opened on " + await view());
+      if (await view() !== "map") out.push("opened on " + await view());
       const s = await shares();
       if (s.map < s.all * 0.3) out.push("the map is " + Math.round(s.map) + " of " + Math.round(s.all) + " px");
       return out;
@@ -342,7 +337,7 @@ async function phone(name, url, layout) {
 
     // Gestures on the canvas. CDP's touches are the browser's own; WebKit has
     // none, so the pointer events a finger makes are sent there instead.
-    const drag = async (from, dx, dy) => {
+    const drag = async (from, dx, dy, rest) => {
       const steps = 20;
       const at = (i) => ({ x: from.x + dx * i / steps, y: from.y + dy * i / steps });
       if (cdp) {
@@ -351,66 +346,65 @@ async function phone(name, url, layout) {
           await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [at(i)] });
           await sleep(12);
         }
+        if (rest) {
+          await sleep(120);
+          await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: at(steps).x + 0.5, y: at(steps).y + 0.5 }] });
+        }
         await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       } else {
-        await page.evaluate(async (pts) => {
+        await page.evaluate(async ([pts, rest]) => {
           const el = document.elementFromPoint(pts[0].x, pts[0].y);
           const send = (type, p, buttons) => el.dispatchEvent(new PointerEvent(type, {
             bubbles: true, cancelable: true, composed: true, pointerId: 7, pointerType: "touch",
             isPrimary: true, clientX: p.x, clientY: p.y, button: type === "pointermove" ? -1 : 0, buttons }));
           send("pointerdown", pts[0], 1);
           for (const p of pts.slice(1)) { send("pointermove", p, 1); await new Promise((r) => setTimeout(r, 12)); }
+          if (rest) { await new Promise((r) => setTimeout(r, 120)); send("pointermove", pts[pts.length - 1], 1); }
           send("pointerup", pts[pts.length - 1], 0);
-        }, Array.from({ length: steps + 1 }, (_, i) => at(i)));
+        }, [Array.from({ length: steps + 1 }, (_, i) => at(i)), rest]);
       }
       await sleep(300);
     };
-    if (layout !== "scroll") await check("the bar follows a finger, and a flick hides either", async () => {
+    await check("the bar stays where it is put, and the map never moves for it", async () => {
       const out = [];
       const grip = () => page.evaluate(() => {
         const r = __probe.rect(document.getElementById("sidebar-toggle"));
         return { x: r.l + r.w / 2, y: r.t + r.h / 2, side: isSideways() };
       });
-      // `by` is how far toward more map.
-      const pull = async (by) => {
+      const camera = () => page.evaluate(() => {
+        const v = network.getViewPosition(), g = __probe.rect(document.getElementById("graph"));
+        return [v.x, v.y, network.getScale(), g.l, g.t, g.w, g.h].map((n) => n.toFixed(2)).join(" ");
+      });
+      // `by` is how far toward more map; a rest before letting go makes it no flick.
+      const pull = async (by, rest = true) => {
         const g = await grip();
-        await drag(g, g.side ? by : 0, g.side ? 0 : by);
+        await drag(g, g.side ? by : 0, g.side ? 0 : by, rest);
         await sleep(400);
       };
       await toView("map");
-      const all = (await shares()).all;
-      await pull(-all * 0.5);
-      if (await view() !== "both") out.push("half way up gave " + await view());
-      await pull(-all * 0.6);
-      if (await view() !== "details") out.push("all the way gave " + await view());
-      await pull(all * 0.95);
-      if (await view() !== "map") out.push("all the way down gave " + await view());
-      if (await page.evaluate(() => selectionName()) !== "CAFFEINE") out.push("the drag selected something");
-      if (layout === "split") {
-        await toView("both");
-        const was = (await shares()).map;
-        await pull(all * 0.12);
+      const all = (await shares()).all, was = await camera();
+      const still = async (when) => { if (await camera() !== was) out.push("the map moved " + when); };
+      for (const [by, left] of [[-0.3, null], [-0.17, null], [0.1, null], [-0.6, "details"], [0.95, "map"]]) {
+        const before = (await shares()).map;
+        await pull(all * by);
         const now = (await shares()).map;
-        if (Math.abs(now - was) < all * 0.05) out.push("the divider did not stay where it was put");
+        if (left ? await view() !== left : Math.abs(now - before - all * by) > 4) {
+          out.push("a pull of " + Math.round(all * by) + " from " + Math.round(before) + " left it at " +
+            Math.round(now) + ", " + await view());
+        }
+        await still("on a pull of " + by);
       }
-      await toView("map");
-      return out;
-    });
-    else await check("scrolling the page folds the map to its bar", async () => {
-      await toView("both");
-      const out = [], steps = await page.evaluate(() => selectionHistoryLength());
-      await page.evaluate(() => { document.getElementById("main").scrollTop = 5000; });
-      await sleep(300);
-      if (await view() !== "details") out.push("scrolled down, the view is " + await view());
-      if (!await page.evaluate(() => {
-        const b = __probe.rect(document.getElementById("panel-controls")), m = __probe.rect(document.getElementById("main"));
-        return Math.abs(b.t - m.t) < 2;
-      })) out.push("the bar did not stay at the top");
-      if (await page.evaluate(() => selectionHistoryLength()) !== steps) out.push("scrolling counted as a step");
-      await tap("#bar-down");
+      // A selection made with the map covered is placed then, not on uncovering.
+      await toView("details");
+      await go("molecule", "CHEMBL70");
       await sleep(500);
-      if ((await shares()).map < 80) out.push("the bar did not bring the map back");
+      const placed = await camera();
+      await toView("both");
+      out.push(...await nodeSeen(0));
       await toView("map");
+      if (await camera() !== placed) out.push("the map moved on being uncovered");
+      await go("molecule", "CHEMBL113");
+      await sleep(400);
       return out;
     });
     await check("a drag on a node pans", async () => {
@@ -484,8 +478,7 @@ async function phone(name, url, layout) {
     // Explanations: one of each distinct text, in the three panels that
     // between them carry every kind.
     await showDetails();
-    // The same boxes at the same place in every layout.
-    if (layout === "sheet") await check("every explanation opens on a tap", async () => {
+    await check("every explanation opens on a tap", async () => {
       const out = [];
       let n = 0;
       for (const sel of [["molecule", "CHEMBL113"], ["pair", "CHEMBL113", "CHEMBL190"], ["edge", "CHEMBL113", "CHEMBL251"]]) {
@@ -617,6 +610,18 @@ async function phone(name, url, layout) {
       return out;
     });
 
+    await check("the strip is one line, and opens About", async () => {
+      const out = [];
+      const h = await page.evaluate(() => document.getElementById("disclaimer").getBoundingClientRect().height);
+      if (h > 30) out.push("it is " + Math.round(h) + " px tall");
+      if (await page.evaluate(() => { const e = document.getElementById("disclaimer"); return e.scrollWidth > e.clientWidth; })) out.push("it runs off the side");
+      await tap("#strip-about");
+      if (!await page.evaluate(() => __probe.shown(document.getElementById("about-body")))) out.push("About did not open");
+      await tap("#about > summary");
+      await tap("#menu-btn");
+      return out;
+    });
+
     results.push({ label: "no sideways scrolling", bad: seen.wide });
     results.push({ label: "disclaimer always visible", bad: seen.disc });
     results.push({ label: "tap targets " + LIMITS.target + " px", bad: seen.small });
@@ -632,7 +637,7 @@ async function phone(name, url, layout) {
   } finally {
     await browser.close();
   }
-  return { name: name + ", " + layout, results };
+  return { name, results };
 }
 
 // The desktop page beside the one at --baseline, pixel for pixel.
@@ -689,17 +694,14 @@ async function desktop(html) {
 
 const html = readFileSync(resolve(pageFile));
 const site = await serve(html);
-// The timed one alone first, so the others do not slow it. Then a few at a time:
-// each is a whole browser drawing the whole network.
-const jobs = wanted.flatMap((d) => d === "desktop" ? [[d]] : (oneLayout ? [oneLayout] : LAYOUTS).map((l) => [d, l]));
-const run = ([d, l]) => (d === "desktop" ? desktop(html) : phone(d, site.url, l))
-  .catch((e) => ({ name: d + (l ? ", " + l : ""), results: [{ label: "ran", bad: [e.message.split("\n")[0]] }] }));
+// The timed one alone first, so the others do not slow it.
+const timed = wanted.filter((d) => d === "Pixel 7");
+const rest = wanted.filter((d) => d !== "Pixel 7");
+const run = (d) => (d === "desktop" ? desktop(html) : phone(d, site.url))
+  .catch((e) => ({ name: d, results: [{ label: "ran", bad: [e.message.split("\n")[0]] }] }));
 const all = [];
-const timed = jobs.findIndex(([d]) => d === "Pixel 7");
-if (timed >= 0) all.push(await run(jobs.splice(timed, 1)[0]));
-await Promise.all(Array.from({ length: 6 }, async () => {
-  for (let job; (job = jobs.shift());) all.push(await run(job));
-}));
+for (const d of timed) all.push(await run(d));
+all.push(...await Promise.all(rest.map(run)));
 site.close();
 let failed = 0;
 for (const { name, results } of all) {

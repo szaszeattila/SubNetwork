@@ -2378,18 +2378,22 @@ explanations open, the third sizes what is tapped.
 on a real phone the user wanted both at once and the map first (2026-12-22). One
 bar, `#panel-controls`, stands between them, with Back, the selection's name and
 an arrow each way; where it stands is `phoneView`: `map`, `both` or `details`.
-Three layouts are on trial and differ only in how the bar moves
-([MOBILE.md](MOBILE.md)). `placePhone` turns the view into lengths the
-stylesheet uses.
+Three ways of moving it were tried on a phone (a sheet with three stops, one long
+page, a split) and the user chose the sheet, resting anywhere as the split did
+(`restBar`). `placePhone` turns the view into lengths the stylesheet uses.
 
-The graph's box keeps its full size throughout. vis rescales the picture in
-proportion when its box changes, so a graph resized with the bar would zoom as
-it was dragged; the sheet covers it instead, and the other two slide it so that
-the middle of the picture stays the middle of what is seen. `visibleMap` says
-which part that is, for framing. The map comes to the selection at 0.8× or
-closer (`frameSelection`), once per selection, and again only if the bar has
-covered it (`keepInSight`); a tap on the map moves nothing. A row or a search
-result opened from the map alone brings the bar up to `both`, in one step.
+**The map holds still.** It first came back to the selection whenever the bar
+covered it, or was uncovered on a selection made meanwhile; in the hand that was
+a map moving by itself, and was reported as a bug. Now only a finger, a turn of
+the phone or a selection made elsewhere moves it. A selection is placed for the
+sheet as it stands, no lower than a sheet raised half way leaves in sight
+(`FRAME_REACH`), and at once even when the map is covered. The graph's box
+keeps its full size under the sheet, because vis rescales the picture in
+proportion when its box changes. A row or a search result opened from the map
+alone brings the bar up to `both`, in one step.
+
+**The strip.** The full disclaimer took four lines of a phone. There it is one,
+with a link to About, which says all of it at more length.
 
 **Explanations.** A tap sets `:hover`, so help boxes did open on a phone, but
 off the edge of the screen, and `title` tooltips - 462 of them in caffeine's
