@@ -156,6 +156,8 @@ node analysis/similarity_harness/sweep.mjs      # what each scoring constant is 
 
 python3 -m unittest discover -s tests      # pipeline
 node --test "tests/*.test.mjs"             # viewer + harness
+node tools/phone/check.mjs                 # the page on emulated phones (~1 min; needs map data,
+                                           # and once: cd tools/phone && npm install && npx playwright install webkit)
 ```
 
 Then open `viz/index.html` directly in a browser — no server, no network, no
@@ -276,6 +278,7 @@ tests/test_cohort_*.py    offline pipeline and backfill tests; test_cohort_statu
                           fails when the generated Status block is stale
 tests/cohort_viewer*.test.mjs  what the page claims; cohort_harness.mjs loads it
 tests/similarity_harness.test.mjs  holds the similarity grade to a floor
+tools/phone/              the phone check: Playwright, dev-only, its own package.json
 analysis/similarity_harness/  grades the ranking against ATC level-4 classes
                           (harness, evaluate, sweep). Read-only; adopts nothing.
 analysis/probe/           50 settled drug relationships put to the ranking, and
@@ -978,9 +981,35 @@ behaviour a rule here describes.
   default, and only a value its control offers; anything naming nothing is
   dropped and the address put back. Written with `replaceState`, never
   `location.hash`, so it adds no browser history beside the page's own Back.
+  The one exception is on a phone, and is not a selection: the map and an open
+  sheet each hold one entry (`syncLayers`), so the Back gesture closes them.
 - **The CSP names the one inline script by hash, computed at deploy by
   `scripts/csp.py`.** The page must keep exactly one inline `<script>` and no
   inline event handlers; the script refuses to deploy one that has either.
+
+**Phones and touch** (2026-12-22; [docs/VIEWER.md](docs/VIEWER.md), *Phones
+and touch*)
+
+- **Small, no-hover and finger are three questions, asked apart**
+  (`isPhone`, `isTouch`, and the stylesheet's `pointer: coarse`). A tablet is
+  wide and cannot hover; a narrow desktop window is small and can.
+  `PHONE_QUERY` and the stylesheet's query must stay the same words.
+- **On a phone Details and Map take turns, Details first, and the panel lies
+  over the graph, never replacing it** — a hidden graph has vis fit the
+  network to a box of no size. Map opens on the selection
+  (`frameSelection`), since the whole network is half-pixel dots.
+- **Whatever is said on hover is said on a tap** (`tapExplanation`), in one
+  box above the disclaimer; "on hover" in these rules means both. A tap that
+  explains does nothing else, and a label that is also a fold heading or a link
+  gets a "?" of its own. A new `title=` or help label in the panel needs a
+  click listener on touch (`addTapHelp`): WebKit moves a tap to the nearest
+  thing it believes clickable.
+- **Going back restores the address an entry was left with, so `onPopState`
+  rewrites it before `hashchange` reads it.** Without that, Back undid the
+  reader's last selection.
+- **`node tools/phone/check.mjs` passes before a deploy that touches the
+  page's layout.** Emulated phones, not real ones; the page depends on nothing
+  in `tools/`.
 
 **Indications and trials**
 
@@ -1155,9 +1184,9 @@ molecules) are in [docs/COHORT-2.md](docs/COHORT-2.md) and come first.
 - **The legacy pipeline's fate is undecided** — a maintained rollback path
   (which needs a test that builds it) or history (a tag, and delete the code).
 - **Public since 2026-10-10, with the hosting review's items open.** The
-  page is at `subnetwork.dev` and this repository is public. Open: phones
-  (responsive, or stated desktop-only — the user's call), and a meta
-  description and link-preview tags; and from its second pass, a privacy
+  page is at `subnetwork.dev` and this repository is public. Phones are
+  built and checked in emulation, not yet deployed (docs/MOBILE.md). Open: a
+  meta description and link-preview tags; and from its second pass, a privacy
   note, Firefox/Safari, keyboard access, external monitoring, whether
   search engines should index it (`robots.txt`), and a favicon. Done
   2026-10-10: shareable links, a `script-src` CSP, licence links, a visible

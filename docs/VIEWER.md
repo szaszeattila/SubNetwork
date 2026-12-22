@@ -2363,3 +2363,54 @@ permitted, which was checked in Chrome before the format was chosen, because
 the whole offline workflow depends on it. A missing shard reports itself as a
 missing file, never as an absence of evidence.
 
+
+## Phones and touch
+
+Built 2026-12-22 from [MOBILE.md](MOBILE.md), which has the measurements. Until
+then a phone drew the desktop page at 980 px and shrank it to 40%.
+
+**Three questions, not one.** Is the screen small (`isPhone`, 760 px wide or
+480 px tall), can the pointer hover (`isTouch`), is it a finger (`pointer:
+coarse`, in the stylesheet)? The first moves the layout, the second decides how
+explanations open, the third sizes what is tapped.
+
+**Two views.** Details and Map share the space under one bar, Details first,
+because at the opening zoom a node is half a pixel wide on a phone and a page
+that opened there would open on dust. The panel is laid over the graph, which
+keeps its size: hidden, vis would fit 4,900 nodes to nothing. Map opens on the
+selection at 0.8× or closer (`frameSelection`), once per selection, so going to
+Details and back leaves the reader's own zoom alone; several selected things (a
+line, a pair, a class) are all fitted, however small. The switch is not
+remembered, unlike the desktop's fold: it is where the reader is, not a
+preference. A search result opened from Map goes to Details.
+
+**Explanations.** A tap sets `:hover`, so help boxes did open on a phone, but
+off the edge of the screen, and `title` tooltips - 462 of them in caffeine's
+panel - never did. A tap now puts any of them in `#tap-tip`, above the
+disclaimer (`tapExplanation`), and does nothing else: it does not fold the
+section or open the row it sits in. A label that is itself a fold heading or a
+link keeps its tap, and gets a "?" (`addTapHelp`).
+
+WebKit does not deliver a tap where it lands. It looks for something clickable
+near by, and a `<span title>` is not: on an iPhone SE's width, a tap in the middle
+of "Approved" arrived 13 px away, on the disease link above, and opened the
+disease. A click listener that does nothing is what makes a span count.
+
+**The graph.** `dragNodes` is off for touch: zoomed in, a pan that began on a
+node carried the node off. A tap reaches 20 px to a line and 8 px round a node
+(`byFinger`), against 8 and 0 for a mouse, in the same order as before.
+
+**Back.** The Map and a sheet each hold a history entry on a phone
+(`syncLayers`), so the gesture closes them, the sheet first. An entry keeps
+the address it was left with, so going back to one restored an older
+`#m=…`, and the `hashchange` after it selected that: the reader's last
+selection was undone. `popstate` comes before `hashchange`, so `onPopState`
+writes the current address there. A link typed over an open page is a
+`popstate` as well; it is known by its address not being the one that entry was
+left with, and is left for `onHashChange`.
+
+**The check.** `tools/phone/check.mjs` opens the page in Playwright's WebKit as
+three iPhones and in Chrome as a Pixel 7, does what a finger does, and compares
+the desktop page with the one on `origin/main`. It is not iOS Safari: it says
+nothing about the on-screen keyboard, the sliding address bar, a phone's
+graphics chip, or iOS closing a tab for memory.

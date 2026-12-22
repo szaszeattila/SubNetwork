@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SubNetwork</title>
 <!-- Vendored, not CDN-linked: the whole point of loading the data as a plain
      <script> rather than fetching JSON is that this page works off file://
@@ -344,6 +345,120 @@
   #sidebar-toggle { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   button:disabled { opacity: .45; cursor: default; }
   button:disabled:hover { border-color: var(--border); }
+  /* ---- phones and touch (docs/VIEWER.md, Phones and touch) ----
+     Three separate questions, asked separately: is the screen small, can the
+     pointer hover, is it a finger. A tablet is wide and cannot hover; a
+     narrow desktop window is small and can. */
+  .help-q { display: none; }
+  #tap-tip {
+    position: fixed; left: 8px; right: 8px; bottom: calc(var(--strip-h, 60px) + 8px);
+    z-index: 90; max-width: 520px; max-height: 50vh; overflow-y: auto; margin: 0 auto;
+    padding: 12px 14px; font-size: 14px; line-height: 1.45; white-space: pre-line;
+    background: #0c0e12; border: 1px solid var(--accent); border-radius: 8px;
+    color: var(--text); box-shadow: 0 4px 18px rgba(0, 0, 0, .5);
+  }
+  #tap-tip[hidden] { display: none; }
+
+  /* Small: PHONE_QUERY in the script is this same query. Details and Map take
+     turns with the whole space under one bar. The panel lies over the graph
+     rather than replacing it, so vis never measures a box of no size. */
+  @media (max-width: 760px), (max-height: 480px) {
+    #app {
+      height: 100vh; height: 100dvh;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right)
+               env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    #topbar { position: relative; z-index: 40; flex-wrap: wrap; gap: 6px; padding: 6px 8px; }
+    #topbar h1 { margin: 0 4px 0 0; }
+    #search-wrap { flex: 1 1 160px; min-width: 0; max-width: none; }
+    #topbar > button, #topbar summary { font-size: 12px; padding: 5px 7px; }
+    /* Under this iOS zooms the page in on a focused box and leaves it there. */
+    #search, #panel-filter { font-size: 16px; }
+    #search-results { max-height: var(--list-max, 60vh); }
+    details#view-options, details#about { position: static; }
+    #filters, #about-body {
+      left: 0; right: 0; width: auto; max-width: none; border-radius: 0 0 8px 8px;
+      max-height: var(--sheet-max, 60vh); overscroll-behavior: contain;
+    }
+    #main { position: relative; overflow: hidden; }
+    #panel-controls {
+      top: 0; left: 0; right: 0; z-index: 30; max-width: none; height: 52px;
+      padding: 4px 8px; background: var(--panel-bg); border-bottom: 1px solid var(--border);
+    }
+    #panel-controls > button { font-size: 13px; }
+    #sidebar-toggle { flex: 1 1 auto; border-color: var(--accent); }
+    #graph { position: absolute; left: 0; right: 0; top: 52px; bottom: 0; width: auto; height: auto; }
+    #sidebar {
+      position: absolute; left: 0; right: 0; top: 52px; bottom: 0; z-index: 25;
+      max-width: none; border-left: none; overscroll-behavior: contain;
+    }
+    #graph-counts { top: 58px; max-width: calc(100% - 16px); }
+    #legend { max-width: calc(100% - 16px); max-height: calc(100% - 118px); font-size: 12px; }
+    #legend div { white-space: normal; }
+    #legend .legend-rows.two { grid-template-columns: auto; }
+    #disclaimer { padding: 4px 8px; font-size: 10.5px; line-height: 1.35; }
+    .score-wrap { overflow-x: auto; }
+    /* A narrow window with a mouse still opens these by hovering. */
+    .help-text, .score-wrap .help-text, #legend-tip {
+      position: fixed; left: 8px !important; right: 8px; top: auto !important;
+      bottom: calc(var(--strip-h, 60px) + 8px); width: auto;
+    }
+  }
+  @media (max-width: 600px) {
+    #search-wrap { flex-basis: calc(100% - 110px); }
+    #topbar > button, #topbar > details { flex: 1 1 auto; }
+    #topbar summary, #topbar > button { justify-content: center; text-align: center; }
+  }
+
+  /* The narrowest phones, where the four buttons just miss one row. */
+  @media (max-width: 350px) {
+    #topbar > button, #topbar summary { font-size: 11.5px; padding: 5px 3px; }
+  }
+  /* A phone on its side has width to spare and no height: the switch stands
+     beside the view instead of over it. */
+  @media (max-height: 480px) and (min-width: 560px) {
+    #topbar { padding: 4px 8px; }
+    #panel-controls {
+      right: auto; bottom: 0; width: 116px; height: auto; flex-direction: column;
+      justify-content: flex-start; border-bottom: none; border-right: 1px solid var(--border);
+    }
+    #panel-controls > #sidebar-toggle {
+      flex: 0 0 auto; order: -1; white-space: normal; overflow-wrap: anywhere;
+    }
+    #graph, #sidebar { left: 116px; top: 0; }
+    #graph-counts { left: 124px; top: 6px; max-width: calc(100% - 132px); }
+    #legend { left: 124px; max-width: calc(100% - 132px); max-height: calc(100% - 52px); }
+    #disclaimer { font-size: 10px; line-height: 1.3; }
+  }
+
+  /* No hover: a tap puts the explanation in #tap-tip (tapExplanation) and the
+     hover boxes stay shut, since a tap sets :hover too. What carries a tooltip
+     has to look as if it does. */
+  @media (hover: none) {
+    .help:hover:not(:focus-visible) .help-text { display: none; }
+    #detail span[title]:not(.sim-bar), #detail td[title], #detail div[title] {
+      text-decoration: underline dotted var(--text-dim); text-underline-offset: 3px;
+    }
+    #detail summary { position: relative; padding-right: 48px; }
+    .help-q {
+      display: block; position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+      width: 44px; min-height: 44px; padding: 0; background: none; border: none;
+      color: var(--text-dim); font-size: 15px;
+    }
+    .help-q[data-explains] { display: inline-block; position: static; transform: none; vertical-align: middle; }
+  }
+
+  @media (pointer: coarse) {
+    button, select, input, #topbar summary { min-height: 44px; }
+    #topbar summary { display: inline-flex; align-items: center; box-sizing: border-box; width: 100%; }
+    #detail summary { box-sizing: border-box; min-height: 44px; padding-top: 14px; padding-bottom: 12px; }
+    #detail .section-toggle, #detail .subsection-toggle { margin-top: 0; margin-bottom: 0; }
+    .claim-grouping button { padding: 2px 12px; }
+    .row-item[data-select] { min-height: 44px; }
+    #detail a { line-height: 24px; }
+    #legend .legend-toggle { min-width: 64px; text-align: left; font-size: 12px; }
+    #legend .legend-rows > div { line-height: 2; }
+  }
 </style>
 </head>
 <body>
@@ -470,6 +585,7 @@
     are not interchangeable, and the page does not cover interactions between drugs.
     More under About; report an error on
     <a href="https://github.com/szaszeattila/SubNetwork/issues" target="_blank" rel="noopener">GitHub</a>.<span id="data-date"></span></div>
+  <div id="tap-tip" role="status" aria-live="polite" hidden></div>
 </div>
 <script src="graph.data.js"></script>
 <script src="gtopdb.data.js"></script>
@@ -8814,7 +8930,8 @@ function graphOptions(initial) {
     // than left at vis's default of 1, because it is now the only thing on the
     // canvas saying which lines were clicked.
     edges: { smooth: false, selectionWidth: 2 },
-    interaction: { hover: false, dragNodes: true, tooltipDelay: 300 },
+    // A finger that lands on a node to pan would carry the node off instead.
+    interaction: { hover: false, dragNodes: !isTouch(), tooltipDelay: 300 },
     nodes: { font: { face: "-apple-system, Segoe UI, Helvetica, Arial",
                      size: LABEL_SIZE, color: KEPT_LABEL_COLOR } },
   };
@@ -9422,6 +9539,14 @@ function edgeLeadRecord(edge) {
 // does the click go to whatever vis found, which with nothing selected is
 // always, and which is also what a vis without this object model gets.
 const PICK_EDGE_PX = 8;
+// A fingertip covers what it is aimed at, so a tap reaches further, and a node
+// is caught a little outside its own shape.
+const TOUCH_EDGE_PX = 20;
+const TOUCH_NODE_PX = 8;
+function byFinger(params) {
+  const e = params && params.event;
+  return !!e && (e.pointerType || (e.srcEvent && e.srcEvent.pointerType)) === "touch";
+}
 
 function distanceToSegment(px, py, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay;
@@ -9444,7 +9569,9 @@ function pickLit(params) {
   const h = s.kind ? highlightFor(s.kind, s.id, s.extra) : null;
   if (!h) return null;
   const px = pointer.x, py = pointer.y;
-  const reach = PICK_EDGE_PX / scale;
+  const finger = byFinger(params);
+  const reach = (finger ? TOUCH_EDGE_PX : PICK_EDGE_PX) / scale;
+  const pad = finger ? TOUCH_NODE_PX / scale : 0;
   const g = catalogueGraph();
   const nodeUnder = function (inStep) {
     let best = null, bestD = Infinity;
@@ -9452,7 +9579,8 @@ function pickLit(params) {
       if (!inStep(entry[1])) continue;
       const n = bn[entry[0]], sh = n && n.shape;
       if (!sh || n.options && n.options.hidden) continue;
-      if (px < sh.left || px > sh.left + sh.width || py < sh.top || py > sh.top + sh.height) continue;
+      if (px < sh.left - pad || px > sh.left + sh.width + pad ||
+          py < sh.top - pad || py > sh.top + sh.height + pad) continue;
       const d = Math.hypot(px - n.x, py - n.y);
       if (d < bestD) { best = entry[0]; bestD = d; }
     }
@@ -9491,6 +9619,7 @@ function pickLit(params) {
 
 function onGraphClick(params) {
   if (!params) return;
+  showTapTip("");
   const lit = pickLit(params);
   if (lit) {
     params = { nodes: lit.node ? [lit.node] : [], edges: lit.edge ? [lit.edge] : [] };
@@ -9599,6 +9728,7 @@ function renderPanel() {
   // Every re-render (a filter change, a shard arriving, a regrouping) rebuilds
   // the rows, so the reader's text is applied to the new ones.
   renderPanelFilter();
+  addTapHelp(detail);
 }
 
 /* ------------------------------------------------------ find in this panel */
@@ -9941,12 +10071,208 @@ function mechanismLegendRows() {
   return out;
 }
 
+/* ------------------------------------------------------ phones and touch */
+
+// The stylesheet asks the same two questions in the same words
+// (docs/VIEWER.md, Phones and touch). Without matchMedia it is a desktop.
+const PHONE_QUERY = "(max-width: 760px), (max-height: 480px)";
+const TOUCH_QUERY = "(hover: none)";
+function mediaMatches(query) {
+  return typeof matchMedia === "function" && !!matchMedia(query).matches;
+}
+function isPhone() { return mediaMatches(PHONE_QUERY); }
+function isTouch() { return mediaMatches(TOUCH_QUERY); }
+
+// What a tap on this element explains, or "". A finger cannot hover, so
+// everything the page says on hover has to be reachable this way: a help label,
+// a legend row, and the tooltips that carry content rather than name a button.
+// A label inside a fold heading is the heading's to use, so its explanation
+// sits on a "?" of its own (addTapHelp).
+function tapExplanation(el) {
+  if (!el || !el.closest) return "";
+  const q = el.closest(".help-q");
+  if (q) {
+    // A link's own words, wherever the link sits; otherwise its heading's.
+    const own = q.getAttribute("data-explains");
+    if (own) return own;
+    const heading = q.closest("summary");
+    return Array.from(heading.querySelectorAll(".help-text"))
+      .map(function (t) { return t.textContent; }).join("\n\n");
+  }
+  if (el.closest("summary") || el.closest("a") || el.closest("button")) return "";
+  const help = el.closest(".help");
+  if (help) {
+    const text = help.querySelector(".help-text");
+    return text ? text.textContent : "";
+  }
+  const row = el.closest("[data-legend-help]");
+  if (row) return row.getAttribute("data-legend-help") || "";
+  const titled = el.closest("#detail [title], #graph-counts[title]");
+  return titled ? titled.getAttribute("title") || "" : "";
+}
+
+// By textContent, so nothing in it is ever read as markup. "" closes it.
+function showTapTip(text) {
+  const tip = byId("tap-tip");
+  if (!tip) return;
+  tip.textContent = text;
+  tip.hidden = !text;
+}
+
+// Readies a freshly drawn panel for fingers. A fold heading, and a label that
+// is a link (humanWikipediaLink), get a "?" beside them, because a tap on either already
+// means something. Everything else that explains itself gets a click listener
+// that does nothing: WebKit moves a tap onto the nearest thing it believes
+// clickable, and without one a tap on "Approved" opened the disease above it.
+function addTapHelp(root) {
+  if (!isTouch() || !root || !root.querySelectorAll) return;
+  const button = function (what) {
+    const q = document.createElement("button");
+    q.type = "button";
+    q.className = "help-q";
+    q.textContent = "?";
+    q.setAttribute("aria-label", "Explain " + what);
+    return q;
+  };
+  for (const heading of root.querySelectorAll("summary")) {
+    if (heading.querySelector(".help-text")) heading.appendChild(button("this heading"));
+  }
+  for (const el of root.querySelectorAll(".help, [title]")) {
+    const help = el.querySelector(".help-text");
+    if (help && el.querySelector("a")) {
+      const q = button("this link");
+      q.setAttribute("data-explains", help.textContent);
+      el.insertAdjacentElement("afterend", q);
+    } else {
+      el.addEventListener("click", function () {});
+    }
+  }
+}
+
+// How far a sheet or the search list may reach - to the disclaimer, which is
+// never covered, or to an on-screen keyboard - and how tall the disclaimer is,
+// for the boxes that sit just above it.
+function sizeSheets() {
+  const app = byId("app"), bar = byId("topbar"), strip = byId("disclaimer");
+  if (!app || !app.style.setProperty || !bar.getBoundingClientRect) return;
+  const s = strip.getBoundingClientRect();
+  const vv = window.visualViewport;
+  const bottom = Math.min(s.top, vv ? vv.offsetTop + vv.height : s.top);
+  app.style.setProperty("--strip-h", Math.round(window.innerHeight - s.top) + "px");
+  const room = function (el) {
+    return Math.max(80, Math.floor(bottom - el.getBoundingClientRect().bottom)) + "px";
+  };
+  app.style.setProperty("--sheet-max", room(bar));
+  app.style.setProperty("--list-max", room(byId("search-wrap")));
+}
+
+// The whole network on a phone is dots half a pixel wide, so the map opens on
+// the selection: the thing itself at a size a finger can use, and as much of
+// what it touches as fits. Asked once per selection, so going back and forth
+// leaves the reader's own zoom alone.
+const PHONE_MIN_SCALE = 0.8;
+const PHONE_MAX_SCALE = 1.5;
+let framedSelection = "";
+function frameSelection() {
+  const s = getSelection();
+  const name = [s.kind, s.id, s.extra].join("|");
+  if (!network || !network.moveTo || graphSolving || !s.kind || name === framedSelection) return false;
+  const h = highlightFor(s.kind, s.id, s.extra);
+  const box = byId("graph");
+  if (!h || !box || !box.clientWidth) return false;
+  const pos = nodePositions();
+  const at = function (hop) {
+    return Array.from(h.nodes).filter(function (n) { return n[1] <= hop && pos[n[0]]; })
+      .map(function (n) { return pos[n[0]]; });
+  };
+  const own = at(0);
+  if (!own.length) return false;
+  const span = function (points) {
+    const xs = points.map(function (p) { return p.x; }), ys = points.map(function (p) { return p.y; });
+    const l = Math.min.apply(null, xs), r = Math.max.apply(null, xs);
+    const t = Math.min.apply(null, ys), b = Math.max.apply(null, ys);
+    return { x: (l + r) / 2, y: (t + b) / 2,
+             scale: Math.min(PHONE_MAX_SCALE, box.clientWidth / (r - l + 120),
+                             box.clientHeight / (b - t + 120)) };
+  };
+  // One node of its own: around it, never smaller than a finger can use.
+  // Several (a line, a pair, a class): all of them, however small.
+  let view = span(own.length === 1 ? at(1) : own);
+  if (own.length === 1 && view.scale < PHONE_MIN_SCALE) {
+    view = { x: own[0].x, y: own[0].y, scale: PHONE_MIN_SCALE };
+  }
+  network.moveTo({ position: { x: view.x, y: view.y }, scale: view.scale, animation: false });
+  syncLabels();
+  framedSelection = name;
+  return true;
+}
+
+function showView(details) {
+  setSidebarOpen(details);
+  renderSidebarState(true);
+  if (!details && isPhone()) frameSelection();
+  syncLayers();
+}
+
+// On a phone the browser's Back gesture is how people close what is open, so
+// the map and a sheet each hold one history entry while they are up. The
+// selection still adds none (writeSelectionLink).
+//
+// Two traps. An entry keeps the address it was left with, so going back to one
+// puts an older selection in the address bar, and the hashchange after it
+// would select that: the address is rewritten first, in popstate, which comes
+// before. And a link typed over an open page is a popstate too, which must be
+// left for onHashChange to read - told apart by its address not being the one
+// that entry was left with.
+const layerHashes = [];
+let leavingLayers = false;
+
+function openLayers() {
+  if (!isPhone()) return 0;
+  const sheet = ["view-options", "about"].some(function (id) { const d = byId(id); return d && d.open; });
+  return (sidebarOpen ? 0 : 1) + (sheet ? 1 : 0);
+}
+
+function syncLayers() {
+  if (typeof window === "undefined" || !window.history ||
+      typeof window.history.pushState !== "function" || leavingLayers) return;
+  const want = openLayers();
+  try {
+    while (layerHashes.length < want) {
+      layerHashes.push(window.location.hash || "");
+      window.history.pushState({ layer: layerHashes.length }, "");
+    }
+    if (layerHashes.length > want) {
+      leavingLayers = true;
+      window.history.go(want - layerHashes.length);
+    }
+  } catch (err) { leavingLayers = false; /* a host that refuses history */ }
+}
+
+function onPopState(event) {
+  const to = (event && event.state && event.state.layer) || 0;
+  const ours = leavingLayers;
+  leavingLayers = false;
+  if (to >= layerHashes.length) return;
+  const genuine = (window.location.hash || "") === layerHashes[to];
+  layerHashes.length = to;
+  if (!genuine) return;
+  writeSelectionLink();
+  if (!ours) {
+    // The sheet is on top of the map, so it goes first.
+    if (openLayers() > to) { if (!closeViewOptions()) closeDetails("about"); }
+    if (openLayers() > to) { setSidebarOpen(true); renderSidebarState(true); }
+  }
+  syncLayers();
+}
+
 // Folded, the legend is one small button; the choice outlasts the page load,
 // where the browser will keep it, and is simply forgotten where it will not.
-let legendOpen = true;
+// On a phone it starts folded: open, it is most of the map.
+let legendOpen = !isPhone();
 try {
-  if (typeof localStorage !== "undefined" && localStorage.getItem("legendOpen") === "0") {
-    legendOpen = false;
+  if (typeof localStorage !== "undefined" && localStorage.getItem("legendOpen") !== null) {
+    legendOpen = localStorage.getItem("legendOpen") !== "0";
   }
 } catch (err) { /* storage refused: open by default */ }
 
@@ -9960,9 +10286,12 @@ function setLegendOpen(open) {
 // Whether the side panel is shown. Folded, the graph takes the whole width and
 // the toggle stays on its corner naming what is selected, so a selection made
 // with the panel away is never a silent one. Remembered like the legend fold.
+// On a phone the panel is one of two views rather than a preference, so a visit
+// starts on it and the switch is not remembered.
 let sidebarOpen = true;
 try {
-  if (typeof localStorage !== "undefined" && localStorage.getItem("sidebarOpen") === "0") {
+  if (!isPhone() && typeof localStorage !== "undefined" &&
+      localStorage.getItem("sidebarOpen") === "0") {
     sidebarOpen = false;
   }
 } catch (err) { /* storage refused: open by default */ }
@@ -9971,6 +10300,7 @@ function isSidebarOpen() { return sidebarOpen; }
 
 function setSidebarOpen(open) {
   sidebarOpen = !!open;
+  if (isPhone()) return;
   try {
     if (typeof localStorage !== "undefined") localStorage.setItem("sidebarOpen", sidebarOpen ? "1" : "0");
   } catch (err) { /* storage refused: the fold still works for this visit */ }
@@ -10006,7 +10336,9 @@ function renderSidebarState(resized) {
   const btn = byId("sidebar-toggle");
   if (btn) {
     const name = selectionName();
-    btn.textContent = sidebarOpen ? "Hide panel ›" : "‹ Panel" + (name ? " · " + name : "");
+    btn.textContent = isPhone()
+      ? (sidebarOpen ? "Show on the map ›" : "‹ Details" + (name ? " · " + name : ""))
+      : (sidebarOpen ? "Hide panel ›" : "‹ Panel" + (name ? " · " + name : ""));
     btn.setAttribute("aria-expanded", sidebarOpen ? "true" : "false");
     btn.setAttribute("title", sidebarOpen ? "Fold the panel away"
                                           : "Show the panel" + (name ? " for " + name : ""));
@@ -10077,6 +10409,7 @@ function hideLegendTip() {
 }
 
 function onLegendPointer(event) {
+  if (isTouch()) return;
   const row = event.target && event.target.closest
     ? event.target.closest("[data-legend-help]") : null;
   if (event.type === "mouseover" || event.type === "focusin") {
@@ -10166,6 +10499,7 @@ function goBack() {
 // new picture - seconds of it when that picture is the whole network again -
 // so it says so before starting, as a filter change does.
 function refreshSelection() {
+  showTapTip("");
   if (network && filters.periphery === "focus" && drawnSignature !== graphSignature()) {
     refreshAfterFilters(null, "Redrawing the canvas…");
   } else {
@@ -10378,7 +10712,7 @@ function writeSelectionLink() {
   const want = link ? "#" + link : "";
   if ((window.location.hash || "") === want) return false;
   try {
-    window.history.replaceState(null, "", String(window.location.href).split("#")[0] + want);
+    window.history.replaceState(window.history.state || null, "", String(window.location.href).split("#")[0] + want);
     return true;
   } catch (err) {
     return false;
@@ -10458,6 +10792,14 @@ function onAppClick(event) {
 // What a row opens, from the three attributes every row carries. Shared by a
 // click and by Enter in the search box, so the two cannot open different things.
 function openRow(kind, id, other) {
+  if (isPhone()) {
+    // Found from the map: the answer is on Details, from its top, and the
+    // keyboard is done with.
+    const search = byId("search"), side = byId("sidebar");
+    if (search && search.blur) search.blur();
+    if (!sidebarOpen) showView(true);
+    if (side) side.scrollTop = 0;
+  }
   if (kind === "molecule" || kind === "retained") select(kind, Number(id));
   else if (kind === "target") select("target", String(id));
   else if (kind === "pair") select("pair", Number(id), Number(other));
@@ -10558,6 +10900,13 @@ function onDocumentClick(event) {
   if (!inside("#search-wrap")) closeSearch();
   if (!inside("#view-options")) closeViewOptions();
   if (!inside("#about")) closeDetails("about");
+  if (!isTouch() || inside("#tap-tip")) { showTapTip(""); return; }
+  // An explanation is all a tap on one does: it neither folds the section nor
+  // opens the row it sits in. A second tap on the same thing puts it away.
+  const text = tapExplanation(t), tip = byId("tap-tip");
+  const again = !!tip && !tip.hidden && tip.textContent === text;
+  showTapTip(again ? "" : text);
+  if (text) { event.preventDefault(); event.stopPropagation(); }
 }
 
 function onDocumentKeydown(event) {
@@ -10656,8 +11005,7 @@ function init() {
   const toggle = byId("sidebar-toggle");
   if (toggle) {
     toggle.addEventListener("click", function () {
-      setSidebarOpen(!sidebarOpen);
-      renderSidebarState(true);
+      showView(!sidebarOpen);
     });
   }
   renderSidebarState(false);
@@ -10675,7 +11023,24 @@ function init() {
   }
   if (typeof window.addEventListener === "function") {
     window.addEventListener("hashchange", onHashChange);
+    window.addEventListener("popstate", onPopState);
+    window.addEventListener("resize", sizeSheets);
   }
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", sizeSheets);
+  for (const id of ["view-options", "about"]) {
+    const sheet = byId(id);
+    if (sheet) sheet.addEventListener("toggle", function () { sizeSheets(); syncLayers(); });
+  }
+  // Turned, or a window dragged across the line: the switch changes its words
+  // and vis its size.
+  if (typeof matchMedia === "function" && matchMedia(PHONE_QUERY).addEventListener) {
+    matchMedia(PHONE_QUERY).addEventListener("change", function () {
+      sizeSheets();
+      renderSidebarState(true);
+      syncLayers();
+    });
+  }
+  sizeSheets();
   // A link opens what it names, under the filters it carries; without one, or
   // with a selection naming nothing in this build, the page opens where it
   // always has. The filters go first, so the first drawing is already theirs.

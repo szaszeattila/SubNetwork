@@ -38,3 +38,7 @@ deploys/
 # A rendered copy of a doc, made to annotate in Zotero; the markdown is the record.
 docs/HOSTING-REVIEW.pdf
 docs/HOSTING-REVIEW-ANSWERS.pdf
+
+# The phone check (tools/phone/): its one dependency, and what it draws.
+tools/phone/node_modules/
+tools/phone/shots/

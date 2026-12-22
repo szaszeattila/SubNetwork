@@ -24,7 +24,7 @@ Access admits only members of the Cloudflare account.
 | --- | --- |
 | Medical disclaimer | **Done.** A permanent strip under the page and an About panel. |
 | Data credits and licences | **Done.** About names all six sources and their terms; `NOTICE` ships as `NOTICE.txt`; GtoPdb is in its own file. |
-| Phones | **Open.** Needs a decision: responsive, or stated desktop-only. |
+| Phones | **Built 2026-12-22, not yet deployed.** Responsive, checked on emulated phones: [MOBILE.md](MOBILE.md). |
 | Versioned data files | **Mostly done.** `Cache-Control: no-cache` on every file; the two startup files are paired by stamp. Shards are not checked against the build. |
 | Shareable links | **Done.** The selection and the sender's filters are the URL fragment, `#m=CHEMBL113&tier=supported`. |
 | First impression | **Partly done.** About explains the page and the title is "SubNetwork"; no meta description, Open Graph tags or intro yet. |
@@ -152,7 +152,7 @@ public audience.
     asking GtoPdb, in `e81bb5e`: everything GtoPdb contributes is exported to
     its own `gtopdb.data.js` under its own terms, and the page combines the two
     files only when it draws. Not legal advice.*
-- [ ] **Decide on phones.** There is no `<meta name="viewport">` and no
+- [x] **Decide on phones.** *(Responsive; built 2026-12-22, [MOBILE.md](MOBILE.md). As reviewed:)* There is no `<meta name="viewport">` and no
   `@media` rules, so phones get the desktop page shrunk down, and help text
   opens on hover (it does take keyboard focus). Make it responsive or state
   that it is desktop-only.

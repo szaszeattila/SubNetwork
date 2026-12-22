@@ -1,7 +1,9 @@
 # Making the viewer work on phones
 
 A plan, written 2026-10-18 and **revised 2026-12-22** against
-`viz/index.html` as on `main` at `d38351c`. **Nothing in it is adopted.** It
+`viz/index.html` as on `main` at `d38351c`. **Adopted and built 2026-12-22**,
+all three decisions as recommended; not yet deployed. What was built, and where
+it differs from this plan, is under [As built](#as-built). It
 answers the open item in [HOSTING-REVIEW.md](HOSTING-REVIEW.md), *Decide on
 phones: make it responsive or state that it is desktop-only*.
 
@@ -11,6 +13,25 @@ in emulation on one computer. What emulation cannot show is listed under
 [What emulation cannot tell us](#what-emulation-cannot-tell-us), each with
 what the plan does instead. Code is cited by function or selector name, since
 the first version's line numbers had all moved within two months.
+
+## As built
+
+Steps 1 to 7 are done, and `node tools/phone/check.mjs` passes on all four
+phones with the desktop page unchanged. The rules are in
+[VIEWER.md](VIEWER.md), *Phones and touch*. Different from the plan below:
+
+- **One box for every explanation**, filled by a tap, rather than pinned hover
+  boxes for some and tooltips for others. The pinned boxes remain for a narrow
+  window with a mouse.
+- **WebKit moves taps.** A tap on "Approved" opened the disease link above it
+  on the smallest phone, because WebKit aims a tap at the nearest thing it
+  believes clickable. Everything that explains itself now has a click listener.
+- **On its side, a phone has the view switch beside the view**, not over it,
+  since height is what runs out.
+- **Back closes one layer a press**: a sheet over the map, then the map.
+- **The dark spots**: the keyboard check shortens the page, which is harsher than
+  a real keyboard, and WebKit gets synthetic pointer events for its one drag.
+  "Slow 4G" and the optional iOS Simulator session were not run.
 
 ## What was wrong with the first version
 

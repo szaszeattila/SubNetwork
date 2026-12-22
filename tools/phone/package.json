@@ -1,0 +1,8 @@
+{
+  "name": "subnetwork-phone-check",
+  "private": true,
+  "description": "Dev-only: opens the viewer as emulated phones. Nothing the page loads.",
+  "type": "module",
+  "scripts": { "check": "node check.mjs" },
+  "devDependencies": { "playwright": "1.66.1" }
+}
