@@ -128,6 +128,53 @@ the gap statements and search all still read the whole catalogue, so nothing
 becomes unfindable by being undrawn — caffeine's 59 visible claims and 265
 shared-target rows are identical with it on and off.
 
+**The same control can draw only the selection's neighbourhood** (2026-10-18,
+at the user's request): the selection, what it acts on, and the other molecules
+acting on those, with nothing else on the canvas. It is the one-neighbourhood
+drawing this page gave up as its default, brought back as an opt-in third
+setting, *Only the selection's neighbourhood*, and the reasons it stopped being
+the default are why it stays off: every selection re-solves the layout, so
+nothing holds still between two of them, and where a neighbourhood sits among
+the others cannot be seen. Four things decide how it behaves.
+
+- **It draws exactly what the highlight lights.** `focusOn` asks `highlightOver`
+  — the function behind `highlightFor`, run on the whole picture rather than
+  the drawn one — and keeps those nodes and lines, so "focused" and "lit" can
+  never disagree: a molecule brings its targets and every molecule on them
+  (hops 0–2), a target its molecules and every other target they act on (a
+  family, complex group or complex its components and their molecules too;
+  *Selecting a group*, below), a pair its overlap, a condition or class
+  its members and their targets. Like the periphery it is a drawing rule, and
+  the panels, ranking, gaps and search are untouched; the claim pass is cached
+  apart (`claimGraph`), so a selection does not re-read the claims.
+- **Under it alone, the selection is in `graphSignature`.** Everywhere else a
+  selection writes opacity and never rebuilds. A selection that redraws goes
+  through the busy line a filter change uses (`refreshSelection`), because
+  returning to the whole network costs what a filter change at the defaults
+  does: about 13 s in headless Chrome against the 2,450-entry payload, where a
+  neighbourhood redraw took about 2 s with the settle (caffeine: 391 molecules,
+  32 targets, 690 lines of 18,866).
+- **A line keeps its molecule's neighbourhood**, and retained claims are their
+  molecule (`focusSubject`): clicking a line to read its evidence must not take
+  every other line away.
+- **The view follows the neighbourhood.** Its nodes are solved from wherever
+  they sat before, which can be off screen, so a re-solve that draws or leaves
+  a focused picture ends in an animated `fit` (`fitAfterSolve`), unlike every
+  other re-solve, which keeps the reader's view. **Leaving it puts the whole
+  picture back** (`unfocusedPositions`, 2026-10-18): carried over as it stood,
+  the neighbourhood — solved among only itself, and spread to match — stayed in
+  the middle with a square of empty space round it, and the rest of the
+  catalogue, which had no positions left, was packed outside that (reported by
+  the user). Every node's place in the whole picture is kept from the moment
+  focus begins, and handed back when it ends; inside focus, a node the last
+  neighbourhood did not draw starts from it too. A page opened on a focused
+  link never drew the whole picture, so it lays that out afresh, with the first
+  layout's budget.
+
+With nothing selected, or a selection the filters leave off the canvas, there
+is nothing to focus on: every target is drawn, the counts box has no *Drawn*
+line, and the control says why in a note that is not counted as a cost.
+
 **Trial sites is the one eligibility filter about the molecule rather than the
 claim** (2026-10-13, a proposal on the `worktree-foreign-trials` branch,
 [FOREIGN-TRIALS.md](FOREIGN-TRIALS.md)). It keeps the molecules whose Phase 1+
@@ -873,12 +920,31 @@ the weighting has done most of it, and a filter change still settles in 8.9 s.
 "Hubs in the inner 5%" was measured too and is too noisy to quote: 13 to 21 of
 40 for the same setting on three seeds.
 
-**Selecting a complex lights its own subunits** (2026-09-25, at the user's
-request), wherever they are drawn, so what a receptor is made of can be read off
-the canvas without opening its Components list. They are lit and not treated as
-the selection's targets: their own molecules and lines stay dark. Complexes and
-complex groups only; a family's members are separate proteins, not its parts. "Protein groups:
-draw separately" turns units and lines off together.
+**Selecting a group lights its components and the molecules on them**
+(2026-10-18, at the user's request), wherever they are drawn: a family, a
+complex group or a complex. Selecting the 23-member *3',5'-cyclic
+phosphodiesterase* family used to light its own two molecules and nothing that
+said what the family is; it now lights its 19 drawn PDE nodes, the 183
+molecules acting on them, and the 19 membership lines between them. Lit, never
+merged: each lit line is still a claim at its own protein, and the target
+panel, the ranking and the counts read the family's own claims as before. It
+replaces two narrower rules. From 2026-09-25 a complex lit its subunits alone,
+with their own molecules and lines left dark, and a family lit nothing, on the
+argument that its members are paralogues rather than parts; both read better
+as the set ChEMBL files the record as. "Protein groups: draw separately" turns
+units and lines off together.
+
+**A target has a second hop** (2026-10-18, at the user's request): the other
+targets its molecules act on, at the second hop's opacity, mirroring a
+molecule's. It had none, on the argument that every other target of every
+molecule binding it is most of the catalogue. Measured on the default canvas
+(2,454 drawn targets), that holds only at the hubs: the median target's second
+hop is 55 targets, the 90th percentile 451, the 99th 847, and ADORA3's 1,243.
+A group's second hop starts from its components' molecules too, so the PDE
+family's is 1,136 targets, and under *Only the selection's neighbourhood* it
+draws 183 molecules, 1,156 targets and 4,537 of the 18,866 lines (caffeine's
+neighbourhood is 690). A molecule on those targets is a third hop and stays
+dark.
 
 **A band round the selection's groups was shipped and taken off again**
 (version 12, removed 2026-09-25 at the user's request: "adding too much to an
@@ -1308,10 +1374,69 @@ was re-solved (line colour). Clicks while one is queued fold into it, and a
 layout settling meanwhile leaves the queued change's line up. Reset goes the
 same way.
 
-The line is in the counts box rather than in `#load-status`, which was the
-first place it went: that is centred on the canvas, and Display options — open
+The line is now `#busy-status`, centred on the canvas above the popover
+(z-index 60 to its 50) and click-through (`pointer-events: none`), so it
+cannot take a click meant for a control under it (2026-11-10, the user's call:
+in the counts box it was easy to miss). It was in the counts box, and before
+that in `#load-status`, which was the first place it went: that is centred on the canvas, and Display options — open
 whenever a filter is clicked — sits over the middle of the canvas at z-index 50
 against its 30. The first screenshot of the change showed nothing.
+
+**The opening layout is solved ahead of time** (2026-11-10, the user's call).
+Timed in headless Chrome, the page took 25 s to open on the whole network:
+0.1 s to read the data files, 1.2 s to index them, and 23 s for the first
+solve - all 320 iterations of its budget, about 3.6 s per batch of 50 over
+4,895 nodes and 22,576 lines, never converging early because it started from
+nothing - then 0.5 s to settle. Nothing could be clicked during it, and every
+reader paid it for the same picture. `scripts/build_layout.mjs` now pays it
+once: it serves `viz/` to headless Chrome with any existing layout withheld,
+lets the page solve and settle exactly as it would for a reader, reads
+`nodePositions()` back over the DevTools protocol, and writes them, rounded to
+0.1 canvas units, to `viz/layout.data.js` (119 KB). It then opens the page
+again with the file and fails unless the page drew from it. The page opens in
+1.2 s.
+
+The page uses the file under the rule its other data files follow - only with
+the `graph.data.js` it was exported with, since a node key carries the page's
+molecule number and another export may give that number to another molecule -
+and only when its filter signature is the picture's and it places every node
+(`prebuiltLayout`). Then the network is built with physics off and settled at
+once: `placeNodes` runs as after any solve and has next to nothing to move,
+since the positions were read after it. A first picture it was not solved for,
+such as a link carrying other filters, starts from the file's places for its
+nodes (`seedFromLayout`) and is solved with a filter change's budget rather
+than the first layout's; a page opened on a neighbourhood link leaves focus to
+the file's whole picture instead of a fresh solve. Putting the filters back to
+the opening ones glides to the file's places without solving. Without the file
+the page lays itself out as before. The file records the sha256 of the two
+data files and of the page's inline script; `--check` compares them and the
+deploy re-solves when any differs, so editing About's text does not, and a
+change to the layout code or the defaults does.
+
+**A picture solved once is kept** (2026-11-10, the user's call). Every whole
+picture the reader's browser solves after a filter change is stored by its
+filter signature (`rememberLayout`, read through `knownLayout` beside the
+file), so choosing that setting again goes the way the opening filters do:
+its places, glided to, with no solve. Measured in headless Chrome, *Supported
+only* took 8.3 s the first time, then 1.1 s when chosen again, and 1.1 s after
+a reload. The last 10 are kept (`LAYOUT_CACHE_MAX`, about 77 KB each as
+stored) in memory and in `localStorage`, under the export's `generated` stamp
+and `LAYOUT_CACHE_VERSION`: a store from another export is cleared, a full one
+drops its oldest layouts, and one that is blocked or missing costs a solve and
+nothing else. **Raise `LAYOUT_CACHE_VERSION` whenever a change moves what a
+solve produces** (physics settings, `spreadNodes`, node keys), or readers keep
+pictures the old code drew. A neighbourhood is never kept: it solves in about
+2 s, and one per selection would push out the whole pictures. A layout is
+stored only once it settled from a solve, never again when it was drawn from a
+known one.
+
+A link carries no layout. Under the default canvas setting the selection is
+not part of the picture's signature, so a link naming only a selection opens
+on the file's layout like any other visit; a link carrying other filters is
+solved from the file's places, like a filter change. Carrying the positions
+themselves would put about 55 KB in the address even compressed, which mail
+and chat clients truncate, and storing them on the server for a short id
+would give a static site state to keep.
 
 **The solver's batch size was tried and left alone.** The browser paints only
 between vis's batches (`updateInterval`, 100 ticks for a re-solve, about 4 s
@@ -1872,8 +1997,10 @@ the same click dismisses the two popovers, and losing a selection to it would be
 the worse surprise. Reset still returns to caffeine (D13).
 
 **Back undoes a selection** (2026-09-26, at the user's request, for misclicks).
-"‹ Back" in the top bar returns to whatever was selected before, and its hover
-names it. Every path that changes the selection goes through `select()`, which
+"‹ Back" returns to whatever was selected before, and its hover names it. It
+sits on the canvas's top-right corner beside the panel toggle, not in the top
+bar (2026-11-10, the user's call): it is pressed after reading the panel, so it
+is placed where the eye already is, and stays there with the panel folded. Every path that changes the selection goes through `select()`, which
 records the previous one, so a canvas click, a panel row, a search result,
 Clear selection and Reset are all steps Back can undo. Nothing selected is a
 state like any other, so Back after an accidental Clear brings the selection
@@ -1941,6 +2068,67 @@ of its sections and implied every claim would be filed under one: a molecule
 with no curated claim gets nothing but Binding and Functional in that mode, and
 a Ki is not a mechanism. The stored value is still `mechanism`, so a remembered
 grouping and its fold keys carry over.
+
+**Action or measurement is what the panels open on** (2026-11-10, at the
+user's request), with Evidence tier the other setting: what a drug does at each
+target is the first question a reader brings, and the tier is still on every
+row's pill. In the same change every status pill (*Supported · curated*,
+*Preliminary*, *broader assignment*, *values disagree >100×*, *supported here*,
+...) gained a hover explanation (`helpPill`, `PILL_HELP`), since a coloured
+pill alone told a first-time reader nothing about what earned it.
+
+**A measured claim's row names the direction at its pair, and whose it is**
+(D28, 2026-11-11, at the user's request). The Binding and Functional headings
+read "measured affinity, no direction" and "measured activity, no direction",
+which was untrue at a pair where GtoPdb, or a functional assay ChEMBL labels,
+says which way the drug acts. The heading now says what was measured, and
+the row adds *direction: ANTAGONIST per ChEMBL's curators, GtoPdb and
+ChEMBL's functional-assay label (1 study)*, one phrase per action
+(`measuredDirections`, `measuredDirectionsHTML`), with only the claims the
+basis filter allows contributing. A measurement row from a functional assay
+names its word too. None of it raises a tier, and the functional word is not
+read by `claimActions`, so line colour and D15 are unchanged; whether it
+should be is COHORT-2 **Open** 11. Where the functional
+claims at a pair give one word different study counts, the largest is shown,
+since two claims can share a study and a sum could overstate it.
+
+**A measured claim with an action of its own sits under that action's
+heading, and the mechanism filter keeps what the heading lists** (2026-11-11,
+the user's call: "if a functional assay has a direction it should go under the
+header of that action ... caffeine, the functional claim that reports
+antagonist should go under antagonist"). A claim's actions for both are
+`claimDirections`: its curated action, else GtoPdb's at its pair, plus the
+words ChEMBL gives its own functional-assay results. Before this the headings
+read `action_type` and the filter `claimActions`, so a binding claim GtoPdb
+calls an antagonist was kept by the Antagonist filter but listed under
+Binding; the two now agree. A claim with two actions sits under both, as the
+filter keeps it for either, and a curated claim with several (varenicline)
+names them all on its row under each. Under an action heading a measured
+row starts with its role, since the heading no longer says it. A sibling
+claim's label at the same pair is named on the row and moves it nowhere.
+Caffeine's Antagonist group went from its curated claims alone to 24, with
+19 measured; across the catalogue 602 claims gained an action under the
+default filters (23,881 with none, now 23,279). The control is headed
+*Action*, its whole-annotation buttons *Any action* and *No action*; the
+tokens in a shared link (`curated`, `uncurated`) kept their names.
+
+**Under each action, and under No direction, one subgroup per kind of claim**
+(2026-11-11, the same day, at the user's request). With measured claims under
+the actions, one heading mixed curated mechanisms, binding affinities and
+functional results, two kinds of evidence a heading must not run together
+(D06). Each action now holds *Curated · ChEMBL*, *Curated · GtoPdb*, *Binding*
+and *Functional* as they occur (`CLAIM_ROLE_SUBGROUPS`), and the claims with no
+direction of their own go last under **No direction**, with the same
+subgroups; a row there still names a direction another source gives at its
+pair. Subgroups fold apart and open until folded. Three wording rules came
+with it: a row under an action does not name that action again, only whose it
+is (*direction from GtoPdb and ChEMBL's functional-assay label (1 study)*),
+and any other as *also INVERSE AGONIST per ...*; nor its role, which the
+subheading says; and the target's species stands beside its name, *Adenosine
+receptor A1 (rat)*, instead of last on the line below, since caffeine's
+Antagonist group lists one protein's human, rat and mouse records. The edge
+panel keeps its own grouping (`edgeClaimGroups`), which is one pair and
+already names each curator.
 
 The measured claims used to be one group headed **No curated mechanism**, and
 that heading read as a statement about the *pair* when it was one about the
@@ -2102,6 +2290,31 @@ Nothing counted changes: the score, the ranking and the pair panel read
 `proteinKey` as before (top-1 38.7%, MRR 0.5119). What moves is the picture:
 caffeine lights 32 protein nodes where it lit 43 records, and its second hop
 reaches every molecule at those proteins in any species — 270 where it was 265.
+
+**A non-human record links its human protein's article, and says so**
+(2026-10-18, at the user's request: the human analogue "is what makes them
+interesting targets"). Wikidata holds human proteins, so a rat or dog record's
+own accession almost never reaches an article: 1,249 non-human single-protein
+records had none, the dog's Cyclooxygenase-2 among them, and a rat-only
+protein opened onto a panel with no way out to what the protein is. The
+Wikipedia backfill now resolves, for each record D20 matched, the human
+protein's article from the human accession, by the same query as any target,
+into `targets.human_wikipedia_url`. That is 653 of 689 matched records; where
+the human protein is in the catalogue too, the lent article is the human
+record's own in every one of 584 cases. The record's own `wikipedia_url` is
+never written with it, so the page can tell the two apart:
+
+- **The link names whose article it is.** *Wikipedia: human OPRM1*, with the
+  human protein's symbol (the matched record's own, upper-cased, where the
+  catalogue holds no human record). Plain *Wikipedia* would read as the rat
+  receptor's page.
+- **The hover says why.** English Wikipedia has no article for the rat protein
+  itself; this one is on the human protein it was matched to by sequence, the
+  same protein in another species. It is a link and never a claim, the same
+  line D20 draws for evidence.
+- **The record's own article always wins**, and the two are never offered
+  side by side. In a folded protein panel the rat section repeats the human
+  section's article under the human label. That is redundant, and accurate.
 
 **A "mostly common targets" tag was built and taken out before shipping.** It
 was meant to mark a rank resting on screening targets like hERG. Read off the

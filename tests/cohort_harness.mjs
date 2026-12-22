@@ -57,6 +57,24 @@ function stubElement() {
 export const GTOPDB_FILE = Symbol("gtopdb.data.js");
 // DrugCentral's file (D24), carried the same way.
 export const DRUGCENTRAL_FILE = Symbol("drugcentral.data.js");
+// The opening layout (layout.data.js), carried the same way.
+export const LAYOUT_FILE = Symbol("layout.data.js");
+
+// A localStorage that lives as long as the test holds it, so two loads of the
+// page can be two visits by one reader. `quota` is in characters.
+export function memoryStorage({ quota = Infinity } = {}) {
+  const items = new Map();
+  return {
+    items,
+    getItem(k) { return items.has(k) ? items.get(k) : null; },
+    setItem(k, v) {
+      const size = [...items].reduce((n, [key, val]) => n + (key === k ? 0 : val.length), 0);
+      if (size + String(v).length > quota) throw new Error("QuotaExceededError");
+      items.set(k, String(v));
+    },
+    removeItem(k) { items.delete(k); },
+  };
+}
 
 export function makeSandbox(data, options = {}) {
   const elements = new Map();
@@ -74,6 +92,10 @@ export function makeSandbox(data, options = {}) {
     COHORT_DATA: data,
     ...(data && data[GTOPDB_FILE] ? { COHORT_GTOPDB: data[GTOPDB_FILE] } : {}),
     ...(data && data[DRUGCENTRAL_FILE] ? { COHORT_DRUGCENTRAL: data[DRUGCENTRAL_FILE] } : {}),
+    ...(data && data[LAYOUT_FILE] ? { COHORT_LAYOUT: data[LAYOUT_FILE] } : {}),
+    // Browser storage, only where a test hands one in (memoryStorage): a page
+    // without it must work, and most tests are that page.
+    ...(options.storage ? { localStorage: options.storage } : {}),
     console,
     URL,
     performance: { now: () => 0 },
@@ -110,8 +132,12 @@ export function makeSandbox(data, options = {}) {
         getPositions() {
           if (this.positions) return this.positions;
           const out = {};
+          // A node given a place in its data is drawn there, as vis does with
+          // physics off (layout.data.js); one with none is somewhere.
+          const physics = this.options && this.options.physics;
+          const given = physics === false || (physics && physics.enabled === false);
           for (const n of (this.data && this.data.nodes ? this.data.nodes.rows : [])) {
-            out[n.id] = { x: 100, y: 200 };
+            out[n.id] = given && n.x !== undefined ? { x: n.x, y: n.y } : { x: 100, y: 200 };
           }
           return out;
         }
@@ -235,7 +261,7 @@ export const MOLECULE_FIELDS = [
 
 export const TARGET_FIELDS = [
   "chembl_id", "name", "target_type", "organism", "tax_id", "n_components",
-  "wikipedia_url", "components", "human_orthologue",
+  "wikipedia_url", "components", "human_orthologue", "human_wikipedia_url",
 ];
 
 export const CLAIM_FIELDS = [
@@ -245,7 +271,7 @@ export const CLAIM_FIELDS = [
   "n_unresolved", "n_patents", "n_datasets", "assignment_classes",
   "supporting_endpoint_class", "action_type", "direct_interaction",
   "conflict_action", "conflict_dispersion", "mechanism_of_action", "conflict_detail",
-  "action_exclusion",
+  "action_exclusion", "assay_actions",
 ];
 
 export const ENDPOINT_FIELDS = [
@@ -262,7 +288,7 @@ export const OBSERVATION_FIELDS = [
   "material_basis_verified", "measured_full_mwt", "measured_form",
   "data_validity_comment", "potential_duplicate", "activity_comment",
   "assignment_reason", "exclusion_reason", "measured_chembl_id", "variant_id",
-  "assay_type",
+  "assay_type", "assay_action_type",
 ];
 
 export const STUDY_FIELDS = [

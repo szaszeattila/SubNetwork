@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 
 import {
   loadViewer, buildData, buildShard, molecule, target, claim, endpoint,
-  observation, study, viewerHtml, viewerSource, plain,
+  observation, study, viewerHtml, viewerSource, plain, LAYOUT_FILE, memoryStorage,
 } from "./cohort_harness.mjs";
 
 // A small catalogue: caffeine with a supported claim, a preliminary claim, a
@@ -542,12 +542,17 @@ describe("the whole network is drawn, and a selection lights part of it", () => 
     assert.ok([...lit.nodes.values()].every((o) => o > 0));
   });
 
-  test("a target's neighbourhood has no second hop", () => {
+  test("a target's second hop is the other targets its molecules act on", () => {
     const v = loadViewer(catalogue());
-    const h = v.highlightFor("target", "CHEMBLT1");
-    // Every other target of every molecule that binds it is most of the
-    // catalogue, which is not a neighbourhood but a reset.
-    assert.ok([...h.nodes.values()].every((hop) => hop <= 1));
+    const h = v.highlightFor("target", "CHEMBLT3");
+    assert.equal(h.nodes.get("tCHEMBLT3"), 0);
+    assert.equal(h.nodes.get("m1"), 1);
+    // Caffeine's other targets, and its lines to them, held in the background.
+    assert.equal(h.nodes.get("tCHEMBLT1"), 2);
+    assert.equal(h.nodes.get("tCHEMBLT2"), 2);
+    assert.equal(h.edges.get(v.catalogueGraph().byPair.get("m1|tCHEMBLT1").id), 2);
+    // A molecule on those targets is a third hop, and stays dark.
+    assert.equal(h.nodes.get("m2"), undefined);
   });
 
   test("a pair lights the overlap and nothing else", () => {
@@ -735,6 +740,147 @@ describe("the canvas control thins the picture without thinning the catalogue", 
   });
 });
 
+// The canvas control's third setting: the selection, its targets and the other
+// molecules on them, and nothing else drawn (2026-10-18).
+describe("the focus setting draws only the selection's neighbourhood", () => {
+  const keys = (g) => plain(g.nodes.map((n) => n.key).sort());
+
+  test("a molecule brings its targets and the molecules on them, and only those lines", () => {
+    const v = loadViewer(catalogue());
+    v.setFilter("periphery", "focus");
+    // BROADER ONLY acts at A1 alone, so caffeine and theophylline come with
+    // A1, and their lines to the family and to acetylcholinesterase do not.
+    v.select("molecule", 3);
+    const g = v.catalogueGraph();
+    assert.deepEqual(keys(g), ["m1", "m2", "m3", "tCHEMBLT1"]);
+    assert.deepEqual(plain(g.edges.map((e) => e.to)), ["tCHEMBLT1", "tCHEMBLT1", "tCHEMBLT1"]);
+    assert.deepEqual(plain(g.focused), { molecules: 0, molecules_kept: 3, targets: 2,
+                                         targets_kept: 1, edges: 3 });
+    assert.match(v.graphCountsHTML(), /Drawn: <b>3<\/b> molecules and <b>1<\/b> target, the selection's neighbourhood only$/);
+  });
+
+  test("a target brings the molecules acting on it, and their other targets", () => {
+    const v = loadViewer(catalogue());
+    v.setFilter("periphery", "focus");
+    v.select("target", "CHEMBLT3");
+    // Theophylline is on caffeine's other targets, a third hop, and not drawn.
+    assert.deepEqual(keys(v.catalogueGraph()), ["m1", "tCHEMBLT1", "tCHEMBLT2", "tCHEMBLT3"]);
+  });
+
+  test("each selection redraws it, and a line keeps its molecule's neighbourhood", () => {
+    const v = loadViewer(catalogue());
+    v.setFilter("periphery", "focus");
+    v.select("molecule", 3);
+    const three = v.catalogueGraph().signature;
+    v.select("molecule", 1);
+    assert.notEqual(v.catalogueGraph().signature, three);
+    const one = keys(v.catalogueGraph());
+    v.select("edge", 1, "CHEMBLT3");
+    assert.deepEqual(keys(v.catalogueGraph()), one);
+  });
+
+  test("with nothing to focus on, every target is drawn and the control says why", () => {
+    const v = loadViewer(catalogue());
+    v.setFilter("periphery", "focus");
+    v.clearSelection();
+    const g = v.catalogueGraph();
+    assert.equal(g.focused, null);
+    assert.equal(g.nodes.length, 6);
+    const b = v.filterBanners().filter((r) => r.control === "periphery");
+    assert.equal(b.length, 1);
+    assert.equal(b[0].kind, "note");
+    assert.match(b[0].text, /nothing on the canvas is selected, so every target is drawn/);
+  });
+
+  test("it changes what is drawn and nothing about what exists", () => {
+    const v = loadViewer(catalogue());
+    v.select("molecule", 3);
+    const claims = v.visibleClaimsFor(1).map((c) => c.id);
+    const ranked = v.sharedTargets(1).map((r) => r.molecule.id);
+    const kept = v.graphCountsHTML();
+    v.setFilter("periphery", "focus");
+    assert.deepEqual(plain(v.visibleClaimsFor(1).map((c) => c.id)), plain(claims));
+    assert.deepEqual(plain(v.sharedTargets(1).map((r) => r.molecule.id)), plain(ranked));
+    assert.equal(v.searchCatalogue("acetylcholinesterase").targets.length, 1);
+    assert.ok(v.graphCountsHTML().startsWith(kept + "<br>"));
+    const banner = v.filterBanners().map((b) => b.text).join(" ");
+    assert.match(banner, /All stay in the panels, the similarity ranking and search/);
+  });
+
+  test("a link carries it", () => {
+    const v = loadViewer(catalogue());
+    assert.equal(v.filtersFromLink("#m=CHEMBL113&canvas=focus").periphery, "focus");
+  });
+
+  // Reported 2026-10-18: back on "Draw every target", the neighbourhood stayed
+  // in the middle at the spacing it was solved to on its own, with a square of
+  // empty space round it, because it was the only part of the picture that
+  // still had positions to carry over.
+  test("leaving it puts every node back where the whole picture had it", () => {
+    const v = loadViewer(catalogue());
+    v.select("molecule", 3);
+    v.refresh();
+    const net = v.drawnCanvas().network;
+    const whole = {};
+    v.drawnCanvas().nodes.rows.forEach((n, i) => { whole[n.id] = { x: 10 * i, y: -10 * i }; });
+    net.positions = whole;
+    v.setFilter("periphery", "focus");
+    v.refresh();
+    const focused = v.drawnCanvas().nodes.rows.map((n) => n.id);
+    assert.ok(focused.length < Object.keys(whole).length);
+    // Solved among only themselves, the neighbourhood's nodes end up elsewhere.
+    const spread = {};
+    for (const id of focused) spread[id] = { x: 9000, y: 9000 };
+    net.finishStabilizing(spread);
+    v.setFilter("periphery", "show");
+    v.refresh();
+    const rows = v.drawnCanvas().nodes.rows;
+    assert.equal(rows.length, Object.keys(whole).length);
+    for (const n of rows) {
+      assert.deepEqual({ x: n.x, y: n.y }, whole[n.id], n.id + " was not put back");
+    }
+  });
+
+  test("a selection changed inside it starts a newly drawn node where the whole picture had it", () => {
+    const v = loadViewer(catalogue());
+    v.select("molecule", 3);
+    v.refresh();
+    const net = v.drawnCanvas().network;
+    const whole = {};
+    v.drawnCanvas().nodes.rows.forEach((n, i) => { whole[n.id] = { x: 10 * i, y: -10 * i }; });
+    net.positions = whole;
+    v.setFilter("periphery", "focus");
+    v.refresh();
+    const first = new Set(v.drawnCanvas().nodes.rows.map((n) => n.id));
+    const spread = {};
+    for (const id of first) spread[id] = { x: 9000, y: 9000 };
+    net.finishStabilizing(spread);
+    v.select("target", "CHEMBLT3");
+    v.refresh();
+    const rows = v.drawnCanvas().nodes.rows;
+    assert.ok(rows.some((n) => !first.has(n.id)), "the new selection should draw a new node");
+    for (const n of rows) {
+      // The nodes already on the canvas carry on from where they are.
+      const want = first.has(n.id) ? spread[n.id] : whole[n.id];
+      assert.deepEqual({ x: n.x, y: n.y }, want, n.id);
+    }
+  });
+
+  test("a page opened on it lays the whole picture out afresh when it ends", () => {
+    const v = loadViewer(catalogue(), { hash: "#m=CHEMBL113&canvas=focus" });
+    v.refresh();
+    assert.ok(v.catalogueGraph().focused, "the link should open focused");
+    const net = v.drawnCanvas().network;
+    v.setFilter("periphery", "show");
+    v.refresh();
+    // No whole picture was ever drawn, so there is none to put back, and
+    // building it round the neighbourhood is the defect this replaces.
+    for (const n of v.drawnCanvas().nodes.rows) assert.equal(n.x, undefined, n.id);
+    assert.equal(net.stabilizeCalls.at(-1),
+                 v.graphOptions(true).physics.stabilization.iterations);
+  });
+});
+
 describe("an edge on the canvas opens the pair behind it", () => {
   test("clicking an edge selects the molecule-target pair", () => {
     const v = loadViewer(catalogue());
@@ -825,7 +971,9 @@ describe("an edge on the canvas opens the pair behind it", () => {
   test("with nothing lit near the pointer, vis's own answer stands", () => {
     const v = loadViewer(catalogue());
     v.select("target", "CHEMBLT3");
-    placeBody(v, { m1: { x: 0, y: 0 }, tCHEMBLT3: { x: 200, y: 0 }, m2: { x: 100, y: 100 } }, 1);
+    // Caffeine's second-hop lines run left, away from the pointer.
+    placeBody(v, { m1: { x: 0, y: 0 }, tCHEMBLT3: { x: 200, y: 0 }, m2: { x: 100, y: 100 },
+                   tCHEMBLT1: { x: -300, y: 0 }, tCHEMBLT2: { x: -300, y: -50 } }, 1);
     v.onGraphClick(click(100, 100, { nodes: ["m2"] }));
     assert.equal(v.getSelection().kind, "molecule");
     assert.equal(v.getSelection().id, 2);
@@ -889,7 +1037,7 @@ describe("an edge on the canvas opens the pair behind it", () => {
     assert.ok(at("action_ANTAGONIST") < at("role_binding"));
     assert.ok(at("role_binding") < at("role_functional"));
     assert.match(h, /tabindex="0">Antagonist<[^]*?\(1\) <span class="muted">· curated by ChEMBL/);
-    assert.match(h, /measured affinity, no direction/);
+    assert.match(h, /measured affinity</);
     // The same three claims, once each, and nothing added.
     assert.equal((h.match(/class="claim-block"/g) || []).length, 3);
     assert.match(h, /3 claims drawn as this line/);
@@ -998,7 +1146,7 @@ describe("the legend is on the page and says what the canvas draws", () => {
     // The dashes still carry the evidence in this mode, so the legend has to
     // say so somewhere: the colour block no longer can.
     const ev = v.legendRows().find((b) => b[0] === "Evidence")[1].map((r) => r[1]);
-    assert.ok(ev.includes("Supported") && ev.includes("Preliminary (1 study)"));
+    assert.ok(ev.includes("Supported") && ev.includes("Preliminary (not replicated)"));
 
     const rows = v.legendRows().find((b) => b[0].startsWith("Line colour"))[1];
     const labels = rows.map((r) => r[1]);
@@ -1319,6 +1467,7 @@ describe("the target panel counts molecules, not claims", () => {
 
   test("one molecule with two claims here is one molecule", () => {
     const v = loadViewer(twoClaimsAtOneTarget());
+    v.setClaimGrouping("tier");   // these sections are the tier grouping
     const html = v.showTarget(v.lookupTarget("CHEMBLT1"));
     assert.match(html, /class="small target-molecules">[^\n]*?2 molecules<[\s\S]*?· 3 claims/);
     // And a section holding one molecule twice says so beside its claim count:
@@ -1353,6 +1502,7 @@ describe("the target panel counts molecules, not claims", () => {
     for (let i = 0; i < 65; i++) add(100 + i, "FILLER " + i, { tier: "preliminary",
       multiple_study_support: 0, n_publications: 1, endpoints: [endpoint({ median_nm: 10 + i })] });
     const v = loadViewer(buildData({ molecules: mols, targets: [target({ chembl_id: "T" })], claims }));
+    v.setClaimGrouping("tier");   // these sections are the tier grouping
     v.setFilter("tier", "supported_preliminary");
     v.setFilter("basis", "all");
     const html = v.showTarget(v.lookupTarget("T"));
@@ -1383,12 +1533,13 @@ describe("the target panel counts molecules, not claims", () => {
       const html = v.showTarget(v.lookupTarget("CHEMBLT1"));
       assert.match(html, /data-claim-group="mechanism" aria-pressed="true"/);
       assert.match(html, /data-fold="target_claims_mech_ANTAGONIST">[\s\S]*?Antagonist<[\s\S]*? \(1\)/);
-      assert.match(html, /data-fold="target_claims_measured_binding">[\s\S]*?Binding<[\s\S]*? \(2\)/);
+      assert.match(html, /data-fold="target_claims_no_direction">[\s\S]*?No direction<[\s\S]*? \(2\)/);
+      assert.match(html, /data-fold="target_claims_no_direction_binding">[\s\S]*?Binding<[\s\S]*? \(2\)/);
       assert.ok(html.indexOf("target_claims_mech_ANTAGONIST") <
-                html.indexOf("target_claims_measured_binding"));
+                html.indexOf("target_claims_no_direction"));
       assert.ok(!/target_claims_supported/.test(html));
       const antagonist = html.slice(html.indexOf("target_claims_mech_ANTAGONIST"),
-                                    html.indexOf("target_claims_measured_binding"));
+                                    html.indexOf("target_claims_no_direction"));
       assert.ok(!/ANTAGONIST<\/div>|· ANTAGONIST/.test(antagonist), "the row repeats its heading");
     } finally {
       v.setClaimGrouping("tier");
@@ -1397,6 +1548,7 @@ describe("the target panel counts molecules, not claims", () => {
 
   test("a target panel folds its sections apart from a molecule panel's", () => {
     const v = loadViewer(twoClaimsAtOneTarget());
+    v.setClaimGrouping("tier");   // these sections are the tier grouping
     v.setSectionOpen("claims_supported", true);
     const html = v.showTarget(v.lookupTarget("CHEMBLT1"));
     assert.match(html, /<details class="section"><summary class="section-toggle" data-fold="target_claims_supported">/);
@@ -1490,8 +1642,8 @@ describe("the panel says what it is counting", () => {
     // that earned the tier, not on the strongest number.
     const v = loadViewer(catalogue());
     const html = v.claimBlockHTML(v.allClaims().find((c) => c.id === 1), null);
-    assert.match(html, /binding:Ki<\/b> <span class="pill supported">supported here/);
-    assert.ok(!/binding:IC50<\/b> <span class="pill supported">/.test(html));
+    assert.match(html, /binding:Ki<\/b> <span class="help" tabindex="0"><span class="pill supported">supported here/);
+    assert.ok(!/binding:IC50<\/b> <span class="help" tabindex="0"><span class="pill supported">/.test(html));
     // And the stronger value is still shown, named as the endpoint it is.
     assert.match(html, /strongest value[\s\S]*binding:IC50/);
   });
@@ -1563,16 +1715,23 @@ describe("the panel says what it is counting", () => {
     const claim = v.allClaims().find((c) => c.id === 1);
     const t = v.lookupTarget(claim.target);
     assert.ok(t.organism, "the fixture target carries an organism");
+    // Beside the name, where one protein's records in several species are told
+    // apart, not last on the line below (2026-11-11).
     const row = v.claimRowHTML(claim);
-    assert.ok(row.includes(" · " + t.organism + "</div>"), row);
+    assert.ok(row.includes(t.name + ' <span class="muted">(' + v.speciesName(t) + ")</span>"), row);
+    assert.ok(!row.includes(t.organism + "</div>"), row);
   });
 
   test("claims can be grouped by curated mechanism instead of by tier", () => {
     // One group per exact ChEMBL action, and the measured claims - which carry
     // no direction however well replicated - after them, grouped by role.
     // It is panel state and not a filter: the same claims, the same rows.
+    // Action or measurement is what the panel opens on (2026-11-10, the user's
+    // call); tier is the other setting.
     const v = loadViewer(catalogue());
+    assert.equal(v.getClaimGrouping(), "mechanism");
     const mol = v.lookupMolecule(1);
+    v.setClaimGrouping("tier");
     const byTier = v.showMolecule(mol);
     assert.match(byTier, /data-claim-group="tier" aria-pressed="true"/);
     assert.match(byTier, /data-fold="claims_supported"/);
@@ -1583,33 +1742,34 @@ describe("the panel says what it is counting", () => {
     assert.match(byMech, /data-claim-group="mechanism" aria-pressed="true"/);
     assert.ok(!/data-fold="claims_supported"/.test(byMech));
     const antagonist = byMech.indexOf('data-fold="claims_mech_ANTAGONIST"');
-    const none = byMech.indexOf('data-fold="claims_measured_binding"');
-    assert.ok(antagonist > 0 && none > antagonist, "the measured claims come last");
+    const none = byMech.indexOf('data-fold="claims_no_direction"');
+    assert.ok(antagonist > 0 && none > antagonist, "the claims with no direction come last");
     const heading = (at) => byMech.slice(at, byMech.indexOf("</summary>", at));
     assert.match(heading(antagonist), /tabindex="0">Antagonist<[\s\S]* \(1\)$/);
-    assert.match(heading(none),
-      /tabindex="0">Binding<[\s\S]* \(2\) <span class="muted">· measured affinity, no direction<\/span>$/);
+    assert.match(heading(none), /tabindex="0">No direction<[\s\S]* \(2\)$/);
+    assert.match(heading(byMech.indexOf('data-fold="claims_no_direction_binding"')),
+      /tabindex="0">Binding<[\s\S]* \(2\) <span class="muted">· measured affinity<\/span>$/);
     assert.ok(!/No curated mechanism/.test(byMech));
     // Under the Antagonist heading the row does not say ANTAGONIST again.
     const antBody = byMech.slice(antagonist, none);
-    assert.ok(!/ANTAGONIST/.test(antBody.slice(antBody.indexOf("</summary>"))));
+    assert.ok(!/ANTAGONIST/.test(antBody.slice(antBody.indexOf("</summary>"))
+      .replace(/data-fold="[^"]*"/g, "")));
     // Every claim row is still there, once.
     const rows = (html) => (html.match(/class="row-item" data-select="edge"/g) || []).length;
     assert.equal(rows(byMech), rows(byTier));
     for (const key of ["claim_grouping", "claim_mechanism", "claim_binding",
-                       "claim_functional", "claim_curated_none"]) {
+                       "claim_functional", "claim_curated_none", "claim_no_direction"]) {
       assert.match(v.helpLabel("x", key), /help-text/, key);
     }
     v.setClaimGrouping("tier");
   });
 
-  test("a measured claim is grouped by role, never under 'no curated mechanism'", () => {
-    // 2026-09-25, at the user's request. Armodafinil has a curated INHIBITOR
-    // claim at human DAT and a measured Ki claim at the same target; one group
-    // headed "No curated mechanism" read as a statement about the pair and
-    // contradicted the group above it. The measured claims are now Binding and
-    // Functional, as on the edge panel, and a curated claim with no action has
-    // a group of its own rather than being filed as a measurement.
+  test("each direction and No direction hold one subgroup per kind of claim", () => {
+    // 2026-09-25, at the user's request: armodafinil has a curated INHIBITOR
+    // claim at human DAT and a measured Ki claim at the same target, and one
+    // group headed "No curated mechanism" read as a statement about the pair.
+    // 2026-11-11, at the user's request: under each action, and under No
+    // direction, one subgroup per kind of claim - curated, binding, functional.
     const v = loadViewer(buildData({
       molecules: [molecule({ id: 1 })],
       targets: [target({ chembl_id: "DAT" }), target({ chembl_id: "NET" })],
@@ -1626,21 +1786,28 @@ describe("the panel says what it is counting", () => {
                 multiple_study_support: 0, action_type: null,
                 n_measurements: 0, n_studies: 0, supporting_endpoint_class: null,
                 endpoints: [] }),
+        claim({ id: 5, molecule: 1, target: "NET", role: "functional",
+                assay_actions: [["INHIBITOR", 1]] }),
       ],
     }));
     v.setClaimGrouping("mechanism");
     const h = v.showMolecule(v.lookupMolecule(1));
     v.setClaimGrouping("tier");
     const at = (k) => h.indexOf('data-fold="' + k + '"');
-    assert.ok(at("claims_mech_INHIBITOR") > 0);
-    assert.ok(at("claims_mech_INHIBITOR") < at("claims_curated_none"));
-    assert.ok(at("claims_curated_none") < at("claims_measured_binding"));
-    assert.ok(at("claims_measured_binding") < at("claims_measured_functional"));
-    assert.match(h, /tabindex="0">Curated<[^]*?\(1\) <span class="muted">· no direction recorded/);
-    assert.match(h, /tabindex="0">Functional<[^]*?\(1\) <span class="muted">· measured activity, no direction/);
+    const order = ["claims_mech_INHIBITOR", "claims_mech_INHIBITOR_curated",
+                   "claims_mech_INHIBITOR_functional", "claims_no_direction",
+                   "claims_no_direction_curated", "claims_no_direction_binding",
+                   "claims_no_direction_functional"];
+    for (let i = 0; i < order.length; i++) {
+      assert.ok(at(order[i]) > 0, order[i]);
+      if (i) assert.ok(at(order[i - 1]) < at(order[i]), order[i]);
+    }
+    assert.match(h, /tabindex="0">Curated<[^]*?\(1\) <span class="muted">· ChEMBL, no direction recorded/);
+    assert.match(h, /tabindex="0">Functional<[^]*?\(1\) <span class="muted">· measured activity</);
     assert.ok(!/No curated mechanism/.test(h));
-    // Each group holds one row, and the binding row does not repeat its role.
-    const body = h.slice(at("claims_measured_binding"), at("claims_measured_functional"));
+    // A subgroup is open until it is folded, and its rows do not repeat the role.
+    assert.match(h, /<details class="subsection claim-subgroup" open><summary class="subsection-toggle" data-fold="claims_no_direction_binding">/);
+    const body = h.slice(at("claims_no_direction_binding"), at("claims_no_direction_functional"));
     assert.equal((body.match(/class="row-item" data-select="edge"/g) || []).length, 1);
     assert.match(body, /<div class="small muted">binding:Ki median/);
     assert.ok(!/<div class="small muted">binding ·/.test(body));
@@ -1847,6 +2014,7 @@ describe("the panel says what it is counting", () => {
     // and it keeps the count, because a section that hid how many rows it held
     // would be hiding rather than folding.
     const v = loadViewer(catalogue());
+    v.setClaimGrouping("tier");   // these sections are the tier grouping
     const html = v.showMolecule(v.lookupMolecule(1));
     assert.match(html, /<summary class="section-toggle" data-fold="claims_supported">/);
     assert.match(html, /<summary class="section-toggle" data-fold="similar">/);
@@ -1883,6 +2051,7 @@ describe("the panel says what it is counting", () => {
     // would spring open on the next click of a control - which reads as the
     // fold not having worked.
     const v = loadViewer(catalogue());
+    v.setClaimGrouping("tier");   // these sections are the tier grouping
     v.setSectionOpen("similar", false);
     v.setSectionOpen("claims_supported", true);
     const html = v.showMolecule(v.lookupMolecule(1));
@@ -2132,7 +2301,7 @@ describe("the curated mechanism is a first-class thing to filter on", () => {
     v.toggleMechanism("uncurated");
     assert.equal(v.catalogueGraph().edges.length, 3);
     assert.equal(v.mechanismSummary(),
-                 "any curated mechanism or no curated mechanism only");
+                 "any recorded action or no recorded action only");
   });
 
   test("taking every action back off is every claim, not an empty canvas", () => {
@@ -2179,7 +2348,7 @@ describe("the curated mechanism is a first-class thing to filter on", () => {
     v.toggleMechanism("ANTAGONIST");
     const banner = v.filterBanners().map((b) => b.text).join(" ");
     assert.match(banner, /<b>antagonist<\/b> only/);
-    assert.match(banner, /2 claims with no curated action at all/);
+    assert.match(banner, /2 claims with no recorded action at all/);
     assert.match(banner, /not that the molecule does not act this way/);
     // Two tokens are named, not summed into one word.
     v.toggleMechanism("AGONIST");
@@ -2997,6 +3166,23 @@ describe("a row does not say the same thing twice", () => {
     assert.equal(detail.startsWith("ANTAGONIST"), true);
     assert.doesNotMatch(detail, /curated/);
     assert.match(v.tierPill(curated), /Supported · curated/);
+  });
+
+  test("every status pill explains itself on hover", () => {
+    // 2026-11-10, at the user's request: a green "Supported · curated" said
+    // nothing to a first-time reader about what earned it.
+    const v = loadViewer(catalogue());
+    const hovered = (html) => /^<span class="help" tabindex="0"><span class="pill[^"]*">[^<]+<\/span><span class="help-text">[^<]+<\/span><\/span>$/.test(html);
+    for (const c of v.allClaims()) assert.ok(hovered(v.tierPill(c)), v.tierPill(c));
+    assert.ok(hovered(v.tierPill({ tier: "preliminary" })));
+    assert.ok(hovered(v.tierPill({ tier: "limited_or_unresolved" })));
+    assert.ok(hovered(v.basisPill({ basis: "broader" })));
+    assert.equal(v.basisPill({ basis: "human_direct" }), "");
+    const both = v.tierPill({ tier: "supported", curated_support: 1, multiple_study_support: 1 });
+    assert.match(both, /Supported · curated \+ multiple studies<\/span><span class="help-text">[^<]*curated:[^<]*multiple studies:/);
+    const conflicts = v.conflictPills({ conflict_action: 1, conflict_dispersion: 1 });
+    assert.equal((conflicts.match(/class="help-text"/g) || []).length, 2);
+    assert.match(conflicts, /values disagree &gt;100×/);
   });
 
   test("a measured row still says which kind of claim it is", () => {
@@ -5233,10 +5419,13 @@ describe("a group is joined to its own proteins on the canvas", () => {
     assert.equal(o.links.get(byTo.get("tT_A1")), v.KEPT_LINK_OPACITY ?? 0.6);
     // Caffeine reaches the family and A1, not A2A: that line is not its own.
     assert.ok(o.links.get(byTo.get("tT_A2A")) < 0.1);
-    // A target selection lights molecules, never a second target, so no line.
+    // A family lights its own members, so both of its lines are its own.
     v.setSelection("target", "T_FAM");
     const t = v.highlightOpacity();
-    for (const x of t.links.values()) assert.ok(x < 0.1);
+    for (const x of t.links.values()) assert.equal(x, v.KEPT_LINK_OPACITY ?? 0.6);
+    // A protein selection lights no member and no line, even inside a family.
+    v.setSelection("target", "T_A2A");
+    for (const x of v.highlightOpacity().links.values()) assert.ok(x < 0.1);
   });
 
   test("the canvas gets the lines styled as structure, and a click on one opens the group", () => {
@@ -5540,19 +5729,27 @@ describe("an ion-channel assembly is laid out as one unit", () => {
     assert.ok(block[1].some((r) => r[1] === "ion channel"));
   });
 
-  test("selecting a complex lights its own subunits, and nothing else of theirs", () => {
+  test("selecting a complex or family lights its components and the molecules on them", () => {
     const v = loadViewer(unitCatalogue());
     const h = v.highlightFor("target", "C_132");
     // alpha1 and beta3 are drawn; gamma2 has no node of its own here.
     assert.equal(h.nodes.get("tS_A1"), 1);
     assert.equal(h.nodes.get("tS_B3"), 1);
-    // Zolpidem acts at alpha1 and not at the complex, so it stays dark: the
-    // subunits are lit, not treated as the selection's targets.
-    assert.equal(h.nodes.get("m2"), undefined);
+    // Zolpidem acts at alpha1 and not at the complex, and is lit with it.
+    assert.equal(h.nodes.get("m2"), 1);
+    assert.equal(h.edges.get(v.catalogueGraph().byPair.get("m2|tS_A1").id), 1);
     assert.equal(h.nodes.get("m1"), 1, "the complex's own molecule is lit as ever");
-    // A family is paralogues rather than parts, and lights no members.
+    // Their other targets are the second hop.
+    assert.equal(h.nodes.get("tF_GABA"), 2);
+    assert.equal(h.nodes.get("tC_122"), 2);
+    // Tofacitinib shares nothing with it.
+    assert.equal(h.nodes.get("m3"), undefined);
+    // A family lights its members as a complex does.
     const f = v.highlightFor("target", "F_GABA");
-    assert.equal(f.nodes.get("tS_A1"), undefined);
+    assert.equal(f.nodes.get("tS_A1"), 1);
+    assert.equal(f.nodes.get("m1"), 1, "diazepam, at alpha1");
+    // Lit, never merged: the family's own claims are still its own.
+    assert.deepEqual(plain(v.catalogueGraph().byNode.get("tF_GABA").map((e) => e.from)), ["m2"]);
   });
 });
 
@@ -6208,3 +6405,164 @@ describe("disclaimer and credits", () => {
     for (const a of links) assert.match(a, /href="https:\/\/[^"]+" target="_blank" rel="noopener"/);
   });
 });
+
+describe("the opening picture is solved ahead of time (layout.data.js)", () => {
+  // A layout for exactly the picture this catalogue opens on, at places far
+  // enough apart that the settle's spacing pass has nothing to move.
+  function solvedLayout(over = {}) {
+    const data = catalogue();
+    const v = loadViewer(data);
+    const positions = {};
+    v.drawnCanvas().nodes.rows.forEach((n, i) => { positions[n.id] = [1000 * i, -500 * i]; });
+    return { format: "cohort1-layout/1", generated: data.generated,
+             signature: v.graphSignature(), positions, ...over };
+  }
+  function withLayout(layout) {
+    const data = catalogue();
+    data[LAYOUT_FILE] = layout;
+    return data;
+  }
+
+  test("the page draws it as given and solves nothing", () => {
+    const layout = solvedLayout();
+    const v = loadViewer(withLayout(layout));
+    const net = v.drawnCanvas().network;
+    assert.equal(net.options.physics.enabled === true, false, "physics must not start");
+    assert.equal(net.stabilizeCalls, undefined);
+    const rows = v.drawnCanvas().nodes.rows;
+    assert.ok(rows.length > 0);
+    for (const n of rows) {
+      assert.deepEqual([n.x, n.y], layout.positions[n.id], "node " + n.id + " moved");
+    }
+    // Settled at once, so the load line is down and nothing waits on vis.
+    assert.equal(v.document.getElementById("load-status").textContent, "");
+    assert.equal(net.handlers.stabilizationIterationsDone, undefined);
+  });
+
+  test("a layout solved from another export is not used", () => {
+    const v = loadViewer(withLayout(solvedLayout({ generated: "some other export" })));
+    const net = v.drawnCanvas().network;
+    assert.equal(net.options.physics.enabled, true);
+    assert.equal(net.options.physics.stabilization.iterations,
+                 v.graphOptions(true).physics.stabilization.iterations);
+    for (const n of v.drawnCanvas().nodes.rows) assert.equal(n.x, undefined);
+  });
+
+  test("a layout missing a node is solved from, not drawn as given", () => {
+    const layout = solvedLayout();
+    const keys = Object.keys(layout.positions);
+    delete layout.positions[keys[0]];
+    const v = loadViewer(withLayout(layout));
+    const net = v.drawnCanvas().network;
+    assert.equal(net.options.physics.enabled, true);
+    assert.equal(net.options.physics.stabilization.iterations,
+                 v.graphOptions(false).physics.stabilization.iterations);
+    assert.equal(net.options.physics.stabilization.fit, true);
+  });
+
+  test("a link with other filters starts from the file's places and is solved", () => {
+    const layout = solvedLayout();
+    const v = loadViewer(withLayout(layout), { hash: "#m=CHEMBL113&tier=supported" });
+    assert.equal(v.getFilters().tier, "supported");
+    const net = v.drawnCanvas().network;
+    assert.equal(net.options.physics.enabled, true);
+    assert.equal(net.options.physics.stabilization.iterations,
+                 v.graphOptions(false).physics.stabilization.iterations);
+    const placed = v.drawnCanvas().nodes.rows.filter((n) => layout.positions[n.id]);
+    assert.ok(placed.length > 0);
+    for (const n of placed) assert.deepEqual([n.x, n.y], layout.positions[n.id]);
+  });
+
+  test("putting the filters back returns to the file's places without a solve", () => {
+    const layout = solvedLayout();
+    const v = loadViewer(withLayout(layout));
+    const net = v.drawnCanvas().network;
+    v.setFilter("tier", "supported");
+    v.refresh();
+    assert.equal((net.stabilizeCalls || []).length, 1, "a filter change is solved");
+    const solved = {};
+    for (const n of v.drawnCanvas().nodes.rows) solved[n.id] = { x: 3, y: 4 };
+    net.finishStabilizing(solved);
+    v.setFilter("tier", v.filterDefaults().tier);
+    v.refresh();
+    assert.equal(net.stabilizeCalls.length, 1, "the opening filters were solved again");
+    assert.equal(net.options.physics, false);
+    assert.equal(v.drawnCanvas().signature, layout.signature);
+  });
+});
+
+describe("a picture solved once is not solved again (the layout cache)", () => {
+  // Every drawn node somewhere distinct, as a finished solve reports it.
+  const solvedAt = (v, dx) => {
+    const out = {};
+    v.drawnCanvas().nodes.rows.forEach((n, i) => { out[n.id] = { x: dx + 1000 * i, y: 300 * i }; });
+    return out;
+  };
+  const solves = (net) => (net.stabilizeCalls || []).length;
+  // Laying out: physics on. Drawn from a known layout it never was, and the
+  // settle has since switched it off outright.
+  const solving = (net) => !!(net.options.physics && net.options.physics.enabled === true);
+
+  test("choosing a filter setting again glides back to its layout without a solve", () => {
+    const v = loadViewer(catalogue());
+    const net = v.drawnCanvas().network;
+    net.finishStabilizing(solvedAt(v, 0));               // the opening picture
+    v.setFilter("tier", "supported");
+    v.refresh();
+    assert.equal(solves(net), 1);
+    net.finishStabilizing(solvedAt(v, 5));
+    v.setFilter("tier", v.filterDefaults().tier);
+    v.refresh();
+    v.setFilter("tier", "supported");
+    v.refresh();
+    assert.equal(solves(net), 1, "a setting already solved was solved again");
+    assert.equal(v.layoutCacheSize(), 2);
+    assert.equal(v.getBusy(), "");
+  });
+
+  test("the layouts outlast the visit, and only for the export they were solved from", () => {
+    const storage = memoryStorage();
+    const first = loadViewer(catalogue(), { storage });
+    first.drawnCanvas().network.finishStabilizing(solvedAt(first, 0));
+    assert.ok(storage.getItem("subnetworkLayouts"));
+
+    const again = loadViewer(catalogue(), { storage });
+    const net = again.drawnCanvas().network;
+    assert.equal(solving(net), false, "a second visit solved its opening again");
+
+    const other = catalogue();
+    other.generated = "another export";
+    const elsewhere = loadViewer(other, { storage });
+    assert.equal(solving(elsewhere.drawnCanvas().network), true);
+    assert.equal(storage.getItem("subnetworkLayouts"), null, "a stale store is cleared");
+  });
+
+  test("full storage drops the oldest layouts, and none at all still works", () => {
+    const storage = memoryStorage({ quota: 10 });
+    const v = loadViewer(catalogue(), { storage });
+    v.drawnCanvas().network.finishStabilizing(solvedAt(v, 0));
+    assert.equal(storage.getItem("subnetworkLayouts"), null);
+    assert.equal(v.layoutCacheSize(), 1, "the session keeps it even when storage cannot");
+  });
+
+  test("a neighbourhood is not kept", () => {
+    const v = loadViewer(catalogue(), { hash: "#m=CHEMBL113&canvas=focus" });
+    v.drawnCanvas().network.finishStabilizing(solvedAt(v, 0));
+    assert.equal(v.layoutCacheSize(), 0);
+  });
+
+  test("a link naming only a selection opens on the saved layout", () => {
+    const data = catalogue();
+    const plainView = loadViewer(data);
+    const positions = {};
+    plainView.drawnCanvas().nodes.rows.forEach((n, i) => { positions[n.id] = [1000 * i, 0]; });
+    const withFile = catalogue();
+    withFile[LAYOUT_FILE] = { format: "cohort1-layout/1", generated: data.generated,
+                              signature: plainView.graphSignature(), positions };
+    const v = loadViewer(withFile, { hash: "#m=CHEMBL190" });
+    assert.equal(v.getSelection().kind, "molecule");
+    assert.notEqual(v.getSelection().id, plainView.getSelection().id);
+    assert.equal(solving(v.drawnCanvas().network), false);
+  });
+});
+

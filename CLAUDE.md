@@ -133,16 +133,19 @@ python3 scripts/check_dailymed_labels.py write   # --dry-run prints the counts o
 # backfills: run after a build (a rebuild wipes them), before the export
 python3 scripts/resolve_cohort_trials.py       # trial_status from ClinicalTrials.gov (~20 s)
 python3 scripts/resolve_cohort_protein_class.py  # target_components.protein_class (offline)
+python3 scripts/resolve_cohort_assay_actions.py  # observations.assay_action_type, D28 (offline)
 python3 scripts/resolve_cohort_approved_elsewhere.py  # molecules.approved_elsewhere (offline)
 python3 scripts/resolve_cohort_classes.py       # ATC codes and USAN stems (offline)
 python3 scripts/resolve_cohort_pharm_actions.py # MeSH pharmacological actions via FDA UNII and Wikidata (minutes)
 python3 scripts/resolve_cohort_mesh_structure.py # MeSH structure classes via FDA UNII (~35 s)
-python3 scripts/resolve_cohort_wikipedia.py    # Wikipedia links via Wikidata and infoboxes; after the MeSH classes
 python3 scripts/resolve_cohort_gtopdb_actions.py # GtoPdb curated actions (pinned 2026.3.1, cached)
 python3 scripts/resolve_cohort_orthologues.py   # target_orthologues by sequence (~2 min cold, needs parasail)
+python3 scripts/resolve_cohort_wikipedia.py    # Wikipedia links via Wikidata and infoboxes; after the MeSH classes and the orthologues
 python3 scripts/resolve_cohort_drugcentral.py   # molecule_approvals from DrugCentral's pinned dump (needs pg_restore)
 
 python3 scripts/export_cohort.py           # db/cohort1.db -> viz/*.data.js + viz/evidence/
+node scripts/build_layout.mjs              # solve the opening picture -> viz/layout.data.js (~30 s, Chrome)
+node scripts/build_layout.mjs --check      # exit 1 if it no longer matches the data and the page
 python3 scripts/cohort_report.py           # the measured results of the active build
 python3 scripts/cohort_report.py --write-status  # refresh the generated block in ## Status
 python3 scripts/cohort_report.py --check-status  # exit 1 if that block is stale
@@ -188,12 +191,20 @@ stops if it does not describe every label-backed and trial-only record in the
 release. Each
 backfill changes only its own table or columns, never which molecules, targets
 or claims exist, and each is idempotent with `--dry-run`. Each is identifier-only
-(invariant 15). A target gets a Wikipedia link only when it has exactly one
-component accession: every complex, complex group and family stays NULL on
-purpose — the legacy pipeline derived one from members' accessions twice and
-was confidently wrong both times — and so do the one SINGLE PROTEIN ChEMBL files
-against three accessions (`CHEMBL3390824`, lanosterol 14-alpha demethylase) and
-the two targets it gives no accession at all. Where a protein's item and its
+(invariant 15). A target with exactly one component accession is linked
+through it. Every complex, complex group and family — and the one SINGLE
+PROTEIN ChEMBL files against three accessions (`CHEMBL3390824`, lanosterol
+14-alpha demethylase) — is linked only through the Wikidata item a reviewed
+entry in `config/cohort1_target_wikidata.json` names, never derived from its
+members: the legacy pipeline did that twice and was confidently wrong both
+times, and the same walk takes Cyclooxygenase to *Haem peroxidase
+superfamily*. The review takes the narrowest article about that receptor,
+channel, enzyme, family or complex, a subunit combination the receptor it is
+a form of, and never a superfamily, a domain, a set index or one subunit's
+own article; a target with none is recorded null with its reason, and one the
+file does not name is reported, not queried
+([DATA-QUALITY-LOG](docs/DATA-QUALITY-LOG.md), 2026-10-18). The two targets
+ChEMBL gives no accession at all stay NULL. Where a protein's item and its
 gene's item carry different articles, the protein's own is taken (Albumin:
 *Human serum albumin*, not *Serum albumin*), unless the protein item names two
 genes (HSPA1A's carries the *HSPA1B* article). A molecule Wikidata finds no
@@ -237,6 +248,9 @@ config/cohort1_selection.json  versioned membership policy: scope, routes, phase
 config/cohort1_evidence.json   versioned trust policy: bases, endpoints, tiers, conversions
 config/cohort1_label_status.json  each label-backed Approved in ChEMBL 37, checked
                           against DailyMed (D23); generated, committed, pinned
+config/cohort1_target_wikidata.json  the Wikidata item each multi-component
+                          target is, reviewed by hand; read by the Wikipedia
+                          backfill, never by the build
 db/schema_cohort.sql      every table of the cohort database (see Data model)
 db/cache/                 pinned upstream files for the backfills, and the
                           compound lists the analysis compares (gitignored)
@@ -255,6 +269,8 @@ viz/index.html            the page: self-contained, vendored vis-network
 viz/graph.data.js         startup payload: catalogue, targets, ChEMBL's claims
 viz/gtopdb.data.js        GtoPdb's part, apart for its licence (ODbL / CC BY-SA 4.0)
 viz/drugcentral.data.js   DrugCentral's regulators, apart for its licence (CC BY-SA 4.0)
+viz/layout.data.js        where each node of the opening picture is drawn, solved ahead
+                          of time by scripts/build_layout.mjs; gitignored like the data
 viz/evidence/             per-molecule evidence shards, loaded on demand
 tests/test_cohort_*.py    offline pipeline and backfill tests; test_cohort_status
                           fails when the generated Status block is stale
@@ -361,7 +377,10 @@ claim.
 assignment, a target type outside the four — and keeps its reason, so an entry
 can show what exists without an edge being manufactured. `value_status`
 separates an exact value from a bound, a conditional mass-basis conversion and
-an unresolved one; only exact rows are `counted`.
+an unresolved one; only exact rows are `counted`. `assay_action_type` is
+ChEMBL's word for that one assay's readout, verbatim (D28): from a binding
+assay it describes the readout, not the drug, and nothing reads it; from a
+functional assay the page shows it as a direction, never as evidence.
 
 **`exclusion_summary`, `excluded_records`, `source_coverage`, `validation`** and
 **`build_manifest`** exist so a build can be audited without rerunning it: what
@@ -423,7 +442,14 @@ rat record stays the rat record, with its own claims and its own rarity.
 
 **`wikipedia_url`** on molecules and targets is a backfill through Wikidata, on
 an exact identifier, and for a molecule Wikidata cannot place, through the
-ChEMBL ID its article's own infobox declares (see **Running it**). **`class_wikipedia`** holds the same
+ChEMBL ID its article's own infobox declares, and for a multi-component
+target, through the reviewed item `config/cohort1_target_wikidata.json` names
+(see **Running it**). **`targets.human_wikipedia_url`** is a non-human
+record's *lent* link: the article of the human protein D20 matched it to,
+resolved from that human accession by the same query, and kept out of
+`wikipedia_url` so the page can say whose article it is — a link, never a
+claim moved between records; the backfill reads `target_orthologues`, so it
+runs after the orthologues. **`class_wikipedia`** holds the same
 for MeSH structure classes, in a table of its own because the class backfills
 rewrite their `class_labels` rows; each row records the item, and whether the
 article was the item's own or its category's declared main article
@@ -571,9 +597,10 @@ database carried wrong data as a result.
     declares — and an ambiguous match is dropped. This is invariant 6 applied to links: a title search answers
     confidently and wrongly, and a wrong link on a page explaining what a
     protein *is* misinforms more directly than a missing one. Where no
-    identifier reaches the right item — the seven protein assemblies, where
-    every derivation tried was wrong or silent — what is written down by hand
-    is the Wikidata *item*, never the article title, and the article is still
+    identifier reaches the right item — every complex, complex group and
+    family, where every derivation tried was wrong or silent — what is
+    written down by hand is the Wikidata *item*, never the article title
+    (`config/cohort1_target_wikidata.json`), and the article is still
     resolved from that item at build time.
 
 ## Status
@@ -615,25 +642,30 @@ organism-format rows and 5 documented known-bad records are excluded with
 their reasons, and the exclusion accounting reconciles exactly to the
 1,255,388 activity rows scanned. All 15 build checks pass.
 
-What the page loads is 9.78 MB of startup payload in `viz/graph.data.js`, 0.21
+What the page loads is 9.86 MB of startup payload in `viz/graph.data.js`, 0.21
 MB in `viz/gtopdb.data.js`, GtoPdb's part, and 0.03 MB in
 `viz/drugcentral.data.js`, DrugCentral's, each kept apart for its licence; and
-119.2 MB of per-molecule evidence shards across 2,625 files under
+119.3 MB of per-molecule evidence shards across 2,625 files under
 `viz/evidence/`, fetched one at a time on demand.
 
 `molecules.wikipedia_url` and `targets.wikipedia_url` are backfilled by
 `scripts/resolve_cohort_wikipedia.py` after a build: **2,526 of 3,291
 molecules** and **1,637 of 2,990 single-component targets** link to an English
-Wikipedia article. The other 454 multi-component targets — every PROTEIN
-COMPLEX, PROTEIN COMPLEX GROUP and PROTEIN FAMILY, plus one ChEMBL-labelled
-SINGLE PROTEIN carrying 3 accessions — are left NULL rather than resolved to a
-guess. The 2 targets ChEMBL lists with no accession at all are left NULL for
-the same reason. Of the 956 MeSH structure classes, **663** link one too, in
-the `class_wikipedia` table: 573 through the Wikidata item carrying the
-descriptor, and 90 whose item has no article through the main article its
-English category declares (Xanthines to *Xanthine*).
+Wikipedia article. So do **410 of the 454 multi-component targets** — every
+PROTEIN COMPLEX, PROTEIN COMPLEX GROUP and PROTEIN FAMILY, plus one
+ChEMBL-labelled SINGLE PROTEIN carrying 3 accessions — each through the
+Wikidata item a reviewed entry in `config/cohort1_target_wikidata.json` names
+for it, never through its members' accessions; 44 were reviewed and have no
+article of their own. A further 652 non-human records with no article of their
+own link the article of the human protein D20 matched them to, in
+`targets.human_wikipedia_url`, and the page says it is the human protein's.
+The 2 targets ChEMBL lists with no accession at all are left NULL. Of the 956
+MeSH structure classes, **663** link one too, in the `class_wikipedia` table:
+573 through the Wikidata item carrying the descriptor, and 90 whose item has
+no article through the main article its English category declares (Xanthines
+to *Xanthine*).
 
-The pipeline suite is 592 tests and the node suites are 750 (521 cohort
+The pipeline suite is 614 tests and the node suites are 794 (565 cohort
 viewer, 222 legacy viewer, 7 similarity harness).
 
 The similarity ranking is graded by `analysis/similarity_harness/evaluate.mjs`
@@ -692,6 +724,18 @@ behaviour a rule here describes.
   eligibility.** It removes 810 fringe proteins from the canvas, but
   caffeine's 59 claims and 265 shared-target rows are unchanged either
   way.
+- **"Only the selection's neighbourhood" is the canvas control's third
+  setting and a drawing rule too** (2026-10-18): it draws exactly what
+  `highlightFor` lights and nothing else, so under it alone a selection is
+  in `graphSignature` and redraws, as the page did before it drew the
+  whole network. A line keeps its molecule's neighbourhood; with nothing
+  to focus on, every target is drawn and the control says so.
+- **A target lights its molecules and, as its second hop, their other
+  targets; a family, complex group or complex also lights its drawn
+  components and their molecules** (2026-10-18). Lit, never merged: the
+  panels, ranking and counts still read the selection's own claims. A
+  target's second hop is a median 55 of 2,454 targets, but over a thousand
+  at the hubs (ADORA3, the PDE family).
 - **Edge culling is an exact viewport clip, not a bounding-box test,
   and never drops haze edges mid-gesture.** A box test kept 9,876 of
   12,835 edges at zoom 2.0 where the clip keeps 60; dropping haze on
@@ -763,12 +807,26 @@ behaviour a rule here describes.
   opposition names its curator. A
   `gtopdb`-role claim (D18) is curated like a `curated` one — ask
   `isCuratedRole`, name the curator with `curatorOf`, never test the role
-  string. The mechanism filter and line colour read `claimActions`: a curated
-  claim's own action, a measured claim the GtoPdb action at its pair — never
-  relabelling ChEMBL. A claim's `action_type` is a ` / `-joined list where
+  string. The line colour reads `claimActions`: a curated claim's own action,
+  a measured claim the GtoPdb action at its pair — never relabelling ChEMBL.
+  The mechanism filter and the panels' action headings read
+  `claimDirections`, which is `claimActions` plus a functional claim's own
+  assay words (D28), so a heading lists exactly what choosing its action
+  keeps, and a claim naming two actions sits under both. A claim's `action_type` is a ` / `-joined list where
   one curator names several at a pair (varenicline AGONIST / PARTIAL
   AGONIST); read it through `curatedActions`, never whole — whole, it was a
   word no filter, colour or opposite knew.
+- **A measured claim names every direction at its pair, by source, and none
+  of them is evidence** (D28, 2026-11-11, the user's call): ChEMBL's curated
+  claim there, GtoPdb's action, and ChEMBL's word for a functional assay's
+  result (`measuredDirections`), so a Binding row no longer reads "no
+  direction" where some of the evidence points one way. A functional claim's
+  own word also sorts it under that action's heading and lets the mechanism
+  filter keep it (`claimDirections`; caffeine's functional ANTAGONIST results
+  sit under Antagonist, the user's call), and its row then says it was
+  functional. It is read by no tier and not by `claimActions`, so no line
+  colour or opposition; a binding assay's word is never shipped (a quarter of
+  known activators are INHIBITOR or ANTAGONIST in one).
 - **A partial agonist against an antagonist or inverse agonist is half an
   opposite** (D19, `HALF_OPPOSED_ACTIONS`); partial against full agonist is
   never one. Counting it fully threw aripiprazole from #6 to #90 for
@@ -821,8 +879,9 @@ behaviour a rule here describes.
   moves the first. ChEMBL's record count is named "target records"
   wherever it appears, never "targets" (invariant 13).
 - **A filter change paints its busy line before the rebuild starts**
-  (`refreshAfterFilters`: a timeout queued in a frame callback), in the
-  count box and not `#load-status`, which the open Display options covers.
+  (`refreshAfterFilters`: a timeout queued in a frame callback), in
+  `#busy-status` at the canvas's centre, above the open Display options and
+  click-through — never `#load-status`, which that popover covers.
   The re-solve's batch size stays at 100: lowered, the `SETTLE_MS`
   backstop ended the solve early (docs/VIEWER.md).
 
@@ -841,6 +900,23 @@ behaviour a rule here describes.
   they were opened at first — a claim row opens its own record, a line
   its strongest. Complexes and families stay one node per species, and
   `proteinKey` is the only grouping key.
+- **A non-human record with no article of its own links its human
+  protein's, and says so** (2026-10-18, the user's call): the link reads
+  *Wikipedia: human OPRM1*, and its hover says the rat protein has no
+  article and this is the human one matched by sequence. The record's own
+  article always wins; the two are never shown as one.
+- **The claim lists group by action, then by kind of claim** (2026-11-11,
+  the user's call): one heading per action a claim carries
+  (`claimDirections`), then **No direction**, each holding Curated (ChEMBL /
+  GtoPdb), Binding and Functional subgroups. A row says neither its heading's
+  action nor its role again, only whose the direction is, and names its
+  target's species beside the name.
+- **"Find in this panel" hides rows, never claims** (2026-11-14, the user's
+  request): it narrows the rendered panel letter by letter (`applyPanelFilter`),
+  moves no count, filter, score or highlight, and leaves every heading's count
+  unfiltered. It opens sections in the page only, never in `sectionFolds`, so
+  clearing it restores the reader's folds; it skips help text, and a new
+  selection clears it.
 - **A claim has no panel of its own** — an edge opens the whole pair,
   grouped into drawn / held-back / retained, none summed; 2,601 of
   11,599 edges carry more than one claim.
@@ -942,6 +1018,22 @@ behaviour a rule here describes.
 
 **Rendering correctness (not just performance)**
 
+- **The opening picture is solved ahead of time, never in the reader's
+  browser** (2026-11-10, the user's call). `scripts/build_layout.mjs` opens
+  the page in headless Chrome, lets it lay itself out, and writes the settled
+  positions to `viz/layout.data.js`; the page draws them with physics off
+  (`prebuiltLayout`), opening in 1.2 s where the solve took 25. Used only with
+  the export it was solved from (`generated`) and for exactly the filters it
+  was solved under, every node placed; any other first picture is solved from
+  its places with a filter change's budget, and filters put back to the
+  defaults glide back to them without a solve. The deploy re-solves it when
+  the data or the page's script has changed. **A whole picture the reader's
+  browser solves is kept too** (`rememberLayout`): the last 10, in memory and
+  in `localStorage` under the export and `LAYOUT_CACHE_VERSION`, so choosing a
+  setting again glides to it (8.3 s the first time, 1.1 s after, across
+  reloads). Raise `LAYOUT_CACHE_VERSION` when a change moves what a solve
+  produces; a neighbourhood is never kept.
+
 - **Nodes are spaced after the solve by `spreadNodes`, never by vis's
   `avoidOverlap`**, which stays 0: vis subtracts a node's radius from its
   distance to whole quadtree cells, so the crowded middle settled in rows and
@@ -989,6 +1081,13 @@ molecules) are in [docs/COHORT-2.md](docs/COHORT-2.md) and come first.
   `OPPOSED_ACTIONS` is nine hand-written pairs, eight of them never examined the
   way PARTIAL AGONIST/INVERSE AGONIST was (removed on a measurement). Each entry
   is a pharmacological claim, not a number to sweep.
+- **Whether ChEMBL's functional-assay direction counts toward D15 or the line
+  colour is undecided** (D28; the user asked for it to be decided later). It
+  is shown, and sorts and filters claims (2026-11-11), but scores and colours
+  nothing. The same measurement
+  found GtoPdb's non-primary directions mostly cite papers ChEMBL never
+  abstracted, which undercuts one of D18's reasons for keeping them out of
+  evidence ([docs/COHORT-2.md](docs/COHORT-2.md) **Open** 11).
 - **The six scoring constants are unvalidated; the two newer terms were
   measured first.** The one live finding, under both the ATC and the MeSH
   judge: the gap between a curated claim (0.75) and a replicated one (0.9) is
