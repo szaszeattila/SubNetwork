@@ -5,6 +5,7 @@
 //   cd tools/phone && npm install && npx playwright install webkit
 //   node tools/phone/check.mjs                  # every device
 //   node tools/phone/check.mjs "iPhone SE"      # one
+//   node tools/phone/check.mjs --layout split   # one of the trial layouts
 //   node tools/phone/check.mjs --page old.html  # another copy of the page
 //   node tools/phone/check.mjs --baseline HEAD~1  # desktop compared with that commit
 //
@@ -32,6 +33,8 @@ const option = (name) => {
   return i < 0 ? null : args.splice(i, 2)[1];
 };
 const pageFile = option("--page") || join(VIZ, "index.html");
+const LAYOUTS = ["sheet", "scroll", "split"];
+const oneLayout = option("--layout");
 const baseline = option("--baseline") || "origin/main";
 const wanted = args.length ? args : PHONES.concat("desktop");
 
@@ -95,13 +98,16 @@ function installProbe() {
     tips: () => [...document.querySelectorAll(TIPS)].filter(shown)
       .map((e) => ({ text: e.textContent, ...rect(e) })),
     // The point of an element a finger can land on, or null when covered.
+    // Scrolled to only if it has to be: on the long page that moves the map.
     point(e) {
-      e.scrollIntoView({ block: "center", inline: "nearest" });
-      for (const r of e.getClientRects()) {
-        for (const f of [0.5, 0.2, 0.8]) {
-          const x = r.left + r.width * f, y = r.top + r.height / 2;
-          const at = document.elementFromPoint(x, y);
-          if (at && (at === e || e.contains(at))) return { x, y };
+      for (const scroll of [false, true]) {
+        if (scroll) e.scrollIntoView({ block: "center", inline: "nearest" });
+        for (const r of e.getClientRects()) {
+          for (const f of [0.5, 0.2, 0.8]) {
+            const x = r.left + r.width * f, y = r.top + r.height / 2;
+            const at = document.elementFromPoint(x, y);
+            if (at && (at === e || e.contains(at))) return { x, y };
+          }
         }
       }
       return null;
@@ -157,14 +163,15 @@ function installProbe() {
   // The page's own getSelection is a script function that shadows the browser's.
 }
 
-async function phone(name, url) {
+async function phone(name, url, layout) {
   const isWebKit = devices[name].defaultBrowserType === "webkit";
   const browser = await (isWebKit ? webkit.launch() : chromium.launch({ channel: "chrome" }));
   const results = [];
   const shot = (page, what) =>
-    page.screenshot({ path: join(SHOTS, name.replace(/\W+/g, "-") + "-" + what + ".png") });
+    page.screenshot({ path: join(SHOTS, name.replace(/\W+/g, "-") + "-" + layout + "-" + what + ".png") });
   try {
     const context = await browser.newContext({ ...devices[name] });
+    await context.addInitScript((l) => { localStorage.setItem("phoneLayout", l); }, layout);
     const page = await context.newPage();
     page.setDefaultTimeout(5000);
     const errors = [];
@@ -194,9 +201,40 @@ async function phone(name, url) {
       await tapAt(p);
       await sleep(250);
     };
-    const sideOpen = () => page.evaluate(() => __probe.shown(document.getElementById("sidebar")));
-    const showMap = async () => { if (await sideOpen()) { await tap("#sidebar-toggle"); await sleep(500); } };
-    const showDetails = async () => { if (!await sideOpen()) { await tap("#sidebar-toggle"); await sleep(200); } };
+    const view = () => page.evaluate(() => getPhoneView());
+    // By the bar's own arrows, as a reader would.
+    const toView = async (want) => {
+      const order = ["map", "both", "details"];
+      for (let i = 0; i < 3 && await view() !== want; i++) {
+        await tap(order.indexOf(await view()) < order.indexOf(want) ? "#bar-up" : "#bar-down");
+        await sleep(450);
+      }
+      if (await view() !== want) throw new Error("could not reach " + want + ", at " + await view());
+    };
+    const showMap = () => toView("map");
+    const showDetails = () => toView("details");
+    const openSheet = async (id) => { await tap("#menu-btn"); await tap("#" + id + " > summary"); };
+    // How much of each can be seen, along the way the bar moves.
+    const shares = () => page.evaluate(() => {
+      const r = (id) => __probe.rect(document.getElementById(id));
+      const m = r("main"), b = r("panel-controls");
+      return isSideways() ? { map: b.l - m.l, details: m.r - b.r, all: m.w } : { map: b.t - m.t, details: m.b - b.b, all: m.h };
+    });
+    // The selected node, in the part of the map that is not covered.
+    const nodeSeen = (min) => page.evaluate((min) => {
+      const n = network.body.nodes["m" + getSelection().id];
+      const g = __probe.rect(document.getElementById("graph")), b = __probe.rect(document.getElementById("panel-controls"));
+      const m = __probe.rect(document.getElementById("main"));
+      const p = network.canvasToDOM({ x: n.x, y: n.y }), x = g.l + p.x, y = g.t + p.y;
+      const out = [];
+      if (x < m.l || y < m.t || x > (isSideways() ? b.l : m.r) || y > (isSideways() ? m.b : b.t)) {
+        out.push("the selected node is out of sight, at " + Math.round(x) + ", " + Math.round(y) +
+          " with the bar at " + Math.round(b.l) + ", " + Math.round(b.t));
+      }
+      const w = n.shape.width * network.getScale();
+      if (w < min) out.push("the selected node is " + w.toFixed(1) + " px wide");
+      return out;
+    }, min);
     const go = (kind, id, extra) => page.evaluate(([k, i, x]) => {
       const mol = (c) => moleculeByChembl.get(c).id;
       if (k === "target" || k === "condition") select(k, i);
@@ -218,17 +256,38 @@ async function phone(name, url) {
       for (const s of r.small) seen.small.push(view + ": " + s);
       await shot(page, view);
     };
-    await check("opens on Details", async () => (await page.evaluate(() => {
-      const r = __probe.rect(document.getElementById("sidebar"));
-      return __probe.shown(document.getElementById("sidebar")) && r.w >= innerWidth * 0.8 ? null
-        : "the panel is " + Math.round(r.w) + " of " + innerWidth + " px";
-    })));
+    await check("opens on the map, the selection in sight", async () => {
+      const want = layout === "sheet" ? "map" : "both";
+      const out = await nodeSeen(LIMITS.nodePx);
+      if (await view() !== want) out.push("opened on " + await view());
+      const s = await shares();
+      if (s.map < s.all * 0.3) out.push("the map is " + Math.round(s.map) + " of " + Math.round(s.all) + " px");
+      return out;
+    });
+    await look("opening");
+    await check("the map and the details at once", async () => {
+      await toView("both");
+      await look("both");
+      const s = await shares(), out = await nodeSeen(LIMITS.nodePx);
+      if (s.map < 80) out.push("the map is " + Math.round(s.map) + " px");
+      if (s.details < 60) out.push("the details are " + Math.round(s.details) + " px");
+      return out.concat(await page.evaluate((i) => __probe.overlaps(i), ["legend", "graph-counts", "panel-controls", "topbar"]));
+    });
+    await check("either can be hidden", async () => {
+      const out = [];
+      await showDetails();
+      if ((await shares()).map > 1) out.push("Details leaves " + Math.round((await shares()).map) + " px of map");
+      await showMap();
+      if ((await shares()).details > 1) out.push("Map leaves " + Math.round((await shares()).details) + " px of details");
+      return out;
+    });
+    await showDetails();
     await look("details");
     await openFolds();
     await look("details-open");
     for (const [sheet, body] of [["view-options", "filters"], ["about", "about-body"]]) {
       await check(sheet + " sheet opens, fits and closes", async () => {
-        await tap("#" + sheet + " > summary");
+        await openSheet(sheet);
         await look(sheet);
         const r = await page.evaluate((b) => __probe.rect(document.getElementById(b)), body);
         const out = [];
@@ -237,6 +296,8 @@ async function phone(name, url) {
         if (r.b > ih + 1) out.push("runs to " + Math.round(r.b) + " of " + ih);
         await tap("#" + sheet + " > summary");
         if (await page.evaluate((s) => document.getElementById(s).open, sheet)) out.push("did not close");
+        await tap("#menu-btn");
+        if (await page.evaluate(() => __probe.shown(document.getElementById("topbar-more")))) out.push("the menu stayed open");
         return out;
       });
     }
@@ -245,16 +306,7 @@ async function phone(name, url) {
       await showMap();
       await sleep(700);
       await look("map");
-      return page.evaluate((min) => {
-        const n = network.body.nodes["m" + getSelection().id];
-        const g = document.getElementById("graph").getBoundingClientRect();
-        const p = network.canvasToDOM({ x: n.x, y: n.y });
-        const w = n.shape.width * network.getScale();
-        const out = [];
-        if (p.x < 0 || p.y < 0 || p.x > g.width || p.y > g.height) out.push("the selected node is off screen");
-        if (w < min) out.push("the selected node is " + w.toFixed(1) + " px wide");
-        return out;
-      }, LIMITS.nodePx);
+      return nodeSeen(LIMITS.nodePx);
     });
     await check("nothing collides on the map", async () => {
       const ids = ["legend", "graph-counts", "panel-controls", "disclaimer", "topbar"];
@@ -313,6 +365,54 @@ async function phone(name, url) {
       }
       await sleep(300);
     };
+    if (layout !== "scroll") await check("the bar follows a finger, and a flick hides either", async () => {
+      const out = [];
+      const grip = () => page.evaluate(() => {
+        const r = __probe.rect(document.getElementById("sidebar-toggle"));
+        return { x: r.l + r.w / 2, y: r.t + r.h / 2, side: isSideways() };
+      });
+      // `by` is how far toward more map.
+      const pull = async (by) => {
+        const g = await grip();
+        await drag(g, g.side ? by : 0, g.side ? 0 : by);
+        await sleep(400);
+      };
+      await toView("map");
+      const all = (await shares()).all;
+      await pull(-all * 0.5);
+      if (await view() !== "both") out.push("half way up gave " + await view());
+      await pull(-all * 0.6);
+      if (await view() !== "details") out.push("all the way gave " + await view());
+      await pull(all * 0.95);
+      if (await view() !== "map") out.push("all the way down gave " + await view());
+      if (await page.evaluate(() => selectionName()) !== "CAFFEINE") out.push("the drag selected something");
+      if (layout === "split") {
+        await toView("both");
+        const was = (await shares()).map;
+        await pull(all * 0.12);
+        const now = (await shares()).map;
+        if (Math.abs(now - was) < all * 0.05) out.push("the divider did not stay where it was put");
+      }
+      await toView("map");
+      return out;
+    });
+    else await check("scrolling the page folds the map to its bar", async () => {
+      await toView("both");
+      const out = [], steps = await page.evaluate(() => selectionHistoryLength());
+      await page.evaluate(() => { document.getElementById("main").scrollTop = 5000; });
+      await sleep(300);
+      if (await view() !== "details") out.push("scrolled down, the view is " + await view());
+      if (!await page.evaluate(() => {
+        const b = __probe.rect(document.getElementById("panel-controls")), m = __probe.rect(document.getElementById("main"));
+        return Math.abs(b.t - m.t) < 2;
+      })) out.push("the bar did not stay at the top");
+      if (await page.evaluate(() => selectionHistoryLength()) !== steps) out.push("scrolling counted as a step");
+      await tap("#bar-down");
+      await sleep(500);
+      if ((await shares()).map < 80) out.push("the bar did not bring the map back");
+      await toView("map");
+      return out;
+    });
     await check("a drag on a node pans", async () => {
       const n = await page.evaluate(() => {
         const key = "m" + getSelection().id, nd = network.body.nodes[key];
@@ -384,7 +484,8 @@ async function phone(name, url) {
     // Explanations: one of each distinct text, in the three panels that
     // between them carry every kind.
     await showDetails();
-    await check("every explanation opens on a tap", async () => {
+    // The same boxes at the same place in every layout.
+    if (layout === "sheet") await check("every explanation opens on a tap", async () => {
       const out = [];
       let n = 0;
       for (const sel of [["molecule", "CHEMBL113"], ["pair", "CHEMBL113", "CHEMBL190"], ["edge", "CHEMBL113", "CHEMBL251"]]) {
@@ -470,7 +571,7 @@ async function phone(name, url) {
       await page.setViewportSize(size);
       await sleep(300);
       if (!await page.evaluate(() => /MORPHINE/.test(selectionName()))) out.push("did not select morphine");
-      if (!await sideOpen()) out.push("left the reader on the map");
+      if (await view() === "map") out.push("left the details out of sight");
       return out;
     });
     await check("the selection survives both views and a turn", async () => {
@@ -488,32 +589,31 @@ async function phone(name, url) {
       await showDetails(); await same("back on Details");
       return out;
     });
-    await check("Back closes the map or a sheet, and keeps the selection", async () => {
+    await check("Back undoes each step, by the button and by the browser", async () => {
       const out = [];
-      const name = () => page.evaluate(() => selectionName() + "|" + location.hash.split("&")[0]);
-      const back = async () => { await page.evaluate(() => { history.back(); }); await sleep(500); };
+      const at = () => page.evaluate(() => [selectionName(), getPhoneView(), location.hash.split("&")[0]].join(" "));
+      const swipe = async () => { await page.evaluate(() => { history.back(); }); await sleep(500); };
+      const button = async () => { await tap("#back-btn"); await sleep(500); };
+      const want = async (what, s) => { const now = await at(); if (now !== s) out.push(what + ": " + now + ", not " + s); };
+      await showDetails();
       await go("molecule", "CHEMBL113");
-      await showMap();
-      await go("molecule", "CHEMBL70");
-      await back();
-      if (!await sideOpen()) out.push("the map stayed open");
-      if (await name() !== "MORPHINE|#m=CHEMBL70") out.push("the selection became " + await name());
-      await tap("#about > summary");
-      await back();
+      for (const [how, back] of [["swipe", swipe], ["button", button]]) {
+        // The user's own case: details, to the map, and back to the details.
+        await tap("#bar-down"); await sleep(400);
+        await tap("#bar-down"); await sleep(400);
+        await go("molecule", "CHEMBL70");
+        await want(how + ", before", "MORPHINE map #m=CHEMBL70");
+        await back(); await want(how + ", the selection", "CAFFEINE map #m=CHEMBL113");
+        await back(); await want(how + ", the map", "CAFFEINE both #m=CHEMBL113");
+        await back(); await want(how + ", both", "CAFFEINE details #m=CHEMBL113");
+      }
+      // A sheet closes first, and nothing under it moves.
+      await openSheet("about");
+      await swipe();
       if (await page.evaluate(() => document.getElementById("about").open)) out.push("the sheet stayed open");
-      if (await name() !== "MORPHINE|#m=CHEMBL70") out.push("after the sheet it became " + await name());
-      // Both at once, a layer a press.
-      await showMap();
-      await tap("#view-options > summary");
-      await back();
-      if (await page.evaluate(() => document.getElementById("view-options").open)) out.push("the sheet over the map stayed open");
-      if (await sideOpen()) out.push("one press closed both");
-      await back();
-      if (!await sideOpen()) out.push("the second press left the map open");
-      // Closed by hand, the entry goes too: nothing is left for Back to undo.
-      const before = await page.evaluate(() => history.state);
-      await showMap(); await showDetails(); await sleep(400);
-      if (JSON.stringify(await page.evaluate(() => history.state)) !== JSON.stringify(before)) out.push("closing by hand left its entry");
+      await want("after the sheet", "CAFFEINE details #m=CHEMBL113");
+      const [steps, layer] = await page.evaluate(() => [selectionHistoryLength(), history.state.layer]);
+      if (steps !== layer) out.push(steps + " steps but " + layer + " browser entries");
       return out;
     });
 
@@ -532,7 +632,7 @@ async function phone(name, url) {
   } finally {
     await browser.close();
   }
-  return { name, results };
+  return { name: name + ", " + layout, results };
 }
 
 // The desktop page beside the one at --baseline, pixel for pixel.
@@ -589,14 +689,17 @@ async function desktop(html) {
 
 const html = readFileSync(resolve(pageFile));
 const site = await serve(html);
-// The timed one alone first, so the others do not slow it.
-const timed = wanted.filter((d) => d === "Pixel 7");
-const rest = wanted.filter((d) => d !== "Pixel 7");
-const run = (d) => (d === "desktop" ? desktop(html) : phone(d, site.url))
-  .catch((e) => ({ name: d, results: [{ label: "ran", bad: [e.message.split("\n")[0]] }] }));
+// The timed one alone first, so the others do not slow it. Then a few at a time:
+// each is a whole browser drawing the whole network.
+const jobs = wanted.flatMap((d) => d === "desktop" ? [[d]] : (oneLayout ? [oneLayout] : LAYOUTS).map((l) => [d, l]));
+const run = ([d, l]) => (d === "desktop" ? desktop(html) : phone(d, site.url, l))
+  .catch((e) => ({ name: d + (l ? ", " + l : ""), results: [{ label: "ran", bad: [e.message.split("\n")[0]] }] }));
 const all = [];
-for (const d of timed) all.push(await run(d));
-all.push(...await Promise.all(rest.map(run)));
+const timed = jobs.findIndex(([d]) => d === "Pixel 7");
+if (timed >= 0) all.push(await run(jobs.splice(timed, 1)[0]));
+await Promise.all(Array.from({ length: 6 }, async () => {
+  for (let job; (job = jobs.shift());) all.push(await run(job));
+}));
 site.close();
 let failed = 0;
 for (const { name, results } of all) {

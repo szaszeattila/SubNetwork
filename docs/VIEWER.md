@@ -2374,15 +2374,22 @@ then a phone drew the desktop page at 980 px and shrank it to 40%.
 coarse`, in the stylesheet)? The first moves the layout, the second decides how
 explanations open, the third sizes what is tapped.
 
-**Two views.** Details and Map share the space under one bar, Details first,
-because at the opening zoom a node is half a pixel wide on a phone and a page
-that opened there would open on dust. The panel is laid over the graph, which
-keeps its size: hidden, vis would fit 4,900 nodes to nothing. Map opens on the
-selection at 0.8× or closer (`frameSelection`), once per selection, so going to
-Details and back leaves the reader's own zoom alone; several selected things (a
-line, a pair, a class) are all fitted, however small. The switch is not
-remembered, unlike the desktop's fold: it is where the reader is, not a
-preference. A search result opened from Map goes to Details.
+**The map and the details together.** The first version had them take turns, and
+on a real phone the user wanted both at once and the map first (2026-12-22). One
+bar, `#panel-controls`, stands between them, with Back, the selection's name and
+an arrow each way; where it stands is `phoneView`: `map`, `both` or `details`.
+Three layouts are on trial and differ only in how the bar moves
+([MOBILE.md](MOBILE.md)). `placePhone` turns the view into lengths the
+stylesheet uses.
+
+The graph's box keeps its full size throughout. vis rescales the picture in
+proportion when its box changes, so a graph resized with the bar would zoom as
+it was dragged; the sheet covers it instead, and the other two slide it so that
+the middle of the picture stays the middle of what is seen. `visibleMap` says
+which part that is, for framing. The map comes to the selection at 0.8× or
+closer (`frameSelection`), once per selection, and again only if the bar has
+covered it (`keepInSight`); a tap on the map moves nothing. A row or a search
+result opened from the map alone brings the bar up to `both`, in one step.
 
 **Explanations.** A tap sets `:hover`, so help boxes did open on a phone, but
 off the edge of the screen, and `title` tooltips - 462 of them in caffeine's
@@ -2400,14 +2407,15 @@ disease. A click listener that does nothing is what makes a span count.
 node carried the node off. A tap reaches 20 px to a line and 8 px round a node
 (`byFinger`), against 8 and 0 for a mouse, in the same order as before.
 
-**Back.** The Map and a sheet each hold a history entry on a phone
-(`syncLayers`), so the gesture closes them, the sheet first. An entry keeps
-the address it was left with, so going back to one restored an older
-`#m=…`, and the `hashchange` after it selected that: the reader's last
-selection was undone. `popstate` comes before `hashchange`, so `onPopState`
-writes the current address there. A link typed over an open page is a
-`popstate` as well; it is known by its address not being the one that entry was
-left with, and is left for `onHashChange`.
+**Back.** The page's Back knew only selections, so after "Show on the map" it
+stood greyed out, while the phone's gesture knew only the map. Now a step is a
+selection or a view, kept with how far down the details were, and both kinds of
+Back undo the last one (`undoSteps`). For that each step holds a history entry
+(`syncLayers`), and an open sheet one more, closed first. An entry keeps the
+address it was left with, filters included, and the `hashchange` after going
+back would apply it; `popstate` comes before, so `onPopState` writes the current
+address there. Entries carry their depth and this load's name, which is how a
+link typed over the page, or an entry from before a reload, is told from Back.
 
 **The check.** `tools/phone/check.mjs` opens the page in Playwright's WebKit as
 three iPhones and in Chrome as a Pixel 7, does what a finger does, and compares

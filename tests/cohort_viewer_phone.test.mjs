@@ -33,19 +33,26 @@ describe("the page tells a phone from a desktop", () => {
     assert.ok(viewerHtml().includes("@media " + query + " {"));
   });
 
-  test("a phone opens on Details with the legend folded, whatever a desktop kept", () => {
+  test("a phone opens on the map with the legend folded, whatever a desktop kept", () => {
     const storage = memoryStorage();
-    storage.setItem("sidebarOpen", "0");
+    storage.setItem("sidebarOpen", "1");
     const v = phone({ storage });
-    assert.equal(v.isSidebarOpen(), true);
+    assert.equal(v.getPhoneLayout(), "sheet");
+    assert.equal(v.getPhoneView(), "map");
+    assert.equal(v.isSidebarOpen(), false);
     assert.match(v.legendHTML(), /▸/);
-    // And the switch between views is not written over the desktop's choice.
-    v.setSidebarOpen(false);
-    v.setSidebarOpen(true);
-    assert.equal(storage.getItem("sidebarOpen"), "0");
+    // And where the bar is is not written over the desktop's choice.
+    v.changeView("both");
+    v.changeView("map");
+    assert.equal(storage.getItem("sidebarOpen"), "1");
     // A legend the reader opened stays open.
     storage.setItem("legendOpen", "1");
     assert.match(phone({ storage }).legendHTML(), /▾/);
+  });
+
+  test("the sideways query is the stylesheet's too", () => {
+    const query = viewerSource().match(/const SIDEWAYS_QUERY = "([^"]+)"/)[1];
+    assert.ok(viewerHtml().includes("@media " + query + " {"));
   });
 
   test("without matchMedia it is the desktop page", () => {
@@ -118,60 +125,135 @@ describe("what is said on hover is said on a tap", () => {
   });
 });
 
-describe("Back closes what is open and keeps the selection", () => {
-  const open = () => phone({ hash: "", entries: true });
+describe("the map and the details share the screen", () => {
+  test("the trial layout is remembered, and one it does not know is not used", () => {
+    const storage = memoryStorage();
+    const v = phone({ storage });
+    v.setPhoneLayout("split");
+    assert.equal(phone({ storage }).getPhoneLayout(), "split");
+    assert.equal(phone({ storage }).getPhoneView(), "both");
+    storage.setItem("phoneLayout", "origami");
+    assert.equal(phone({ storage }).getPhoneLayout(), "sheet");
+  });
 
-  test("the map holds one entry, and selecting on it adds none", () => {
+  test("a dragged sheet rests at the nearest stop, and a flick carries it on", () => {
+    const v = phone();
+    const space = { size: 556, bar: 56 };
+    assert.equal(v.restingView(480, 0, space), "map");
+    assert.equal(v.restingView(240, 0, space), "both");
+    assert.equal(v.restingView(20, 0, space), "details");
+    // From the map: a short flick up is one stop, and so is one that passes it.
+    assert.equal(v.restingView(460, -1.5, space), "both");
+    assert.equal(v.restingView(210, -1.5, space), "both");
+    v.changeView("both");
+    assert.equal(v.restingView(200, -1.5, space), "details");
+    assert.equal(v.restingView(250, 1.5, space), "map");
+    // The split's bar stays where it is put, except near an end.
+    v.setPhoneLayout("split");
+    assert.equal(v.restingView(380, 0, space), "both");
+    assert.equal(v.restingView(470, 0, space), "map");
+  });
+
+  test("a row found from the map brings the details up, in one step", () => {
+    const v = phone();
+    v.openRow("molecule", "8");
+    assert.equal(v.getPhoneView(), "both");
+    assert.equal(v.selectionHistoryLength(), 1);
+    v.goBack();
+    assert.equal(v.getPhoneView(), "map");
+    assert.equal(v.getSelection().id, 7);
+  });
+
+  test("a tap on the map names what it hit and leaves the bar alone", () => {
+    const v = phone();
+    v.onGraphClick({ nodes: ["m8"], edges: [] });
+    assert.equal(v.getSelection().id, 8);
+    assert.equal(v.getPhoneView(), "map");
+    assert.equal(v.document.getElementById("sidebar-toggle").textContent, "THEOPHYLLINE");
+  });
+});
+
+describe("on a phone Back undoes the last step, the button and the browser alike", () => {
+  const open = () => phone({ hash: "", entries: true });
+  const where = (v) => [v.getSelection().id, v.getPhoneView()];
+
+  test("each selection and each view holds one entry; the opening holds none", () => {
     const v = open();
     assert.equal(v.__entries.length, 1);
-    v.showView(false);
-    assert.equal(v.__entries.length, 2);
+    v.changeView("both");
     v.select("molecule", 8);
-    assert.equal(v.__entries.length, 2);
+    assert.equal(v.__entries.length, 3);
+    // Neither again is a step.
+    v.changeView("both");
+    v.select("molecule", 8);
+    assert.equal(v.__entries.length, 3);
   });
 
-  test("the older address does not bring the older selection back", () => {
+  test("the browser's Back walks up them, whatever address it brings back", () => {
     const v = open();
-    v.showView(false);
+    v.changeView("details");
+    v.changeView("map");
+    v.setFilter("tier", "supported");
     v.select("molecule", 8);
-    assert.match(v.window.location.hash, /CHEMBL190/);
+    assert.deepEqual(where(v), [8, "map"]);
     v.__travel(-1);
-    assert.equal(v.isSidebarOpen(), true);
-    assert.equal(v.getSelection().id, 8);
-    assert.match(v.window.location.hash, /CHEMBL190/);
+    assert.deepEqual(where(v), [7, "map"]);
+    // The filter set since is the reader's, not the old address's.
+    assert.match(v.window.location.hash, /CHEMBL113.*tier=supported/);
+    v.__travel(-1);
+    assert.deepEqual(where(v), [7, "details"]);
+    v.__travel(-1);
+    assert.deepEqual(where(v), [7, "map"]);
+    assert.equal(v.selectionHistoryLength(), 0);
   });
 
-  test("a sheet over the map goes first", () => {
+  test("the page's own button takes its entry back with it", () => {
     const v = open();
-    v.showView(false);
+    v.changeView("details");
+    assert.equal(v.document.getElementById("back-btn").disabled, false);
+    v.goBack();
+    assert.deepEqual(where(v), [7, "map"]);
+    assert.deepEqual([...v.__goes], [-1]);
+    v.__travel(-1);
+    // Which undoes nothing further, and the next step holds one again.
+    assert.deepEqual(where(v), [7, "map"]);
+    v.changeView("both");
+    assert.equal(v.__entries.length, 2);
+  });
+
+  test("a sheet goes first, and what is under it stays", () => {
+    const v = open();
+    v.changeView("details");
     const sheet = v.document.getElementById("about");
     sheet.open = true;
     v.syncLayers();
     assert.equal(v.__entries.length, 3);
     v.__travel(-1);
     assert.equal(sheet.open, false);
-    assert.equal(v.isSidebarOpen(), false);
+    assert.deepEqual(where(v), [7, "details"]);
     v.__travel(-1);
-    assert.equal(v.isSidebarOpen(), true);
+    assert.deepEqual(where(v), [7, "map"]);
   });
 
-  test("closed by hand, its entry is taken back", () => {
+  test("a link typed over the page is followed, and is itself a step", () => {
     const v = open();
-    v.showView(false);
-    v.showView(true);
-    assert.deepEqual([...v.__goes], [-1]);
-    v.__travel(-1);
-    v.showView(false);
-    assert.equal(v.__entries.length, 2);
-  });
-
-  test("a link typed over the open map is followed, not taken for Back", () => {
-    const v = open();
-    v.showView(false);
+    v.changeView("both");
     // What a browser does for a new fragment: an entry with no state.
     v.__entries.push({ state: null, href: "file:///viz/index.html#m=CHEMBL190" });
     v.__travel(1);
     assert.equal(v.getSelection().id, 8);
+    assert.equal(v.__entries.length, 3);
+    v.__travel(-1);
+    assert.deepEqual(where(v), [7, "both"]);
+  });
+
+  test("an entry from before a reload is a place, not a step", () => {
+    const v = open();
+    v.__entries.unshift({ state: { layer: 4, load: "earlier" }, href: "file:///viz/index.html#m=CHEMBL190" });
+    v.__travel(0);
+    assert.equal(v.getSelection().id, 8);
+    assert.equal(v.selectionHistoryLength(), 0);
+    assert.deepEqual([...v.__goes], []);
   });
 
   test("a desktop's fold adds no history", () => {

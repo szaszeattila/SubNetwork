@@ -343,6 +343,10 @@
   }
   #back-btn { flex: 0 0 auto; }
   #sidebar-toggle { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* For small screens only; on a wide one the menu's contents are the top
+     bar's own and there is no bar to move. */
+  #topbar-more { display: contents; }
+  #menu-btn, #layout-trial, .bar-move { display: none; }
   button:disabled { opacity: .45; cursor: default; }
   button:disabled:hover { border-color: var(--border); }
   /* ---- phones and touch (docs/VIEWER.md, Phones and touch) ----
@@ -359,19 +363,36 @@
   }
   #tap-tip[hidden] { display: none; }
 
-  /* Small: PHONE_QUERY in the script is this same query. Details and Map take
-     turns with the whole space under one bar. The panel lies over the graph
-     rather than replacing it, so vis never measures a box of no size. */
+  /* Small: PHONE_QUERY in the script is this same query. The map and the
+     details share the screen, with one bar (#panel-controls) between them, and
+     the reader moves the bar. Three trial layouts differ only in how
+     (docs/MOBILE.md, Three layouts on trial); placePhone sets, on #main,
+     --size (its length along the way the bar moves), --at (where the bar
+     starts) and, for the long page, --wrap (the map's height, bar included).
+     No layout ever resizes the graph itself: vis rescales the picture when its
+     box changes, so the graph keeps the whole space and is covered or slid. */
   @media (max-width: 760px), (max-height: 480px) {
     #app {
       height: 100vh; height: 100dvh;
       padding: env(safe-area-inset-top) env(safe-area-inset-right)
                env(safe-area-inset-bottom) env(safe-area-inset-left);
     }
-    #topbar { position: relative; z-index: 40; flex-wrap: wrap; gap: 6px; padding: 6px 8px; }
+    #topbar { position: relative; z-index: 40; gap: 6px; padding: 4px 8px; }
     #topbar h1 { margin: 0 4px 0 0; }
-    #search-wrap { flex: 1 1 160px; min-width: 0; max-width: none; }
-    #topbar > button, #topbar summary { font-size: 12px; padding: 5px 7px; }
+    #search-wrap { flex: 1 1 100px; min-width: 0; max-width: none; }
+    #menu-btn { display: block; flex: 0 0 44px; padding: 0; font-size: 18px; }
+    #topbar-more {
+      display: none; position: absolute; left: 0; right: 0; top: 100%; flex-wrap: wrap; gap: 6px;
+      padding: 6px 8px; background: var(--panel-bg); border-bottom: 1px solid var(--border);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, .5);
+    }
+    #topbar-more.open { display: flex; }
+    #topbar-more > button, #topbar-more > details { flex: 1 1 auto; }
+    #topbar-more > button, #topbar-more summary {
+      font-size: 12px; padding: 5px 7px; justify-content: center; text-align: center;
+    }
+    #layout-trial { display: flex; flex: 1 0 100%; gap: 6px; align-items: center; font-size: 12px; color: var(--text-dim); }
+    #layout-trial button { flex: 1 1 auto; font-size: 12px; padding: 5px 4px; }
     /* Under this iOS zooms the page in on a focused box and leaves it there. */
     #search, #panel-filter { font-size: 16px; }
     #search-results { max-height: var(--list-max, 60vh); }
@@ -380,22 +401,74 @@
       left: 0; right: 0; width: auto; max-width: none; border-radius: 0 0 8px 8px;
       max-height: var(--sheet-max, 60vh); overscroll-behavior: contain;
     }
-    #main { position: relative; overflow: hidden; }
+    /* clip, not only hidden: nothing may scroll the bar out of its place. */
+    #main { display: block; position: relative; overflow: hidden; overflow: clip; }
+    #graph-wrap { position: static; }
+    #graph { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
     #panel-controls {
-      top: 0; left: 0; right: 0; z-index: 30; max-width: none; height: 52px;
-      padding: 4px 8px; background: var(--panel-bg); border-bottom: 1px solid var(--border);
+      top: var(--at, 60%); left: 0; right: 0; z-index: 30; max-width: none; height: 56px;
+      padding: 9px 8px 3px; align-items: center; justify-content: flex-start;
+      background: var(--panel-bg); border-top: 1px solid var(--accent);
+      border-bottom: 1px solid var(--border); touch-action: none; user-select: none; -webkit-user-select: none;
+    }
+    /* The grip: what says the bar can be dragged. */
+    #panel-controls::before {
+      content: ""; position: absolute; top: 4px; left: 50%; width: 40px; height: 4px;
+      margin-left: -20px; border-radius: 2px; background: var(--text-dim); opacity: .7;
     }
     #panel-controls > button { font-size: 13px; }
-    #sidebar-toggle { flex: 1 1 auto; border-color: var(--accent); }
-    #graph { position: absolute; left: 0; right: 0; top: 52px; bottom: 0; width: auto; height: auto; }
+    #sidebar-toggle {
+      flex: 1 1 auto; background: none !important; border-color: transparent;
+      font-weight: 600; text-align: left;
+    }
+    .bar-move { display: block; flex: 0 0 44px; padding: 0 !important; font-size: 18px !important; }
     #sidebar {
-      position: absolute; left: 0; right: 0; top: 52px; bottom: 0; z-index: 25;
+      position: absolute; left: 0; right: 0; top: calc(var(--at, 60%) + 56px); bottom: 0; z-index: 25;
       max-width: none; border-left: none; overscroll-behavior: contain;
     }
-    #graph-counts { top: 58px; max-width: calc(100% - 16px); }
-    #legend { max-width: calc(100% - 16px); max-height: calc(100% - 118px); font-size: 12px; }
+    /* Out of reach rather than gone, so it can slide away before it is. */
+    #sidebar[hidden] { display: block; visibility: hidden; }
+    #graph-counts { max-width: calc(100% - 16px); }
+    #legend {
+      bottom: calc(var(--size, 100%) - var(--at, 60%) + 8px); font-size: 12px;
+      max-width: calc(100% - 16px); max-height: calc(var(--at, 60%) - 58px);
+    }
     #legend div { white-space: normal; }
     #legend .legend-rows.two { grid-template-columns: auto; }
+    /* Too little map left for anything to sit on it. */
+    #main[data-tight] #legend, #main[data-tight] #graph-counts { display: none; }
+    #main:not([data-dragging]) #panel-controls, #main:not([data-dragging]) #graph {
+      transition: top .22s ease, left .22s ease, transform .22s ease;
+    }
+    #main:not([data-dragging]) #sidebar { transition: top .22s ease, left .22s ease, visibility 0s .22s; }
+    #main:not([data-dragging]) #sidebar:not([hidden]) { transition: top .22s ease, left .22s ease; }
+
+    /* 1. The sheet lies over a map that stays where it is. */
+    #main[data-layout="sheet"] #panel-controls {
+      border-radius: 14px 14px 0 0; box-shadow: 0 -4px 16px rgba(0, 0, 0, .45);
+    }
+
+    /* 2. The long page: the map scrolls away until only its bar is left. */
+    #main[data-layout="scroll"] {
+      overflow-y: auto; overscroll-behavior: contain; scroll-padding-top: 128px;
+    }
+    #main[data-layout="scroll"] #graph-wrap {
+      position: sticky; top: calc(56px - var(--wrap)); height: var(--wrap); z-index: 26; overflow: hidden;
+    }
+    #main[data-layout="scroll"] #graph {
+      height: var(--size); transform: translateY(calc((var(--wrap) - 56px - var(--size)) / 2));
+    }
+    #main[data-layout="scroll"] #panel-controls { top: auto; bottom: 0; touch-action: pan-y; }
+    #main[data-layout="scroll"] #panel-controls::before { display: none; }
+    #main[data-layout="scroll"] #legend { bottom: 64px; max-height: calc(var(--wrap) - 120px); }
+    #main[data-layout="scroll"] #sidebar {
+      position: relative; top: 0; overflow: visible; min-height: calc(var(--size) - 56px);
+    }
+    #main[data-layout="scroll"] #panel-filter-wrap { top: 56px; }
+
+    /* 3. The split: the picture slides so its middle stays the middle. */
+    #main[data-layout="split"] #graph { transform: translateY(calc((var(--at) - var(--size)) / 2)); }
+
     #disclaimer { padding: 4px 8px; font-size: 10.5px; line-height: 1.35; }
     .score-wrap { overflow-x: auto; }
     /* A narrow window with a mouse still opens these by hovering. */
@@ -404,30 +477,35 @@
       bottom: calc(var(--strip-h, 60px) + 8px); width: auto;
     }
   }
-  @media (max-width: 600px) {
-    #search-wrap { flex-basis: calc(100% - 110px); }
-    #topbar > button, #topbar > details { flex: 1 1 auto; }
-    #topbar summary, #topbar > button { justify-content: center; text-align: center; }
-  }
 
-  /* The narrowest phones, where the four buttons just miss one row. */
+  /* The narrowest phones, where the menu's four just miss one row. */
   @media (max-width: 350px) {
-    #topbar > button, #topbar summary { font-size: 11.5px; padding: 5px 3px; }
+    #topbar-more > button, #topbar-more summary { font-size: 11.5px; padding: 5px 3px; }
   }
-  /* A phone on its side has width to spare and no height: the switch stands
-     beside the view instead of over it. */
+  /* A phone on its side has width to spare and no height, so the bar stands
+     up and moves sideways, details to its right. SIDEWAYS_QUERY in the script
+     is this same query. The long page still scrolls down. */
   @media (max-height: 480px) and (min-width: 560px) {
-    #topbar { padding: 4px 8px; }
-    #panel-controls {
-      right: auto; bottom: 0; width: 116px; height: auto; flex-direction: column;
-      justify-content: flex-start; border-bottom: none; border-right: 1px solid var(--border);
+    #main:not([data-layout="scroll"]) #panel-controls {
+      top: 0; bottom: 0; left: var(--at); right: auto; width: 60px; height: auto; flex-direction: column;
+      padding: 6px 4px 6px 10px; border-top: none; border-bottom: none; border-radius: 0;
+      border-left: 1px solid var(--accent); border-right: 1px solid var(--border);
     }
-    #panel-controls > #sidebar-toggle {
-      flex: 0 0 auto; order: -1; white-space: normal; overflow-wrap: anywhere;
+    #main:not([data-layout="scroll"]) #panel-controls::before {
+      left: 3px; top: 50%; width: 4px; height: 40px; margin: -20px 0 0;
     }
-    #graph, #sidebar { left: 116px; top: 0; }
-    #graph-counts { left: 124px; top: 6px; max-width: calc(100% - 132px); }
-    #legend { left: 124px; max-width: calc(100% - 132px); max-height: calc(100% - 52px); }
+    #main:not([data-layout="scroll"]) #back-btn { padding: 0; width: 46px; font-size: 12px; }
+    #main:not([data-layout="scroll"]) #sidebar-toggle {
+      writing-mode: vertical-rl; min-height: 0; padding: 4px 0; width: 46px;
+    }
+    #main:not([data-layout="scroll"]) .bar-move { width: 46px; }
+    #main:not([data-layout="scroll"]) .bar-move span { display: inline-block; transform: rotate(-90deg); }
+    #main:not([data-layout="scroll"]) #sidebar { top: 0; left: calc(var(--at) + 60px); }
+    #main:not([data-layout="scroll"]) #graph-counts { max-width: calc(var(--at) - 16px); }
+    #main:not([data-layout="scroll"]) #legend {
+      bottom: 8px; max-width: calc(var(--at) - 16px); max-height: calc(100% - 60px);
+    }
+    #main[data-layout="split"] #graph { transform: translateX(calc((var(--at) - var(--size)) / 2)); }
     #disclaimer { font-size: 10px; line-height: 1.3; }
   }
 
@@ -470,6 +548,9 @@
              placeholder="Search the whole catalogue - molecules, targets, claims">
       <div id="search-results" hidden></div>
     </div>
+    <button id="menu-btn" type="button" aria-label="Menu" aria-expanded="false"
+            aria-controls="topbar-more">☰</button>
+    <div id="topbar-more">
     <details id="view-options">
       <summary id="view-options-summary">Display options</summary>
       <div id="filters"></div>
@@ -550,6 +631,13 @@
         <div id="about-cite"></div>
       </div>
     </details>
+    <div id="layout-trial" role="group" aria-label="Trial layout">
+      <span>Layout</span>
+      <button type="button" data-layout-choice="sheet">1 Sheet</button>
+      <button type="button" data-layout-choice="scroll">2 Long page</button>
+      <button type="button" data-layout-choice="split">3 Split</button>
+    </div>
+    </div>
   </div>
   <div id="main">
     <div id="graph-wrap">
@@ -566,6 +654,8 @@
         <button id="back-btn" type="button" disabled
                 title="Nothing to go back to">‹ Back</button>
         <button id="sidebar-toggle" type="button" aria-controls="sidebar"></button>
+        <button id="bar-down" class="bar-move" type="button" aria-label="More map"><span>▾</span></button>
+        <button id="bar-up" class="bar-move" type="button" aria-label="More details"><span>▴</span></button>
       </div>
     </div>
     <div id="sidebar">
@@ -8777,11 +8867,14 @@ function settleGraph() {
   // it - and follows back out to the whole network when focus ends. Asked
   // before the glide puts the nodes back where they were, since vis reads the
   // positions to fit at the call.
-  if (fitAfterSolve && network.fit) {
+  if (fitAfterSolve && isPhone()) framedSelection = "";
+  if (fitAfterSolve && !(isPhone() && frameSelection()) && network.fit) {
     network.fit({ animation: { duration: TRANSITION_MS, easingFunction: "easeInOutQuad" } });
     if (network.once) network.once("animationFinished", syncLabels);
   }
   fitAfterSolve = false;
+  // The first picture of all, where there was no solved file to open from.
+  if (isPhone() && !framedSelection) frameSelection();
   startTransition();
 }
 
@@ -9499,6 +9592,7 @@ function renderGraph() {
     settleGraph();
     settlingKnown = false;
     if (firstRender && network.fit) network.fit();
+    if (firstRender && isPhone()) { framedSelection = ""; frameSelection(); }
   }
 }
 
@@ -9619,6 +9713,13 @@ function pickLit(params) {
 
 function onGraphClick(params) {
   if (!params) return;
+  // What was tapped is already in sight, so the map holds still under the
+  // finger; everything else that selects brings the map to it.
+  selectingOnMap = true;
+  try { selectAtClick(params); } finally { selectingOnMap = false; }
+}
+
+function selectAtClick(params) {
   showTapTip("");
   const lit = pickLit(params);
   if (lit) {
@@ -10162,24 +10263,274 @@ function sizeSheets() {
   const room = function (el) {
     return Math.max(80, Math.floor(bottom - el.getBoundingClientRect().bottom)) + "px";
   };
-  app.style.setProperty("--sheet-max", room(bar));
+  app.style.setProperty("--sheet-max", room(isPhone() && menuOpen ? byId("topbar-more") : bar));
   app.style.setProperty("--list-max", room(byId("search-wrap")));
 }
 
-// The whole network on a phone is dots half a pixel wide, so the map opens on
+// Everything in the top bar but the search box, folded behind one button on a
+// phone so the bar is one row. On a wide screen the stylesheet ignores it.
+let menuOpen = false;
+function setMenuOpen(open) {
+  menuOpen = !!open;
+  const more = byId("topbar-more"), btn = byId("menu-btn");
+  if (more) more.className = menuOpen ? "open" : "";
+  if (btn) btn.setAttribute("aria-expanded", menuOpen ? "true" : "false");
+  sizeSheets();
+}
+
+/* ------------------------------------------- the map and the details, small */
+
+// On a phone the map and the details share the screen, with one bar between
+// them. Where the bar is, is one of three views in every layout: "map" (the
+// details are down to the bar), "both", or "details" (the map is).
+//
+// TRIAL (2026-12-22): three layouts to choose from, switched in the menu. Once
+// one is chosen the other two go, with #layout-trial, PHONE_LAYOUTS and their
+// rules in the stylesheet (docs/MOBILE.md, Three layouts on trial).
+const PHONE_LAYOUTS = ["sheet", "scroll", "split"];
+const PHONE_VIEWS = ["map", "both", "details"];
+const SIDEWAYS_QUERY = "(max-height: 480px) and (min-width: 560px)";
+let phoneLayout = "sheet";
+try {
+  const kept = typeof localStorage !== "undefined" && localStorage.getItem("phoneLayout");
+  if (PHONE_LAYOUTS.includes(kept)) phoneLayout = kept;
+} catch (err) { /* storage refused: the first */ }
+
+function openingView() { return phoneLayout === "sheet" ? "map" : "both"; }
+let phoneView = openingView();
+function getPhoneView() { return phoneView; }
+function getPhoneLayout() { return phoneLayout; }
+
+// The share of the space the map gets in "both". The split's is the reader's.
+const SHEET_MAP_SHARE = 0.45;
+const SCROLL_MAP_SHARE = 0.6;
+let splitShare = 0.55;
+// The long page's map fills the screen until the reader asks for both.
+let scrollMapTall = false;
+
+function isSideways() { return phoneLayout !== "scroll" && mediaMatches(SIDEWAYS_QUERY); }
+
+// The lengths everything below is worked out from, or null with no layout to
+// measure (a test, or a page not laid out yet).
+function phoneSpace() {
+  const main = byId("main"), bar = byId("panel-controls");
+  if (!main || !bar || !main.style || !main.style.setProperty || !main.clientHeight) return null;
+  const sideways = isSideways();
+  return { main: main, sideways: sideways,
+           size: sideways ? main.clientWidth : main.clientHeight,
+           across: sideways ? main.clientHeight : main.clientWidth,
+           bar: sideways ? bar.offsetWidth : bar.offsetHeight };
+}
+
+function barStop(view, space) {
+  const most = space.size - space.bar;
+  if (view === "map") return most;
+  if (view === "details") return 0;
+  return Math.round(most * (phoneLayout === "sheet" ? SHEET_MAP_SHARE : splitShare));
+}
+
+function scrollWrap(space) {
+  return scrollMapTall ? space.size : Math.round(space.size * SCROLL_MAP_SHARE);
+}
+
+let barAt = 0;
+function placeBar(at, space) {
+  barAt = at;
+  space.main.style.setProperty("--at", Math.round(at) + "px");
+  if (at < 130) space.main.setAttribute("data-tight", "");
+  else space.main.removeAttribute("data-tight");
+}
+
+// Puts the bar where the view says. Called again whenever the space changes.
+function placePhone(smoothly) {
+  const space = phoneSpace();
+  if (!space) return;
+  if (!isPhone()) { space.main.removeAttribute("data-layout"); return; }
+  space.main.setAttribute("data-layout", phoneLayout);
+  space.main.setAttribute("data-view", phoneView);
+  // The bar's own thickness follows from the layout just named.
+  const now = phoneSpace();
+  now.main.style.setProperty("--size", now.size + "px");
+  if (phoneLayout !== "scroll") { placeBar(barStop(phoneView, now), now); return; }
+  now.main.removeAttribute("data-tight");
+  const wrap = scrollWrap(now);
+  now.main.style.setProperty("--wrap", wrap + "px");
+  const top = phoneView === "details" ? Math.max(now.main.scrollTop, wrap - now.bar) : 0;
+  if (Math.abs(now.main.scrollTop - top) < 1) return;
+  if (smoothly && now.main.scrollTo) now.main.scrollTo({ top: top, behavior: "smooth" });
+  else now.main.scrollTop = top;
+}
+
+// The long page is moved by scrolling it, which is not a step: the view
+// follows, and Back does not count it.
+function onMainScroll() {
+  if (!isPhone() || phoneLayout !== "scroll") return;
+  const space = phoneSpace();
+  if (!space) return;
+  const gone = space.main.scrollTop >= scrollWrap(space) - space.bar - 2;
+  const view = gone ? "details" : scrollMapTall ? "map" : "both";
+  if (view === phoneView) return;
+  phoneView = view;
+  sidebarOpen = view !== "map";
+  space.main.setAttribute("data-view", view);
+  renderSidebarState(false);
+}
+
+function setPhoneView(view, smoothly) {
+  if (!PHONE_VIEWS.includes(view)) return;
+  phoneView = view;
+  sidebarOpen = view !== "map";
+  if (view !== "details") scrollMapTall = view === "map";
+  placePhone(smoothly);
+  renderSidebarState(false);
+  keepInSight();
+}
+
+// A view the reader chose: a step, so Back returns from it.
+function changeView(view) {
+  if (view === phoneView) { placePhone(true); return false; }
+  recordStep();
+  setPhoneView(view, true);
+  return true;
+}
+
+// The bar's two arrows, each the way the bar goes.
+function moveBar(by) {
+  const i = PHONE_VIEWS.indexOf(phoneView) + by;
+  return i >= 0 && i < PHONE_VIEWS.length ? changeView(PHONE_VIEWS[i]) : false;
+}
+
+function setPhoneLayout(layout) {
+  if (!PHONE_LAYOUTS.includes(layout)) return;
+  phoneLayout = layout;
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem("phoneLayout", layout);
+  } catch (err) { /* storage refused: for this visit */ }
+  // What was scrolled belongs to the layout left.
+  for (const id of ["main", "sidebar"]) { const el = byId(id); if (el) el.scrollTop = 0; }
+  framedSelection = "";
+  setPhoneView(openingView());
+  renderLayoutTrial();
+}
+
+function renderLayoutTrial() {
+  const box = byId("layout-trial");
+  if (!box || !box.querySelectorAll) return;
+  for (const b of box.querySelectorAll("[data-layout-choice]")) {
+    b.setAttribute("aria-pressed", b.getAttribute("data-layout-choice") === phoneLayout ? "true" : "false");
+  }
+}
+
+// What scrolls the details: the panel, or on the long page everything.
+function detailsScroller() {
+  return byId(isPhone() && phoneLayout === "scroll" ? "main" : "sidebar");
+}
+
+function detailsToTop() {
+  const el = detailsScroller();
+  if (!el) return;
+  const space = phoneLayout === "scroll" && isPhone() ? phoneSpace() : null;
+  el.scrollTop = space ? Math.min(el.scrollTop, scrollWrap(space) - space.bar) : 0;
+}
+
+// Where a dragged bar comes to rest, from where it was let go and how fast it
+// was going (px a millisecond, down or right being more map).
+function restingView(at, speed, space) {
+  const most = space.size - space.bar;
+  if (phoneLayout === "split") {
+    const going = at + speed * 80;
+    return going < most * 0.15 ? "details" : going > most * 0.85 ? "map" : "both";
+  }
+  // The nearest stop; a flick too short to leave the one it began at goes one on.
+  const half = barStop("both", space);
+  const near = at < half / 2 ? "details" : at > (half + most) / 2 ? "map" : "both";
+  if (near !== phoneView || Math.abs(speed) < 0.4) return near;
+  const i = PHONE_VIEWS.indexOf(near) + (speed < 0 ? 1 : -1);
+  return PHONE_VIEWS[Math.max(0, Math.min(PHONE_VIEWS.length - 1, i))];
+}
+
+const BAR_DRAG_PX = 6;
+let barDrag = null;
+let barDragged = false;
+
+function onBarDown(event) {
+  barDragged = false;
+  if (!isPhone() || phoneLayout === "scroll" || event.isPrimary === false || event.button > 0) return;
+  const space = phoneSpace();
+  if (!space) return;
+  const from = space.sideways ? event.clientX : event.clientY;
+  barDrag = { space: space, from: from, at: barAt, trail: [[event.timeStamp, from]] };
+}
+
+function onBarMove(event) {
+  if (!barDrag || event.isPrimary === false) return;
+  const d = barDrag, now = d.space.sideways ? event.clientX : event.clientY;
+  if (!barDragged && Math.abs(now - d.from) < BAR_DRAG_PX) return;
+  if (!barDragged) { barDragged = true; d.space.main.setAttribute("data-dragging", ""); }
+  d.trail.push([event.timeStamp, now]);
+  while (d.trail.length > 2 && event.timeStamp - d.trail[0][0] > 90) d.trail.shift();
+  // The panel is there to be seen from the first pixel of a pull upward.
+  const side = byId("sidebar");
+  if (side) side.hidden = false;
+  placeBar(Math.max(0, Math.min(d.space.size - d.space.bar, d.at + now - d.from)), d.space);
+}
+
+function onBarUp() {
+  const d = barDrag;
+  barDrag = null;
+  if (!d || !barDragged) return;
+  d.space.main.removeAttribute("data-dragging");
+  const a = d.trail[0], b = d.trail[d.trail.length - 1];
+  const view = restingView(barAt, (b[1] - a[1]) / Math.max(1, b[0] - a[0]), d.space);
+  if (view === "both" && phoneLayout === "split") {
+    splitShare = Math.max(0.2, Math.min(0.8, barAt / (d.space.size - d.space.bar)));
+  }
+  if (!changeView(view)) { renderSidebarState(false); keepInSight(); }
+}
+
+// A drag that began on one of the bar's buttons is not a press of it.
+function onBarClick(event) {
+  if (!barDragged) return;
+  barDragged = false;
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+// The part of the graph's box that can be seen, and how far its middle is from
+// the box's: the sheet covers part of the box, the other two slide it.
+function visibleMap() {
+  const box = byId("graph");
+  if (!box || !box.clientWidth) return null;
+  const all = { w: box.clientWidth, h: box.clientHeight, x: 0, y: 0 };
+  const space = isPhone() ? phoneSpace() : null;
+  if (!space) return all;
+  if (phoneLayout === "scroll") { all.h = scrollWrap(space) - space.bar; return all; }
+  const at = barStop(phoneView, space);
+  const off = phoneLayout === "sheet" ? (at - space.size) / 2 : 0;
+  return space.sideways ? { w: at, h: all.h, x: off, y: 0 } : { w: all.w, h: at, x: 0, y: off };
+}
+
+// The whole network on a phone is dots half a pixel wide, so the map stands on
 // the selection: the thing itself at a size a finger can use, and as much of
-// what it touches as fits. Asked once per selection, so going back and forth
-// leaves the reader's own zoom alone.
+// what it touches as fits. Asked once per selection, so the reader's own zoom
+// is left alone.
 const PHONE_MIN_SCALE = 0.8;
 const PHONE_MAX_SCALE = 1.5;
 let framedSelection = "";
-function frameSelection() {
+let selectingOnMap = false;
+
+function selectionKey() {
   const s = getSelection();
-  const name = [s.kind, s.id, s.extra].join("|");
-  if (!network || !network.moveTo || graphSolving || !s.kind || name === framedSelection) return false;
+  return s.kind ? [s.kind, s.id, s.extra].join("|") : "";
+}
+
+function frameSelection(gently) {
+  const s = getSelection();
+  const name = selectionKey();
+  if (!network || !network.moveTo || graphSolving || !name || name === framedSelection) return false;
   const h = highlightFor(s.kind, s.id, s.extra);
-  const box = byId("graph");
-  if (!h || !box || !box.clientWidth) return false;
+  const box = visibleMap();
+  if (!h || !box || box.w < 60 || box.h < 60) return false;
   const pos = nodePositions();
   const at = function (hop) {
     return Array.from(h.nodes).filter(function (n) { return n[1] <= hop && pos[n[0]]; })
@@ -10192,8 +10543,7 @@ function frameSelection() {
     const l = Math.min.apply(null, xs), r = Math.max.apply(null, xs);
     const t = Math.min.apply(null, ys), b = Math.max.apply(null, ys);
     return { x: (l + r) / 2, y: (t + b) / 2,
-             scale: Math.min(PHONE_MAX_SCALE, box.clientWidth / (r - l + 120),
-                             box.clientHeight / (b - t + 120)) };
+             scale: Math.min(PHONE_MAX_SCALE, box.w / (r - l + 120), box.h / (b - t + 120)) };
   };
   // One node of its own: around it, never smaller than a finger can use.
   // Several (a line, a pair, a class): all of them, however small.
@@ -10201,68 +10551,136 @@ function frameSelection() {
   if (own.length === 1 && view.scale < PHONE_MIN_SCALE) {
     view = { x: own[0].x, y: own[0].y, scale: PHONE_MIN_SCALE };
   }
-  network.moveTo({ position: { x: view.x, y: view.y }, scale: view.scale, animation: false });
-  syncLabels();
+  network.moveTo({ position: { x: view.x, y: view.y }, scale: view.scale, offset: { x: box.x, y: box.y },
+                   animation: gently ? { duration: 220, easingFunction: "easeInOutQuad" } : false });
+  if (gently && network.once) network.once("animationFinished", syncLabels);
+  else syncLabels();
   framedSelection = name;
   return true;
+}
+
+// After the bar has moved: the map comes to a selection it has not shown yet,
+// or whose node the bar has just covered, and otherwise stays put.
+function keepInSight() {
+  if (!isPhone() || !network || !network.canvasToDOM || !selectionKey()) return;
+  if (framedSelection === selectionKey()) {
+    const s = getSelection(), box = visibleMap(), all = byId("graph");
+    const h = box && highlightFor(s.kind, s.id, s.extra), pos = nodePositions();
+    const seen = h && Array.from(h.nodes).some(function (n) {
+      if (n[1] > 0 || !pos[n[0]]) return false;
+      const p = network.canvasToDOM(pos[n[0]]);
+      return Math.abs(p.x - all.clientWidth / 2 - box.x) < box.w / 2 - 20 &&
+             Math.abs(p.y - all.clientHeight / 2 - box.y) < box.h / 2 - 20;
+    });
+    if (!h || seen) return;
+    framedSelection = "";
+  }
+  frameSelection(true);
 }
 
 function showView(details) {
   setSidebarOpen(details);
   renderSidebarState(true);
-  if (!details && isPhone()) frameSelection();
-  syncLayers();
 }
 
-// On a phone the browser's Back gesture is how people close what is open, so
-// the map and a sheet each hold one history entry while they are up. The
-// selection still adds none (writeSelectionLink).
+// The space itself changed: a turn, a keyboard, a window's edge.
+let placedSize = "";
+function onSpaceChange() {
+  sizeSheets();
+  if (!isPhone()) return;
+  placePhone(false);
+  const space = phoneSpace();
+  const size = space ? [space.main.clientWidth, space.main.clientHeight].join("x") : "";
+  if (size === placedSize) return;
+  placedSize = size;
+  renderSidebarState(true);
+  keepInSight();
+}
+
+/* ------------------------------------------------- Back, the phone's and ours */
+
+// On a phone, the browser's Back (a swipe, or a button) does what the page's
+// own Back does: it undoes the reader's last step, whether that was a
+// selection or a view, and closes an open sheet first. So each step, and an
+// open sheet, holds one history entry. On a wide screen the page adds none, as
+// before.
 //
-// Two traps. An entry keeps the address it was left with, so going back to one
-// puts an older selection in the address bar, and the hashchange after it
-// would select that: the address is rewritten first, in popstate, which comes
-// before. And a link typed over an open page is a popstate too, which must be
-// left for onHashChange to read - told apart by its address not being the one
-// that entry was left with.
-const layerHashes = [];
+// An entry keeps the address it was left with, so going back to one puts an
+// older address in the bar, filters included, and the hashchange after it
+// would apply them: the address is rewritten first, in popstate, which comes
+// before. Entries carry their depth and this page load's name, so an entry the
+// page did not make - a link typed over it, or one from before a reload - is
+// told apart and followed rather than taken for Back.
+const HISTORY_LOAD = String(Date.now()) + Math.random();
+let layers = 0;
 let leavingLayers = false;
+let pageReady = false;
+
+function layerOf(state) {
+  return state && state.load === HISTORY_LOAD && typeof state.layer === "number" ? state.layer : null;
+}
 
 function openLayers() {
   if (!isPhone()) return 0;
   const sheet = ["view-options", "about"].some(function (id) { const d = byId(id); return d && d.open; });
-  return (sidebarOpen ? 0 : 1) + (sheet ? 1 : 0);
+  return selectionHistory.length + (sheet ? 1 : 0);
+}
+
+function stampEntry() {
+  try {
+    window.history.replaceState({ layer: layers, load: HISTORY_LOAD }, "", String(window.location.href));
+  } catch (err) { /* a host that refuses history */ }
 }
 
 function syncLayers() {
-  if (typeof window === "undefined" || !window.history ||
+  if (!pageReady || typeof window === "undefined" || !window.history ||
       typeof window.history.pushState !== "function" || leavingLayers) return;
   const want = openLayers();
   try {
-    while (layerHashes.length < want) {
-      layerHashes.push(window.location.hash || "");
-      window.history.pushState({ layer: layerHashes.length }, "");
+    if (want > layers && !layers && layerOf(window.history.state) === null) stampEntry();
+    while (layers < want) {
+      window.history.pushState({ layer: layers + 1, load: HISTORY_LOAD }, "");
+      layers++;
     }
-    if (layerHashes.length > want) {
+    if (layers > want) {
       leavingLayers = true;
-      window.history.go(want - layerHashes.length);
+      window.history.go(want - layers);
     }
   } catch (err) { leavingLayers = false; /* a host that refuses history */ }
 }
 
 function onPopState(event) {
-  const to = (event && event.state && event.state.layer) || 0;
+  const state = event && event.state, to = layerOf(state);
+  if (to === null || to > layers) {
+    if (!isPhone()) return;
+    leavingLayers = false;
+    if (state && state.load && state.load !== HISTORY_LOAD) {
+      // Left by an earlier load of the page: a place, not a step of this one.
+      pageReady = false;
+      layers = 0;
+      onHashChange();
+      clearSelectionHistory();
+      pageReady = true;
+      stampEntry();
+      renderSidebarState(false);
+      return;
+    }
+    // A link typed over the page, or Forward: the browser made the entry.
+    layers++;
+    stampEntry();
+    onHashChange();
+    syncLayers();
+    return;
+  }
   const ours = leavingLayers;
   leavingLayers = false;
-  if (to >= layerHashes.length) return;
-  const genuine = (window.location.hash || "") === layerHashes[to];
-  layerHashes.length = to;
-  if (!genuine) return;
-  writeSelectionLink();
+  if (to === layers) return;
+  layers = to;
   if (!ours) {
-    // The sheet is on top of the map, so it goes first.
-    if (openLayers() > to) { if (!closeViewOptions()) closeDetails("about"); }
-    if (openLayers() > to) { setSidebarOpen(true); renderSidebarState(true); }
+    if (openLayers() > to) { if (!closeViewOptions()) closeDetails("about"); setMenuOpen(false); }
+    if (openLayers() > to) undoSteps(openLayers() - to);
   }
+  writeSelectionLink();
   syncLayers();
 }
 
@@ -10331,18 +10749,21 @@ function selectionName(sel) {
 // Changing the panel's width resizes the graph's container, which vis would
 // otherwise only notice on its one-second poll, drawing a stretched frame first.
 function renderSidebarState(resized) {
-  const side = byId("sidebar");
-  if (side) side.hidden = !sidebarOpen;
+  const side = byId("sidebar"), small = isPhone();
+  // The long page's details are below the map, never away.
+  if (side) side.hidden = !sidebarOpen && !(small && phoneLayout === "scroll");
   const btn = byId("sidebar-toggle");
   if (btn) {
     const name = selectionName();
-    btn.textContent = isPhone()
-      ? (sidebarOpen ? "Show on the map ›" : "‹ Details" + (name ? " · " + name : ""))
+    btn.textContent = small ? name || "Nothing selected"
       : (sidebarOpen ? "Hide panel ›" : "‹ Panel" + (name ? " · " + name : ""));
     btn.setAttribute("aria-expanded", sidebarOpen ? "true" : "false");
     btn.setAttribute("title", sidebarOpen ? "Fold the panel away"
                                           : "Show the panel" + (name ? " for " + name : ""));
   }
+  const down = byId("bar-down"), up = byId("bar-up");
+  if (down) down.disabled = phoneView === "map";
+  if (up) up.disabled = phoneView === "details";
   const clear = byId("clear-btn");
   if (clear) clear.disabled = !getSelection().kind;
   const back = byId("back-btn");
@@ -10427,6 +10848,10 @@ function refresh() {
   renderSidebarState(false);
   renderSearch();
   renderGraph();
+  if (isPhone()) {
+    if (selectingOnMap) framedSelection = selectionKey();
+    else frameSelection(true);
+  }
   writeSelectionLink();
   // The selection is read into two primitives before the shard is asked for,
   // and the callback checks those. getSelection returns the one live selection
@@ -10476,23 +10901,53 @@ const selectionHistory = [];
 function selectionHistoryLength() { return selectionHistory.length; }
 function clearSelectionHistory() { selectionHistory.length = 0; }
 
-function select(kind, id, extra) {
+// Where the reader is, kept before it changes. On a phone that is also the
+// view and how far down the details they were.
+function recordStep() {
+  const s = getSelection();
+  const step = { kind: s.kind, id: s.id, extra: s.extra };
+  if (isPhone()) {
+    const el = detailsScroller();
+    step.view = phoneView;
+    step.top = (el && el.scrollTop) || 0;
+  }
+  selectionHistory.push(step);
+  if (selectionHistory.length > SELECTION_HISTORY_MAX) selectionHistory.shift();
+  syncLayers();
+}
+
+// `view`, on a phone, is where the answer has to be seen: one step with the
+// selection, not a second.
+function select(kind, id, extra, view) {
   const s = getSelection();
   const next = extra === undefined ? null : extra;
-  if (s.kind !== (kind || null) || s.id !== (id === undefined ? null : id) || s.extra !== next) {
-    selectionHistory.push({ kind: s.kind, id: s.id, extra: s.extra });
-    if (selectionHistory.length > SELECTION_HISTORY_MAX) selectionHistory.shift();
+  const moves = isPhone() && !!view && view !== phoneView;
+  if (s.kind !== (kind || null) || s.id !== (id === undefined ? null : id) || s.extra !== next || moves) {
+    recordStep();
   }
   setSelection(kind, id, extra);
+  if (moves) setPhoneView(view, true);
   refreshSelection();
 }
 
-function goBack() {
-  if (!selectionHistory.length) return false;
-  const prev = selectionHistory.pop();
-  setSelection(prev.kind, prev.id, prev.extra);
+function undoSteps(n) {
+  let step = null;
+  while (n-- > 0 && selectionHistory.length) step = selectionHistory.pop();
+  if (!step) return false;
+  setSelection(step.kind, step.id, step.extra);
+  if (isPhone() && step.view) setPhoneView(step.view, false);
   refreshSelection();
+  if (isPhone() && step.view) {
+    const el = detailsScroller();
+    if (el) el.scrollTop = step.top;
+  }
   return true;
+}
+
+function goBack() {
+  const went = undoSteps(1);
+  syncLayers();
+  return went;
 }
 
 // A selection is a highlight, except under the focus setting, where it is a
@@ -10728,6 +11183,8 @@ function writeSelectionLink() {
 // and the address goes back to naming what is open.
 function onHashChange() {
   const hash = window.location.hash;
+  // Back on a phone changes the address and puts it right in one go.
+  if (isPhone() && hash === "#" + pageLink()) return;
   const params = linkParams(hash);
   const s = selectionFromLink(hash);
   const filtersOnly = !!params &&
@@ -10792,20 +11249,18 @@ function onAppClick(event) {
 // What a row opens, from the three attributes every row carries. Shared by a
 // click and by Enter in the search box, so the two cannot open different things.
 function openRow(kind, id, other) {
-  if (isPhone()) {
-    // Found from the map: the answer is on Details, from its top, and the
-    // keyboard is done with.
-    const search = byId("search"), side = byId("sidebar");
-    if (search && search.blur) search.blur();
-    if (!sidebarOpen) showView(true);
-    if (side) side.scrollTop = 0;
-  }
-  if (kind === "molecule" || kind === "retained") select(kind, Number(id));
-  else if (kind === "target") select("target", String(id));
-  else if (kind === "pair") select("pair", Number(id), Number(other));
-  else if (kind === "edge") select("edge", Number(id), other);
-  else if (kind === "condition") select("condition", String(id));
-  else if (kind === "class") select("class", String(id));
+  // Found from the map, on a phone: the answer needs the details in sight, from
+  // their top, and the keyboard is done with.
+  const search = byId("search");
+  if (isPhone() && search && search.blur) search.blur();
+  const view = phoneView === "map" ? "both" : phoneView;
+  if (kind === "molecule" || kind === "retained") select(kind, Number(id), null, view);
+  else if (kind === "target") select("target", String(id), null, view);
+  else if (kind === "pair") select("pair", Number(id), Number(other), view);
+  else if (kind === "edge") select("edge", Number(id), other, view);
+  else if (kind === "condition") select("condition", String(id), null, view);
+  else if (kind === "class") select("class", String(id), null, view);
+  if (isPhone()) detailsToTop();
 }
 
 // A name in Why this score, to the block for that target further down the same
@@ -10900,6 +11355,7 @@ function onDocumentClick(event) {
   if (!inside("#search-wrap")) closeSearch();
   if (!inside("#view-options")) closeViewOptions();
   if (!inside("#about")) closeDetails("about");
+  if (menuOpen && !inside("#topbar-more") && !inside("#menu-btn")) setMenuOpen(false);
   if (!isTouch() || inside("#tap-tip")) { showTapTip(""); return; }
   // An explanation is all a tap on one does: it neither folds the section nor
   // opens the row it sits in. A second tap on the same thing puts it away.
@@ -10981,6 +11437,10 @@ function init() {
       setPanelFilter(e.target.value);
       renderPanelFilter();
     });
+    // An on-screen keyboard covers the lower half, which is where they are.
+    panelFind.addEventListener("focus", function () {
+      if (isPhone() && isTouch()) changeView("details");
+    });
     // Escape empties the box, as it dismisses the catalogue search's list.
     panelFind.addEventListener("keydown", function (e) {
       if (e && e.key === "Escape") clearPanelFilter();
@@ -10999,19 +11459,41 @@ function init() {
     document.addEventListener("keydown", onDocumentKeydown, true);
   }
   const clear = byId("clear-btn");
-  if (clear) clear.addEventListener("click", clearSelection);
+  if (clear) clear.addEventListener("click", function () { setMenuOpen(false); clearSelection(); });
   const back = byId("back-btn");
   if (back) back.addEventListener("click", goBack);
   const toggle = byId("sidebar-toggle");
   if (toggle) {
     toggle.addEventListener("click", function () {
-      showView(!sidebarOpen);
+      if (isPhone()) changeView(phoneView === "both" ? "details" : "both");
+      else showView(!sidebarOpen);
     });
   }
+  const bar = byId("panel-controls");
+  if (bar && bar.addEventListener && typeof document.addEventListener === "function") {
+    bar.addEventListener("pointerdown", onBarDown);
+    document.addEventListener("pointermove", onBarMove);
+    document.addEventListener("pointerup", onBarUp);
+    document.addEventListener("pointercancel", onBarUp);
+    bar.addEventListener("click", onBarClick, true);
+    byId("bar-down").addEventListener("click", function () { moveBar(-1); });
+    byId("bar-up").addEventListener("click", function () { moveBar(1); });
+    byId("main").addEventListener("scroll", onMainScroll);
+    byId("menu-btn").addEventListener("click", function () { setMenuOpen(!menuOpen); });
+    byId("layout-trial").addEventListener("click", function (e) {
+      const b = e.target && e.target.closest ? e.target.closest("[data-layout-choice]") : null;
+      if (!b) return;
+      setMenuOpen(false);
+      setPhoneLayout(b.getAttribute("data-layout-choice"));
+    });
+  }
+  renderLayoutTrial();
+  if (isPhone()) setPhoneView(phoneView);
   renderSidebarState(false);
   const reset = byId("reset-btn");
   if (reset) {
     reset.addEventListener("click", function () {
+      setMenuOpen(false);
       resetFilters();
       setSearchQuery("");
       if (search) search.value = "";
@@ -11024,23 +11506,24 @@ function init() {
   if (typeof window.addEventListener === "function") {
     window.addEventListener("hashchange", onHashChange);
     window.addEventListener("popstate", onPopState);
-    window.addEventListener("resize", sizeSheets);
+    window.addEventListener("resize", onSpaceChange);
   }
   if (window.visualViewport) window.visualViewport.addEventListener("resize", sizeSheets);
   for (const id of ["view-options", "about"]) {
     const sheet = byId(id);
     if (sheet) sheet.addEventListener("toggle", function () { sizeSheets(); syncLayers(); });
   }
-  // Turned, or a window dragged across the line: the switch changes its words
-  // and vis its size.
+  // A window dragged across the line between small and wide.
   if (typeof matchMedia === "function" && matchMedia(PHONE_QUERY).addEventListener) {
     matchMedia(PHONE_QUERY).addEventListener("change", function () {
+      if (isPhone()) setPhoneView(phoneView);
+      else { sidebarOpen = true; placePhone(); }
       sizeSheets();
       renderSidebarState(true);
       syncLayers();
     });
   }
-  sizeSheets();
+  onSpaceChange();
   // A link opens what it names, under the filters it carries; without one, or
   // with a selection naming nothing in this build, the page opens where it
   // always has. The filters go first, so the first drawing is already theirs.
@@ -11054,6 +11537,8 @@ function init() {
   // The page opening is not a step the reader took, so Back starts disabled.
   clearSelectionHistory();
   renderSidebarState(false);
+  pageReady = true;
+  if (isPhone() && window.history && window.history.replaceState) stampEntry();
 }
 
 if (typeof document !== "undefined" && typeof window !== "undefined") init();
