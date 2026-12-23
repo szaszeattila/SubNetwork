@@ -24,7 +24,7 @@ Access admits only members of the Cloudflare account.
 | --- | --- |
 | Medical disclaimer | **Done.** A permanent strip under the page and an About panel. |
 | Data credits and licences | **Done.** About names all six sources and their terms; `NOTICE` ships as `NOTICE.txt`; GtoPdb is in its own file. |
-| Phones | **Built 2026-12-22, not yet deployed.** Responsive, checked on emulated phones: [MOBILE.md](MOBILE.md). |
+| Phones | **Done 2026-12-22.** Responsive, checked on emulated phones and tried on a real one: [MOBILE.md](MOBILE.md). |
 | Versioned data files | **Mostly done.** `Cache-Control: no-cache` on every file; the two startup files are paired by stamp. Shards are not checked against the build. |
 | Shareable links | **Done.** The selection and the sender's filters are the URL fragment, `#m=CHEMBL113&tier=supported`. |
 | First impression | **Partly done.** About explains the page and the title is "SubNetwork"; no meta description, Open Graph tags or intro yet. |

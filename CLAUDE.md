@@ -1196,7 +1196,7 @@ molecules) are in [docs/COHORT-2.md](docs/COHORT-2.md) and come first.
   (which needs a test that builds it) or history (a tag, and delete the code).
 - **Public since 2026-10-10, with the hosting review's items open.** The
   page is at `subnetwork.dev` and this repository is public. Phones are
-  built and checked in emulation, not yet deployed (docs/MOBILE.md). Open: a
+  done, deployed 2026-12-22 (docs/MOBILE.md). Open: a
   meta description and link-preview tags; and from its second pass, a privacy
   note, Firefox/Safari, keyboard access, external monitoring, whether
   search engines should index it (`robots.txt`), and a favicon. Done

@@ -2,7 +2,8 @@
 
 A plan, written 2026-10-18 and **revised 2026-12-22** against
 `viz/index.html` as on `main` at `d38351c`. **Adopted and built 2026-12-22**,
-all three decisions as recommended; not yet deployed. What was built, and where
+all three decisions as recommended, then changed after the user tried it on a
+phone; deployed the same day. What was built, and where
 it differs from this plan, is under [As built](#as-built). It
 answers the open item in [HOSTING-REVIEW.md](HOSTING-REVIEW.md), *Decide on
 phones: make it responsive or state that it is desktop-only*.
