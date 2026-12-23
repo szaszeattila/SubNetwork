@@ -1779,7 +1779,7 @@ describe("the panel says what it is counting", () => {
     // Under the Antagonist heading the row does not say ANTAGONIST again.
     const antBody = byMech.slice(antagonist, none);
     assert.ok(!/ANTAGONIST/.test(antBody.slice(antBody.indexOf("</summary>"))
-      .replace(/data-fold="[^"]*"/g, "")));
+      .replace(/data-(fold|open)="[^"]*"/g, "")));
     // Every claim is still there, once.
     const rows = (html) => (html.match(/class="claim-kind"/g) || []).length;
     assert.equal(rows(byMech), rows(byTier));

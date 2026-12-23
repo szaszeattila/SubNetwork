@@ -579,9 +579,9 @@ describe("D20 in the panels: one panel per protein, its species kept apart", () 
     // Each species' row opens the line at its own record.
     const rows = h.split('class="row-item"').slice(1);
     assert.equal(rows.length, 2);
-    assert.match(rows[0], /data-other="TH">Human</);
+    assert.match(rows[0], /data-other="TH"[^>]*>Human</);
     assert.equal((rows[0].match(/class="claim-kind"/g) || []).length, 2);
-    assert.match(rows[1], /data-other="TR">Rat</);
+    assert.match(rows[1], /data-other="TR"[^>]*>Rat</);
   });
 
   test("two records in one species are told apart by their ChEMBL ids", () => {
@@ -671,5 +671,74 @@ describe("D20: a non-human record links its human protein's article, and says so
   test("with neither, there is no Wikipedia link at all", () => {
     const v = ratOnly({ human_wikipedia_url: null });
     assert.doesNotMatch(v.externalLinks("target", v.lookupTarget("TR")).join(" "), /Wikipedia/);
+  });
+});
+
+describe("a claim row opens the pair at the section it came from (2026-12-23)", () => {
+  const curated = { role: "curated", tier_reason: "curated_support", curated_support: 1,
+                    multiple_study_support: 0, action_type: "ANTAGONIST", n_measurements: 0,
+                    n_studies: 0, n_publications: 0, supporting_endpoint_class: null,
+                    endpoints: [] };
+  function viewer(mode) {
+    const v = loadViewer(orthologueCatalogue({ claims: [
+      claim(Object.assign({ id: 1, molecule: 1, target: "TR" }, curated)),
+      claim({ id: 2, molecule: 1, target: "TR" }),
+      claim({ id: 3, molecule: 1, target: "TH", role: "functional",
+              assay_actions: [["ANTAGONIST", 1]] }),
+    ] }));
+    v.setClaimGrouping(mode);
+    return v;
+  }
+  // The data-open of the row, or of the line of one kind, at a record.
+  const opens = (html, record, kind) => {
+    const row = html.split('class="row-item" data-select="edge"').slice(1)
+      .find((r) => r.includes('data-other="' + record + '"'));
+    const from = kind ? row.slice(0, row.indexOf(">" + kind + "<")).lastIndexOf("data-open") : 0;
+    return row.slice(from).match(/data-open="([^"]+)"/)[1];
+  };
+  const openFolds = (html) =>
+    [...html.matchAll(/<details class="[^"]*" open><summary class="[^"]*" data-fold="([^"]+)"/g)]
+      .map((m) => m[1]);
+  const pair = (v) => v.showEdge(v.lookupMolecule(1), v.lookupTarget(v.getSelection().extra), null);
+
+  test("under an action the curated section opens, on both panels", () => {
+    for (const panel of ["target", "molecule"]) {
+      const v = viewer("mechanism");
+      const html = panel === "target" ? v.showTarget(v.lookupTarget("TR"))
+                                      : v.showMolecule(v.lookupMolecule(1));
+      v.openRow("edge", "1", "TR", opens(html, "TR"));
+      assert.deepEqual(plain(openFolds(pair(v))), ["edge_claims", "edge_group_action_ANTAGONIST"]);
+    }
+  });
+
+  test("where only a measurement puts it there, the measurement's section opens", () => {
+    const v = viewer("mechanism");
+    v.openRow("edge", "1", "TH", opens(v.showTarget(v.lookupTarget("TH")), "TH"));
+    assert.deepEqual(plain(openFolds(pair(v))), ["edge_claims", "edge_group_role_functional"]);
+  });
+
+  test("a click on one claim's line opens that claim's section", () => {
+    const v = viewer("tier");
+    const html = v.showTarget(v.lookupTarget("TR"));
+    // The row itself is about every claim it lists under a tier.
+    assert.equal(opens(html, "TR"), "edge_claims|edge_group_action_ANTAGONIST|edge_group_role_binding");
+    const line = { getAttribute: () => opens(html, "TR", "Binding") };
+    const attrs = { "data-select": "edge", "data-id": "1", "data-other": "TR" };
+    const row = { getAttribute: (k) => attrs[k] };
+    v.onAppClick({ preventDefault() {}, target: { closest: (sel) =>
+      sel === "[data-select]" ? row : sel === "[data-open]" ? line : null } });
+    assert.deepEqual(plain(openFolds(pair(v))), ["edge_claims", "edge_group_role_binding"]);
+  });
+
+  test("it is this visit's alone, Back restores it, and a fold the reader closes stays closed", () => {
+    const v = viewer("mechanism");
+    const key = "edge_group_action_ANTAGONIST";
+    v.openRow("edge", "1", "TR", "edge_claims|" + key);
+    v.select("edge", 1, "TH");
+    assert.deepEqual(plain(openFolds(pair(v))), [], "the next pair opens folded");
+    v.goBack();
+    assert.deepEqual(plain(openFolds(pair(v))), ["edge_claims", key]);
+    v.setSectionOpen(key, false);
+    assert.deepEqual(plain(openFolds(pair(v))), ["edge_claims"]);
   });
 });

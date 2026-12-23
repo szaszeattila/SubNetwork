@@ -4879,8 +4879,8 @@ function gtopdbHTMLFor(moleculeId, targetChemblId) {
 function claimRowHTML(claim) {
   const t = lookupTarget(claim.target);
   return '<div class="row-item" data-select="edge" data-id="' +
-    esc(String(claim.molecule)) + '" data-other="' + esc(claim.target) + '">' +
-    esc(t ? t.name : claim.target) +
+    esc(String(claim.molecule)) + '" data-other="' + esc(claim.target) + '"' +
+    opensAttr([claim]) + ">" + esc(t ? t.name : claim.target) +
     (t ? ' <span class="muted">(' + esc(speciesName(t)) + ")</span>" : "") + " " +
     tierPill(claim) + basisPill(claim) + conflictPills(claim) +
     '<div class="small muted">' +
@@ -4897,11 +4897,40 @@ function claimRowHTML(claim) {
 // not reading it, and that outlasts the click.
 const sectionFolds = {};
 
+// The sections the link that led here opens (2026-12-23, at the user's
+// request): caffeine clicked under Antagonist opens its panel at that receptor
+// with Antagonist unfolded. For this selection only, and apart from
+// sectionFolds, because following a link is not asking for that section on
+// every later panel. It survives a re-render, goes with its step for Back, and
+// a section the reader folds is theirs from then on.
+let linkOpens = [];
+
 function sectionOpen(key, fallback) {
+  if (linkOpens.indexOf(key) >= 0) return true;
   return sectionFolds[key] === undefined ? fallback : sectionFolds[key];
 }
 
-function setSectionOpen(key, open) { sectionFolds[key] = !!open; }
+function setSectionOpen(key, open) {
+  linkOpens = linkOpens.filter(function (k) { return k !== key; });
+  sectionFolds[key] = !!open;
+}
+
+// The attribute a row carries for that: the edge panel's sections holding these
+// claims, by the fold keys it gives the record it is opened at. With no claims,
+// the claim list alone.
+function opensAttr(claims) {
+  const keys = ["edge_claims"].concat(edgeClaimGroups(claims.map(function (c) {
+    return { claim: c };
+  })).map(function (g) { return "edge_group_" + g.key; }));
+  return ' data-open="' + esc(keys.join("|")) + '"';
+}
+
+// The claims a row's own click is about. Under an action, the curated ones that
+// say it; where only measurements put it there, those.
+function leadingClaims(claims, sec) {
+  const curated = sec.action ? claims.filter(isCuratedRole) : [];
+  return curated.length ? curated : claims;
+}
 
 // A foldable section: the heading becomes the summary, and the count it
 // carries stays on it folded - a section that hid how many rows it held would
@@ -5814,7 +5843,8 @@ function claimLinesHTML(claims, sec) {
     // Under an action the heading has said it; under a tier nothing has.
     const said = [sec.headed || !c.action_type ? "" : esc(c.action_type),
                   claimDetail(c, true, sec.action, true)].filter(Boolean).join(" · ");
-    h += '<div class="claim-line"><span class="claim-kind">' +
+    // A click on one line opens that claim's section rather than the row's.
+    h += '<div class="claim-line"' + opensAttr([c]) + '><span class="claim-kind">' +
       helpLabel(g.label, !c.action_type && g.helpNone ? g.helpNone : g.help) + "</span> " +
       tierPill(c) + basisPill(c) + conflictPills(c) + said + "</div>";
   }
@@ -5868,7 +5898,8 @@ function moleculeClaimSectionsHTML(visible, ctx, mode) {
 function claimTargetHTML(entry, sec, ctx) {
   const row = function (id, title, claims, note) {
     return '<div class="row-item" data-select="edge" data-id="' +
-      esc(String(claims[0].molecule)) + '" data-other="' + esc(id) + '">' + title +
+      esc(String(claims[0].molecule)) + '" data-other="' + esc(id) + '"' +
+      opensAttr(leadingClaims(claims, sec)) + ">" + title +
       claimLinesHTML(claims, sec) + note + "</div>";
   };
   const first = lookupTarget(entry.claims[0].target);
@@ -6213,7 +6244,8 @@ function targetMoleculeRowsHTML(rows, sec) {
   for (const [moleculeId, own] of byMolecule) {
     const m = lookupMolecule(moleculeId);
     h += '<div class="row-item" data-select="edge" data-id="' + esc(String(moleculeId)) +
-      '" data-other="' + esc(own[0].target) + '">' + esc(m ? m.name : moleculeId) +
+      '" data-other="' + esc(own[0].target) + '"' + opensAttr(leadingClaims(own, sec)) +
+      ">" + esc(m ? m.name : moleculeId) +
       claimLinesHTML(own, sec) + "</div>";
   }
   return h;
@@ -6632,7 +6664,7 @@ function showRetained(mol, ev) {
       // functional row came to stand in front of three exact Ki measurements.
       const rest = otherPairClaims(mol.id, c.target, c.id);
       body += '<div class="row-item" data-select="edge" data-id="' + esc(String(mol.id)) +
-        '" data-other="' + esc(c.target) + '">' +
+        '" data-other="' + esc(c.target) + '"' + opensAttr([c]) + ">" +
         esc(t ? t.name : c.target) + " " + basisPill(c) +
         '<div class="small muted">' + esc(c.role) + " · " +
         plural(c.n_rows || 0, "row") +
@@ -6933,7 +6965,7 @@ function relatedTargetsHTML(mol, target) {
   const ctx = rowContext(visibleClaimsFor(mol.id));
   const open = function (t, note) {
     return '<div class="row-item" data-select="edge" data-id="' + esc(String(mol.id)) +
-      '" data-other="' + esc(t.chembl_id) + '">' + esc(targetTitle(t)) +
+      '" data-other="' + esc(t.chembl_id) + '"' + opensAttr([]) + ">" + esc(targetTitle(t)) +
       '<div class="small muted">' + esc(t.target_type) + " · " + note + "</div></div>";
   };
   const ov = componentOverlap(target, ctx);
@@ -10874,7 +10906,7 @@ function clearSelectionHistory() { selectionHistory.length = 0; }
 // phone's reader was. Where the bar stood is not part of it.
 function recordStep() {
   const s = getSelection();
-  const step = { kind: s.kind, id: s.id, extra: s.extra };
+  const step = { kind: s.kind, id: s.id, extra: s.extra, opens: linkOpens };
   const side = isPhone() ? byId("sidebar") : null;
   if (side) step.top = side.scrollTop || 0;
   selectionHistory.push(step);
@@ -10882,14 +10914,16 @@ function recordStep() {
   syncLayers();
 }
 
-// `view`, on a phone, is where the answer has to be seen.
-function select(kind, id, extra, view) {
+// `view`, on a phone, is where the answer has to be seen. `opens` is the
+// sections the clicked row names (linkOpens).
+function select(kind, id, extra, view, opens) {
   const s = getSelection();
   const next = extra === undefined ? null : extra;
   if (s.kind !== (kind || null) || s.id !== (id === undefined ? null : id) || s.extra !== next) {
     recordStep();
   }
   setSelection(kind, id, extra);
+  linkOpens = opens || [];
   if (isPhone() && view && view !== phoneView) setPhoneView(view);
   refreshSelection();
 }
@@ -10899,6 +10933,7 @@ function undoSteps(n) {
   while (n-- > 0 && selectionHistory.length) step = selectionHistory.pop();
   if (!step) return false;
   setSelection(step.kind, step.id, step.extra);
+  linkOpens = step.opens || [];
   refreshSelection();
   const side = isPhone() ? byId("sidebar") : null;
   if (side && step.top !== undefined) side.scrollTop = step.top;
@@ -11203,13 +11238,15 @@ function onAppClick(event) {
   // staying over the molecule it was used to select - which used to be the
   // first thing a reader saw of it.
   closeSearch();
+  const opens = event.target.closest("[data-open]");
   openRow(el.getAttribute("data-select"), el.getAttribute("data-id"),
-          el.getAttribute("data-other"));
+          el.getAttribute("data-other"), opens && opens.getAttribute("data-open"));
 }
 
-// What a row opens, from the three attributes every row carries. Shared by a
-// click and by Enter in the search box, so the two cannot open different things.
-function openRow(kind, id, other) {
+// What a row opens, from the three attributes every row carries, and the
+// sections to unfold there where the row names them. Shared by a click and by
+// Enter in the search box, so the two cannot open different things.
+function openRow(kind, id, other, opens) {
   // Found from the map, on a phone: the answer needs the details in sight, from
   // their top, and the keyboard is done with.
   const search = byId("search");
@@ -11218,7 +11255,9 @@ function openRow(kind, id, other) {
   if (kind === "molecule" || kind === "retained") select(kind, Number(id), null, view);
   else if (kind === "target") select("target", String(id), null, view);
   else if (kind === "pair") select("pair", Number(id), Number(other), view);
-  else if (kind === "edge") select("edge", Number(id), other, view);
+  else if (kind === "edge") {
+    select("edge", Number(id), other, view, opens ? opens.split("|") : []);
+  }
   else if (kind === "condition") select("condition", String(id), null, view);
   else if (kind === "class") select("class", String(id), null, view);
   const side = byId("sidebar");

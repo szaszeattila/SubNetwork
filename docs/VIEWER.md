@@ -2343,6 +2343,19 @@ is said once per protein rather than per species. Entries are ordered as the
 target panel's are, by kind of evidence, and then by publications. The kind of
 target is named only where it is not a single protein.
 
+**A row opens the panel it leads to at the section it came from** (2026-12-23, at
+the user's request). Caffeine clicked under *Antagonist* on a receptor's panel
+used to open the pair with every section folded, so the reader had to find
+*Antagonist* again. A row now names the edge panel's sections in `data-open`
+(`opensAttr`, from the same `edgeClaimGroups` that draws them): under an action,
+the curated claims that say it, or the measured ones where only those put it
+there; under a tier or *No direction*, all the claims on the row. A click on one
+claim's line opens that claim's section instead. A row on the pair panel and one
+among the retained claims do the same. This is `linkOpens`, held for the one
+selection and restored by Back, and never written to `sectionFolds`: following a
+link is not asking for that section on every later panel. An address
+(`#m=…&t=…`) does not carry it.
+
 A target recorded in one species has no species level on its own panel, as before. The edge panel
 keeps its species outermost, because it is opened *at* a record: the claim that
 was clicked has to be in the first section.

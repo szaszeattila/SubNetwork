@@ -668,7 +668,7 @@ MeSH structure classes, **663** link one too, in the `class_wikipedia` table:
 no article through the main article its English category declares (Xanthines
 to *Xanthine*).
 
-The pipeline suite is 614 tests and the node suites are 821 (592 cohort
+The pipeline suite is 614 tests and the node suites are 825 (596 cohort
 viewer, 222 legacy viewer, 7 similarity harness).
 
 The similarity ranking is graded by `analysis/similarity_harness/evaluate.mjs`
@@ -922,6 +922,10 @@ behaviour a rule here describes.
   claims as lines on the row, never merged. Headings count targets, a protein
   once, with the claims beside them. Both panels draw the lines with
   `claimLinesHTML`, and no line repeats its heading's action.
+- **A claim row opens the pair at the section it came from** (2026-12-23, the
+  user's call): `data-open` names the edge panel's sections (`opensAttr`), a
+  claim's own line its own section. It holds for that selection and its Back
+  step (`linkOpens`), never in `sectionFolds`, and is not in the address.
 - **"Find in this panel" hides rows, never claims** (2026-11-14, the user's
   request): it narrows the rendered panel letter by letter (`applyPanelFilter`),
   moves no count, filter, score or highlight, and leaves every heading's count
