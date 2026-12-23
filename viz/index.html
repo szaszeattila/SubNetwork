@@ -380,7 +380,7 @@
     #search-wrap { flex: 1 1 100px; min-width: 0; max-width: none; }
     #menu-btn { display: block; flex: 0 0 44px; padding: 0; font-size: 18px; }
     #topbar-more {
-      display: none; position: absolute; left: 0; right: 0; top: 100%; flex-wrap: wrap; gap: 6px;
+      display: none; position: absolute; left: 0; right: 0; top: 100%; gap: 6px;
       padding: 6px 8px; background: var(--panel-bg); border-bottom: 1px solid var(--border);
       box-shadow: 0 8px 18px rgba(0, 0, 0, .5);
     }
@@ -389,6 +389,9 @@
     #topbar-more > button, #topbar-more summary {
       font-size: 12px; padding: 5px 7px; justify-content: center; text-align: center;
     }
+    #topbar-more > button { white-space: nowrap; }
+    /* "· 1 filter on" goes under the name rather than pushing About off the row. */
+    #topbar-more summary { white-space: normal !important; line-height: 1.25; text-wrap: balance; }
     /* Under this iOS zooms the page in on a focused box and leaves it there. */
     #search, #panel-filter { font-size: 16px; }
     #search-results { max-height: var(--list-max, 60vh); }
@@ -458,6 +461,7 @@
   /* The narrowest phones, where the menu's four just miss one row. */
   @media (max-width: 350px) {
     #topbar-more > button, #topbar-more summary { font-size: 11.5px; padding: 5px 3px; }
+    .claim-grouping > .muted { flex: 0 0 100%; }
   }
   /* A phone on its side has width to spare and no height, so the bar stands
      up and moves sideways, details to its right. SIDEWAYS_QUERY in the script
@@ -508,7 +512,14 @@
     #topbar summary { display: inline-flex; align-items: center; box-sizing: border-box; width: 100%; }
     #detail summary { box-sizing: border-box; min-height: 44px; padding-top: 14px; padding-bottom: 12px; }
     #detail .section-toggle, #detail .subsection-toggle { margin-top: 0; margin-bottom: 0; }
-    .claim-grouping button { padding: 2px 12px; }
+    /* Drawn 30 px tall, for its small text, and pressed 44: the rest is a clear
+       border, so the outline is a shadow. */
+    .claim-grouping { row-gap: 0; }
+    .claim-grouping button {
+      padding: 0 9px; border: solid transparent !important; border-width: 7px 0 !important;
+      border-radius: 5px / 12px; background-clip: padding-box !important; box-shadow: inset 0 0 0 1px var(--border);
+    }
+    .claim-grouping button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); }
     .row-item[data-select] { min-height: 44px; }
     #detail a { line-height: 24px; }
     #legend .legend-toggle { min-width: 64px; text-align: left; font-size: 12px; }
@@ -4271,7 +4282,7 @@ function aboutCiteHTML() {
 // button itself.
 function viewOptionsSummary() {
   const costs = filterBanners().filter(function (b) { return b.kind === "cost"; }).length;
-  return "Display options" + (costs ? " · " + costs + " hiding" : "");
+  return "Display options" + (costs ? " · " + costs + (costs === 1 ? " filter on" : " filters on") : "");
 }
 
 function viewOptionsSettings() {

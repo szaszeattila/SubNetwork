@@ -1214,7 +1214,7 @@ with a couple of filters on it was five, taking the top of the graph to explain
 the graph. It also put each statement nowhere near the buttons it was about. Each
 one now sits under its own control, where a reader is already deciding whether
 to remove something, and the button carries only the *number* of controls
-with a cost ("Display options · 1 hiding") so that there is one is visible
+with a cost ("Display options · 1 filter on") so that there is one is visible
 without opening anything. The full list of settings is the button's hover
 tooltip; it used to be printed on the button itself, and in a narrow window it
 squeezed the search box to a sliver (removed 2026-09-24, at the user's request).

@@ -2176,7 +2176,7 @@ describe("banners state the cost of every control that hides something", () => {
     const costs = narrowed.filter((b) => b.kind === "cost");
     assert.equal(costs.length, 1);
     assert.equal(costs[0].control, "tier");
-    assert.equal(v.viewOptionsSummary(), "Display options · 1 hiding");
+    assert.equal(v.viewOptionsSummary(), "Display options · 1 filter on");
   });
 
   test("the tier banner counts what it hid", () => {
@@ -2206,14 +2206,14 @@ describe("banners state the cost of every control that hides something", () => {
     // settings list squeezed the search box in a narrow window - and the list
     // is its tooltip. Two here: the tier control hiding a Preliminary claim,
     // and the basis control hiding the broader layer.
-    assert.equal(v.viewOptionsSummary(), "Display options · 2 hiding");
+    assert.equal(v.viewOptionsSummary(), "Display options · 2 filters on");
     assert.equal(v.viewOptionsSettings(),
       "Supported only · direct human · " +
       "no potency cutoff · every mechanism · every target drawn · " +
       "protein groups linked · lines coloured by mechanism");
     v.renderControls();
     assert.equal(v.document.getElementById("view-options-summary").textContent,
-      "Display options · 2 hiding");
+      "Display options · 2 filters on");
     // Nothing hidden, nothing claimed: a page with no cost says so by saying
     // nothing, rather than printing a zero.
     const quiet = loadViewer(buildData({
