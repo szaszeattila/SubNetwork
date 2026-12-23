@@ -3677,7 +3677,8 @@ const HELP = {
                 "never added; in similarity the protein counts once.",
   target_species: "The species ChEMBL recorded this protein in, matched to the human " +
                   "protein by sequence and drawn as one node. Each keeps its own " +
-                  "claims, below; in similarity the protein counts once.",
+                  "claims, listed by species inside each group below; in " +
+                  "similarity the protein counts once.",
 };
 
 function helpLabel(text, key) {
@@ -5937,11 +5938,14 @@ function oppositionTag(row) {
 }
 
 // A target's panel. A protein recorded in several species is one panel, as it
-// is one node (2026-10-10, at the user's request): headed by the protein, with
-// no species in the name, and each species' record a section of its own
-// beneath, holding that record's claims - the one opened first, then the rest.
-// The records are listed and never added together: the rat record's evidence
-// is not the human one's, and each keeps its own ChEMBL page and its own rarity.
+// is one node (2026-10-10, at the user's request), headed by the protein with
+// no species in the name. Its claims are grouped by what they say first - the
+// action, or the tier - and by species inside that (2026-12-23, at the user's
+// request): "what blocks this receptor" is the question the panel is opened
+// with, and with the species outermost its answer was split over as many
+// sections as the protein has records. The records are still never merged:
+// each species' claims are a list of their own, and the Species section gives
+// each record's own links and counts.
 function showTarget(t) {
   const records = recordsFrom(t);
   const folded = records.length > 1;
@@ -6024,21 +6028,12 @@ function showTarget(t) {
       (nClaims !== nMol ? ' <span class="muted">· ' + plural(nClaims, "claim") + "</span>" : "") +
       "</div>";
   };
-  if (!folded) {
-    const own = targetMoleculeClaims(targetClaims(t.chembl_id).filter(claimVisible));
-    if (own.claims.length) {
-      h += moleculesLine(own.molecules, own.claims.length);
-      h += claimGroupingHTML();
-    }
-    return h + targetClaimSectionsHTML(own.claims, mode, "target_claims_", false);
-  }
-
-  // One section per species' record, the one opened first. The line above
-  // them counts molecules once however many species' records each is at, and
-  // claims as the separate claims they are.
+  // The line above the sections counts molecules once however many species'
+  // records each is at, and claims as the separate claims they are.
   const perRecord = records.map(function (r) {
     return { target: r, own: targetMoleculeClaims(targetClaims(r.chembl_id).filter(claimVisible)) };
   });
+  if (folded) h += targetSpeciesHTML(perRecord);
   const everyMolecule = new Set(), nClaims = perRecord.reduce(function (n, p) {
     for (const c of p.own.claims) everyMolecule.add(c.molecule);
     return n + p.own.claims.length;
@@ -6047,24 +6042,43 @@ function showTarget(t) {
     h += moleculesLine(everyMolecule.size, nClaims);
     h += claimGroupingHTML();
   }
+  return h + targetClaimSectionsHTML(perRecord, mode);
+}
+
+// What a species' record is headed by among a protein's others: its species,
+// and its ChEMBL id too where the protein has two records in that species
+// (rat Agtr1a and Agtr1b), which would otherwise be two identical headings.
+function recordHeading(r, records) {
+  const name = speciesName(r);
+  const twice = records.filter(function (o) { return speciesKey(o) === speciesKey(r); }).length > 1;
+  return name.charAt(0).toUpperCase() + name.slice(1) + (twice ? " · " + r.chembl_id : "");
+}
+
+// The fold key that goes with it: by species, so it carries from one protein
+// to the next, and by record as well only where the species is not enough.
+function recordFoldKey(r, records) {
+  const twice = records.filter(function (o) { return speciesKey(o) === speciesKey(r); }).length > 1;
+  return speciesKey(r) + (twice ? "_" + r.chembl_id : "");
+}
+
+// Every species' record of a protein, with its own links and what is drawn at
+// it. A record with nothing drawn appears in no claim group, so this is where
+// the panel says it exists.
+function targetSpeciesHTML(perRecord) {
+  const records = perRecord.map(function (p) { return p.target; });
+  let body = "";
   for (const p of perRecord) {
-    const r = p.target;
-    let body = '<div class="small muted">' + externalLinks("target", r).join(" · ") + "</div>";
-    if (!p.own.claims.length) {
-      body += '<div class="small muted">No claim at this record under the current filters.</div>';
-    }
-    body += targetClaimSectionsHTML(p.own.claims, mode,
-                                    "target_claims_" + speciesKey(r) + "_", true);
-    const name = speciesName(r);
-    h += foldedSection("target_species_" + speciesKey(r),
-      esc(name.charAt(0).toUpperCase() + name.slice(1)) +
-      ' <span class="muted">· ' + (p.own.claims.length
+    const n = p.own.claims.length;
+    body += '<div class="row-item static">' + esc(recordHeading(p.target, records)) +
+      ' <span class="muted">· ' + (n
         ? plural(p.own.molecules, "molecule") +
-          (p.own.claims.length !== p.own.molecules
-            ? " · " + plural(p.own.claims.length, "claim") : "")
-        : "nothing drawn") + "</span>", body);
+          (n !== p.own.molecules ? " · " + plural(n, "claim") : "")
+        : "no claim under the current filters") + "</span>" +
+      '<div class="small muted">' + externalLinks("target", p.target).join(" · ") +
+      "</div></div>";
   }
-  return h;
+  return foldedSection("target_species",
+    helpLabel("Species", "target_species") + " (" + perRecord.length + ")", body);
 }
 
 // A target record's drawn claims, one molecule's together, molecules in the
@@ -6104,9 +6118,21 @@ function targetMoleculeClaims(rows) {
 // The sections list claims, so their headings count claims; where a section
 // holds a molecule twice (a curated and a measured claim, both Supported)
 // the number of molecules is said beside it rather than left to be inferred
-// from a repeated name (invariant 13). Inside a species' section they are
-// subsections, so the species stays the outer heading.
-function targetClaimSectionsHTML(ordered, mode, keyPrefix, nested) {
+// from a repeated name (invariant 13).
+//
+// Where the protein has several species' records, each section holds one list
+// per species, the record the panel was opened at first, and the kinds of
+// claim are split inside that. A section with claims in one species alone
+// still names it: whose protein was measured is part of what the claim says.
+function targetClaimSectionsHTML(perRecord, mode) {
+  const records = perRecord.map(function (p) { return p.target; });
+  const ordered = [];
+  for (const p of perRecord) for (const c of p.own.claims) ordered.push(c);
+  const moleculesBeside = function (rows) {
+    const nMol = new Set(rows.map(function (c) { return c.molecule; })).size;
+    return nMol !== rows.length
+      ? ' <span class="muted">· ' + plural(nMol, "molecule") + "</span>" : "";
+  };
   let h = "";
   // Every molecule, not the first 60: the cap cut off 22 of the 41 drugs
   // ChEMBL curates at DRD2 with no way to reach them. The sections fold instead.
@@ -6118,19 +6144,28 @@ function targetClaimSectionsHTML(ordered, mode, keyPrefix, nested) {
         esc(m ? m.name : c.molecule) + " " + tierPill(c) + basisPill(c) +
         '<div class="small muted">' + claimDetail(c, sec.headed, sec.action) + "</div></div>";
     };
+    const list = function (g) {
+      return g.subgroups ? claimSubgroupsHTML(g, "target_claims_", row) : g.rows.map(row).join("");
+    };
     let body = "";
-    if (sec.subgroups) body = claimSubgroupsHTML(sec, keyPrefix, row);
-    else for (const c of sec.rows) body += row(c);
-    const nMol = new Set(sec.rows.map(function (c) { return c.molecule; })).size;
-    const key = keyPrefix + sec.key;
-    const heading = claimGroupHeading(sec, sec.rows.length,
-      nMol !== sec.rows.length
-        ? ' <span class="muted">· ' + plural(nMol, "molecule") + "</span>" : "");
-    h += nested
-      ? '<details class="subsection"' + (sectionOpen(key, false) ? " open" : "") +
-        '><summary class="subsection-toggle" data-fold="' + esc(key) + '">' + heading +
-        "</summary>" + body + "</details>"
-      : foldedSection(key, heading, body);
+    if (records.length < 2) {
+      body = list(sec);
+    } else {
+      for (const r of records) {
+        const rows = sec.rows.filter(function (c) { return c.target === r.chembl_id; });
+        if (!rows.length) continue;
+        const key = sec.key + "_" + recordFoldKey(r, records);
+        const fold = "target_claims_" + key;
+        body += '<details class="subsection"' + (sectionOpen(fold, false) ? " open" : "") +
+          '><summary class="subsection-toggle" data-fold="' + esc(fold) + '">' +
+          esc(recordHeading(r, records)) + " (" + rows.length + ")" + moleculesBeside(rows) +
+          "</summary>" +
+          list({ rows: rows, subgroups: sec.subgroups &&
+                 claimRoleSubgroups(rows, key, !sec.action) }) + "</details>";
+      }
+    }
+    h += foldedSection("target_claims_" + sec.key,
+      claimGroupHeading(sec, sec.rows.length, moleculesBeside(sec.rows)), body);
   }
   return h;
 }

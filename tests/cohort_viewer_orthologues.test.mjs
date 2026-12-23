@@ -496,21 +496,85 @@ describe("D20 on the canvas: one protein in several species is one node", () => 
   });
 });
 
-describe("D20 in the panels: the protein's panel has a section per species", () => {
+describe("D20 in the panels: one panel per protein, its species kept apart", () => {
   test("the target panel names no species and opens with the record it was opened at", () => {
     const v = loadViewer(orthologueCatalogue({ withOrthologue: true }));
     const h = v.showTarget(v.lookupTarget("TR"));
     assert.ok(h.startsWith("<h3>OPRM1 · Mu-type opioid receptor</h3>"), h.slice(0, 80));
     assert.ok(h.includes("<td>rat, human</td>"));
-    const rat = h.indexOf('data-fold="target_species_Rattus_norvegicus"');
-    const human = h.indexOf('data-fold="target_species_Homo_sapiens"');
-    assert.ok(rat > 0 && human > rat, "the rat record first");
     // Molecules once however many species' records each is at; claims apart.
     assert.match(h, />2 molecules<.*· 4 claims/s);
-    // Each section's rows open the line at that section's record.
-    const ratSection = h.slice(rat, human);
-    assert.ok(ratSection.includes('data-select="edge" data-id="1" data-other="TR"'));
-    assert.ok(!ratSection.includes('data-other="TH"'));
+    // The Species section keeps each record's own links.
+    const species = h.slice(h.indexOf('data-fold="target_species"'));
+    assert.ok(species.indexOf("target_report_card/TR/") > 0);
+    assert.ok(species.indexOf("target_report_card/TH/") > species.indexOf("target_report_card/TR/"));
+  });
+
+  // 2026-12-23: the action (or the tier) is the outer heading, species inside.
+  function antagonistInTwoSpecies() {
+    const curated = { role: "curated", tier_reason: "curated_support", curated_support: 1,
+                      multiple_study_support: 0, action_type: "ANTAGONIST", n_measurements: 0,
+                      n_studies: 0, n_publications: 0, supporting_endpoint_class: null,
+                      endpoints: [] };
+    return orthologueCatalogue({ claims: [
+      claim(Object.assign({ id: 1, molecule: 1, target: "TH" }, curated)),
+      claim(Object.assign({ id: 2, molecule: 1, target: "TR" }, curated)),
+      claim(Object.assign({ id: 3, molecule: 2, target: "TR" }, curated)),
+      claim({ id: 4, molecule: 2, target: "TH" }),
+    ] });
+  }
+
+  test("the target panel groups by action, then species, then molecule", () => {
+    const v = loadViewer(antagonistInTwoSpecies());
+    v.setClaimGrouping("mechanism");
+    const h = v.showTarget(v.lookupTarget("TH"));
+    const at = (key) => h.indexOf('data-fold="target_claims_' + key + '"');
+    const action = at("mech_ANTAGONIST"), human = at("mech_ANTAGONIST_Homo_sapiens"),
+          rat = at("mech_ANTAGONIST_Rattus_norvegicus"), none = at("no_direction");
+    assert.ok(action > 0 && human > action && rat > human && none > rat);
+    assert.match(h.slice(action, human), / \(3\) <span class="muted">· 2 molecules<\/span>/);
+    assert.match(h.slice(human, rat), />Human \(1\)<\/summary>/);
+    assert.match(h.slice(rat, none), />Rat \(2\)<\/summary>/);
+    // Each species' rows open the line at that species' record, and no other's.
+    assert.ok(h.slice(human, rat).includes('data-other="TH"'));
+    assert.ok(!h.slice(human, rat).includes('data-other="TR"'));
+    assert.ok(!h.slice(rat, none).includes('data-other="TH"'));
+    // The kinds of claim stay apart inside a species (D06).
+    assert.ok(at("mech_ANTAGONIST_Rattus_norvegicus_curated") > rat);
+    // A species with nothing under a heading is not listed there.
+    assert.ok(at("no_direction_Homo_sapiens") > none);
+    assert.equal(at("no_direction_Rattus_norvegicus"), -1);
+  });
+
+  test("the same under evidence tier, and every row is listed once", () => {
+    const v = loadViewer(antagonistInTwoSpecies());
+    v.setClaimGrouping("tier");
+    const h = v.showTarget(v.lookupTarget("TR"));
+    const at = (key) => h.indexOf('data-fold="target_claims_' + key + '"');
+    assert.ok(at("supported") > 0);
+    assert.ok(at("supported_Rattus_norvegicus") > at("supported"), "opened at the rat record");
+    assert.ok(at("supported_Homo_sapiens") > at("supported_Rattus_norvegicus"));
+    assert.equal((h.match(/data-select="edge"/g) || []).length, 4);
+  });
+
+  test("a species with nothing drawn is still named, with its links", () => {
+    const v = loadViewer(orthologueCatalogue({ claims: [claim({ id: 1, molecule: 1, target: "TH" })] }));
+    const h = v.showTarget(v.lookupTarget("TH"));
+    assert.match(h, /Rat <span class="muted">· no claim under the current filters<\/span>.*target_report_card\/TR\//);
+  });
+
+  test("two records in one species are told apart by their ChEMBL ids", () => {
+    const rat = (id, acc) => target({ chembl_id: id, name: "AT1", organism: "Rattus norvegicus",
+      tax_id: 10116, human_orthologue: "P1", components: [{ accession: acc, gene_symbol: "Agtr1" }] });
+    const v = loadViewer(buildData({
+      molecules: [molecule({ id: 1 })],
+      targets: [rat("TA", "P2"), rat("TB", "P3")],
+      claims: [claim({ id: 1, molecule: 1, target: "TA" }), claim({ id: 2, molecule: 1, target: "TB" })],
+    }));
+    v.setClaimGrouping("tier");
+    const h = v.showTarget(v.lookupTarget("TA"));
+    assert.match(h, /data-fold="target_claims_supported_Rattus_norvegicus_TA">Rat · TA \(1\)/);
+    assert.match(h, /data-fold="target_claims_supported_Rattus_norvegicus_TB">Rat · TB \(1\)/);
   });
 
   test("the interaction panel puts the clicked species first and keeps the rest", () => {

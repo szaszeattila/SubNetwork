@@ -2271,7 +2271,8 @@ other two diamonds were the same protein.
   grouping. The line above the sections counts molecules once and claims
   apart; a section counts only its own. Wider targets name their species,
   since the rat and the human *Adenosine receptor* family are two records with
-  one name.
+  one name. *The order of these sections is superseded below (2026-12-23):*
+  the action is now outermost and the species inside it.
 - **The edge panel** is the molecule and the protein, and it opens at a record:
   a claim row in the molecule panel opens its own record, so preladenant's
   human A2A binding claim opens with *Claims · Human* first and *Claims · Rat*
@@ -2290,6 +2291,35 @@ Nothing counted changes: the score, the ranking and the pair panel read
 `proteinKey` as before (top-1 38.7%, MRR 0.5119). What moves is the picture:
 caffeine lights 32 protein nodes where it lit 43 records, and its second hop
 reaches every molecule at those proteins in any species — 270 where it was 265.
+
+**In the target panel the action is the outer heading and the species sits
+inside it** (2026-12-23, at the user's request). A protein in several species
+used to open as one section per species, each split by action, so "what blocks
+this receptor" was answered in as many places as the protein has records: for
+ADORA2A, one *Antagonist* list under human and another under rat. The panel now
+reads *Antagonist* → *Human* → the molecules, and the same under **Evidence
+tier** (*Supported claims* → *Human*). What it keeps:
+
+- **The species are still never merged.** Each is a list of its own under the
+  heading, the record the panel was opened at first, and a row still opens the
+  line at its own record. A species with no claim under a heading is left out
+  of it. One with claims in a single species still names it.
+- **The kinds of claim stay apart inside a species** (*Curated*, *Binding*,
+  *Functional*), open until folded, so opening a species shows its molecules.
+- **An outer heading counts claims across the species, with its molecules
+  beside it**, a molecule once however many species it was measured in: ADORA2A's
+  *Antagonist (35) · 10 molecules* is 10 drugs, not 35 findings.
+- **A Species section holds each record's own links and counts**
+  (`targetSpeciesHTML`), which stood at the top of the species sections. It is
+  also the one place a species with nothing drawn appears, since that record is
+  in no claim group.
+- **Two records in one species carry their ChEMBL ids** in the heading and the
+  fold key: rat *Agtr1a* and *Agtr1b* would otherwise be two headings both
+  reading *Rat*. Four proteins have this.
+
+A target recorded in one species has no species level, as before. The edge panel
+keeps its species outermost, because it is opened *at* a record: the claim that
+was clicked has to be in the first section.
 
 **A non-human record links its human protein's article, and says so**
 (2026-10-18, at the user's request: the human analogue "is what makes them

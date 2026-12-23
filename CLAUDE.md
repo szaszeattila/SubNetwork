@@ -668,7 +668,7 @@ MeSH structure classes, **663** link one too, in the `class_wikipedia` table:
 no article through the main article its English category declares (Xanthines
 to *Xanthine*).
 
-The pipeline suite is 614 tests and the node suites are 815 (586 cohort
+The pipeline suite is 614 tests and the node suites are 819 (590 cohort
 viewer, 222 legacy viewer, 7 similarity harness).
 
 The similarity ranking is graded by `analysis/similarity_harness/evaluate.mjs`
@@ -899,10 +899,14 @@ behaviour a rule here describes.
   never merged** (2026-10-10). The node is keyed by its first
   `proteinRecords` record (`targetNodeKey`: human, else lowest id) so
   layout survives filters; the target and edge panels are headed by the
-  protein with no species, and list one section per record, the record
-  they were opened at first — a claim row opens its own record, a line
-  its strongest. Complexes and families stay one node per species, and
-  `proteinKey` is the only grouping key.
+  protein with no species, and keep each record's claims in a list of its
+  own, the record they were opened at first — a claim row opens its own
+  record, a line its strongest. Complexes and families stay one node per
+  species, and `proteinKey` is the only grouping key.
+- **The target panel groups by action (or tier), then species, then
+  molecule** (2026-12-23, the user's call); the edge panel keeps species
+  outermost, because it is opened at a record. A *Species* section holds each
+  record's links and counts, and is where one with nothing drawn is named.
 - **A non-human record with no article of its own links its human
   protein's, and says so** (2026-10-18, the user's call): the link reads
   *Wikipedia: human OPRM1*, and its hover says the rat protein has no
