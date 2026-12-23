@@ -43,8 +43,8 @@ A sheet with three stops, one long page and a split with a free divider went to
 staging behind a switch. **Kept: the sheet, with the split's freedom to rest
 anywhere.** The other two and the switch are gone (they are in commit
 `9881b06`). The map no longer moves when the bar does, and the disclaimer is
-one line on a phone, with About carrying the rest. Back undoes one step at a
-time, selections and views alike.
+one line on a phone, with About carrying the rest. Back returns to the
+selection before and leaves the bar alone.
 
 ## What was wrong with the first version
 

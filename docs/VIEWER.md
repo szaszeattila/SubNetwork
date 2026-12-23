@@ -2411,15 +2411,17 @@ disease. A click listener that does nothing is what makes a span count.
 node carried the node off. A tap reaches 20 px to a line and 8 px round a node
 (`byFinger`), against 8 and 0 for a mouse, in the same order as before.
 
-**Back.** The page's Back knew only selections, so after "Show on the map" it
-stood greyed out, while the phone's gesture knew only the map. Now a step is a
-selection or a view, kept with how far down the details were, and both kinds of
-Back undo the last one (`undoSteps`). For that each step holds a history entry
-(`syncLayers`), and an open sheet one more, closed first. An entry keeps the
-address it was left with, filters included, and the `hashchange` after going
-back would apply it; `popstate` comes before, so `onPopState` writes the current
-address there. Entries carry their depth and this load's name, which is how a
-link typed over the page, or an entry from before a reload, is told from Back.
+**Back.** The page's button and the phone's gesture do one thing: return to the
+selection before (`undoSteps`), with how far down its details the reader was.
+While the map and the details took turns, showing the map was a step too, and
+Back undid it. Once the bar could rest anywhere there was no view to go back to,
+and the user asked for selections alone (2026-12-22), so Back leaves the bar
+where it is. Each selection holds a history entry (`syncLayers`), and an open
+sheet one more, closed first. An entry keeps the address it was left with,
+filters included, and the `hashchange` after going back would apply it;
+`popstate` comes before, so `onPopState` writes the current address there.
+Entries carry their depth and this load's name, which is how a link typed over
+the page, or an entry from before a reload, is told from Back.
 
 **The check.** `tools/phone/check.mjs` opens the page in Playwright's WebKit as
 three iPhones and in Chrome as a Pixel 7, does what a finger does, and compares

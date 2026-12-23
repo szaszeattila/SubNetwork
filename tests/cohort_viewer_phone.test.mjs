@@ -155,13 +155,13 @@ describe("the map and the details share the screen", () => {
     assert.match(about, /SubNetwork\/issues/);
   });
 
-  test("a row found from the map brings the details up, in one step", () => {
+  test("a row found from the map brings the details up, and Back leaves them up", () => {
     const v = phone();
     v.openRow("molecule", "8");
     assert.equal(v.getPhoneView(), "both");
     assert.equal(v.selectionHistoryLength(), 1);
     v.goBack();
-    assert.equal(v.getPhoneView(), "map");
+    assert.equal(v.getPhoneView(), "both");
     assert.equal(v.getSelection().id, 7);
   });
 
@@ -174,78 +174,75 @@ describe("the map and the details share the screen", () => {
   });
 });
 
-describe("on a phone Back undoes the last step, the button and the browser alike", () => {
+describe("on a phone Back returns to the selection before, the button and the browser alike", () => {
   const open = () => phone({ hash: "", entries: true });
   const where = (v) => [v.getSelection().id, v.getPhoneView()];
 
-  test("each selection and each view holds one entry; the opening holds none", () => {
+  test("each selection holds one entry; the opening and the bar hold none", () => {
     const v = open();
     assert.equal(v.__entries.length, 1);
     v.changeView("both");
+    v.changeView("details");
+    assert.equal(v.__entries.length, 1);
+    assert.equal(v.document.getElementById("back-btn").disabled, true);
     v.select("molecule", 8);
-    assert.equal(v.__entries.length, 3);
-    // Neither again is a step.
-    v.changeView("both");
+    assert.equal(v.__entries.length, 2);
     v.select("molecule", 8);
-    assert.equal(v.__entries.length, 3);
+    assert.equal(v.__entries.length, 2);
   });
 
-  test("the browser's Back walks up them, whatever address it brings back", () => {
+  test("the browser's Back walks up them, leaving the bar and the filters", () => {
     const v = open();
-    v.changeView("details");
-    v.changeView("map");
-    v.setFilter("tier", "supported");
     v.select("molecule", 8);
-    assert.deepEqual(where(v), [8, "map"]);
+    v.select("target", "CHEMBL251");
+    v.changeView("details");
+    v.setFilter("tier", "supported");
     v.__travel(-1);
-    assert.deepEqual(where(v), [7, "map"]);
+    assert.deepEqual(where(v), [8, "details"]);
     // The filter set since is the reader's, not the old address's.
-    assert.match(v.window.location.hash, /CHEMBL113.*tier=supported/);
+    assert.match(v.window.location.hash, /CHEMBL190.*tier=supported/);
     v.__travel(-1);
     assert.deepEqual(where(v), [7, "details"]);
-    v.__travel(-1);
-    assert.deepEqual(where(v), [7, "map"]);
     assert.equal(v.selectionHistoryLength(), 0);
   });
 
   test("the page's own button takes its entry back with it", () => {
     const v = open();
-    v.changeView("details");
-    assert.equal(v.document.getElementById("back-btn").disabled, false);
+    v.select("molecule", 8);
     v.goBack();
     assert.deepEqual(where(v), [7, "map"]);
     assert.deepEqual([...v.__goes], [-1]);
     v.__travel(-1);
     // Which undoes nothing further, and the next step holds one again.
     assert.deepEqual(where(v), [7, "map"]);
-    v.changeView("both");
+    v.select("molecule", 8);
     assert.equal(v.__entries.length, 2);
   });
 
   test("a sheet goes first, and what is under it stays", () => {
     const v = open();
-    v.changeView("details");
+    v.select("molecule", 8);
     const sheet = v.document.getElementById("about");
     sheet.open = true;
     v.syncLayers();
     assert.equal(v.__entries.length, 3);
     v.__travel(-1);
     assert.equal(sheet.open, false);
-    assert.deepEqual(where(v), [7, "details"]);
+    assert.equal(v.getSelection().id, 8);
     v.__travel(-1);
-    assert.deepEqual(where(v), [7, "map"]);
+    assert.equal(v.getSelection().id, 7);
   });
 
   test("a link typed over the page is followed, and is itself a step", () => {
     const v = open();
-    v.changeView("both");
+    v.select("target", "CHEMBL251");
     // What a browser does for a new fragment: an entry with no state.
     v.__entries.push({ state: null, href: "file:///viz/index.html#m=CHEMBL190" });
     v.__travel(1);
     assert.equal(v.getSelection().id, 8);
     assert.equal(v.__entries.length, 3);
     v.__travel(-1);
-    assert.deepEqual(where(v), [7, "both"]);
+    assert.equal(v.getSelection().id, "CHEMBL251");
   });
 
   test("an entry from before a reload is a place, not a step", () => {

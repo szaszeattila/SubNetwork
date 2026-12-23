@@ -393,6 +393,10 @@
     #search, #panel-filter { font-size: 16px; }
     #search-results { max-height: var(--list-max, 60vh); }
     details#view-options, details#about { position: static; }
+    /* What is open says so, since the same button closes it. */
+    details#view-options[open] > summary, details#about[open] > summary, #menu-btn[aria-expanded="true"] {
+      background: var(--accent); border-color: var(--accent); color: #0c0e12; font-weight: 600;
+    }
     #filters, #about-body {
       left: 0; right: 0; width: auto; max-width: none; border-radius: 0 0 8px 8px;
       max-height: var(--sheet-max, 60vh); overscroll-behavior: contain;
@@ -485,6 +489,8 @@
      has to look as if it does. */
   @media (hover: none) {
     .help:hover:not(:focus-visible) .help-text { display: none; }
+    /* A tap leaves :hover behind, which would read as a button left on. */
+    button:not([aria-pressed="true"]):not([aria-expanded="true"]):hover { border-color: var(--border); }
     #detail span[title]:not(.sim-bar), #detail td[title], #detail div[title] {
       text-decoration: underline dotted var(--text-dim); text-underline-offset: 3px;
     }
@@ -10305,10 +10311,9 @@ function setPhoneView(view) {
   renderSidebarState(false);
 }
 
-// A view the reader chose: a step, so Back returns from it.
+// Moving the bar is not a step: Back is for selections (the user's call).
 function changeView(view) {
   if (view === phoneView) { placePhone(); return false; }
-  recordStep();
   setPhoneView(view);
   return true;
 }
@@ -10471,9 +10476,8 @@ function onSpaceChange() {
 /* ------------------------------------------------- Back, the phone's and ours */
 
 // On a phone, the browser's Back (a swipe, or a button) does what the page's
-// own Back does: it undoes the reader's last step, whether that was a
-// selection or a view, and closes an open sheet first. So each step, and an
-// open sheet, holds one history entry. On a wide screen the page adds none, as
+// own Back does: it returns to the selection before, and closes an open menu
+// sheet first. So each selection, and an open sheet, holds one history entry. On a wide screen the page adds none, as
 // before.
 //
 // An entry keeps the address it was left with, so going back to one puts an
@@ -10771,32 +10775,27 @@ const selectionHistory = [];
 function selectionHistoryLength() { return selectionHistory.length; }
 function clearSelectionHistory() { selectionHistory.length = 0; }
 
-// Where the reader is, kept before it changes. On a phone that is also the
-// view and how far down the details they were.
+// What was selected, kept before it changes, with how far down its details a
+// phone's reader was. Where the bar stood is not part of it.
 function recordStep() {
   const s = getSelection();
   const step = { kind: s.kind, id: s.id, extra: s.extra };
-  if (isPhone()) {
-    const el = byId("sidebar");
-    step.view = phoneView;
-    step.top = (el && el.scrollTop) || 0;
-  }
+  const side = isPhone() ? byId("sidebar") : null;
+  if (side) step.top = side.scrollTop || 0;
   selectionHistory.push(step);
   if (selectionHistory.length > SELECTION_HISTORY_MAX) selectionHistory.shift();
   syncLayers();
 }
 
-// `view`, on a phone, is where the answer has to be seen: one step with the
-// selection, not a second.
+// `view`, on a phone, is where the answer has to be seen.
 function select(kind, id, extra, view) {
   const s = getSelection();
   const next = extra === undefined ? null : extra;
-  const moves = isPhone() && !!view && view !== phoneView;
-  if (s.kind !== (kind || null) || s.id !== (id === undefined ? null : id) || s.extra !== next || moves) {
+  if (s.kind !== (kind || null) || s.id !== (id === undefined ? null : id) || s.extra !== next) {
     recordStep();
   }
   setSelection(kind, id, extra);
-  if (moves) setPhoneView(view);
+  if (isPhone() && view && view !== phoneView) setPhoneView(view);
   refreshSelection();
 }
 
@@ -10805,12 +10804,9 @@ function undoSteps(n) {
   while (n-- > 0 && selectionHistory.length) step = selectionHistory.pop();
   if (!step) return false;
   setSelection(step.kind, step.id, step.extra);
-  if (isPhone() && step.view) setPhoneView(step.view);
   refreshSelection();
-  if (isPhone() && step.view) {
-    const el = byId("sidebar");
-    if (el) el.scrollTop = step.top;
-  }
+  const side = isPhone() ? byId("sidebar") : null;
+  if (side && step.top !== undefined) side.scrollTop = step.top;
   return true;
 }
 

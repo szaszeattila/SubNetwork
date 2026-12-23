@@ -287,10 +287,13 @@ async function phone(name, url) {
         const r = await page.evaluate((b) => __probe.rect(document.getElementById(b)), body);
         const out = [];
         if (!(r.h > 0)) out.push("did not open");
+        const lit = () => page.evaluate((s) => getComputedStyle(document.querySelector("#" + s + " > summary")).backgroundColor, sheet);
+        const open = await lit();
         const ih = await page.evaluate(() => innerHeight);
         if (r.b > ih + 1) out.push("runs to " + Math.round(r.b) + " of " + ih);
         await tap("#" + sheet + " > summary");
         if (await page.evaluate((s) => document.getElementById(s).open, sheet)) out.push("did not close");
+        if (await lit() === open) out.push("its button looks the same open and closed");
         await tap("#menu-btn");
         if (await page.evaluate(() => __probe.shown(document.getElementById("topbar-more")))) out.push("the menu stayed open");
         return out;
@@ -582,7 +585,7 @@ async function phone(name, url) {
       await showDetails(); await same("back on Details");
       return out;
     });
-    await check("Back undoes each step, by the button and by the browser", async () => {
+    await check("Back returns to the selection before, by the button and by the browser", async () => {
       const out = [];
       const at = () => page.evaluate(() => [selectionName(), getPhoneView(), location.hash.split("&")[0]].join(" "));
       const swipe = async () => { await page.evaluate(() => { history.back(); }); await sleep(500); };
@@ -591,14 +594,13 @@ async function phone(name, url) {
       await showDetails();
       await go("molecule", "CHEMBL113");
       for (const [how, back] of [["swipe", swipe], ["button", button]]) {
-        // The user's own case: details, to the map, and back to the details.
-        await tap("#bar-down"); await sleep(400);
-        await tap("#bar-down"); await sleep(400);
         await go("molecule", "CHEMBL70");
-        await want(how + ", before", "MORPHINE map #m=CHEMBL70");
-        await back(); await want(how + ", the selection", "CAFFEINE map #m=CHEMBL113");
-        await back(); await want(how + ", the map", "CAFFEINE both #m=CHEMBL113");
-        await back(); await want(how + ", both", "CAFFEINE details #m=CHEMBL113");
+        await go("molecule", "CHEMBL190");
+        // The bar moved since is left where it is.
+        await toView("map");
+        await back(); await want(how + ", once", "MORPHINE map #m=CHEMBL70");
+        await toView("details");
+        await back(); await want(how + ", twice", "CAFFEINE details #m=CHEMBL113");
       }
       // A sheet closes first, and nothing under it moves.
       await openSheet("about");

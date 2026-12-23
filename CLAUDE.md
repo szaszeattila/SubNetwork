@@ -981,7 +981,7 @@ behaviour a rule here describes.
   default, and only a value its control offers; anything naming nothing is
   dropped and the address put back. Written with `replaceState`, never
   `location.hash`, so it adds no browser history beside the page's own Back.
-  The one exception is on a phone, where each step holds an entry (**Phones
+  The one exception is on a phone, where each selection holds an entry (**Phones
   and touch**).
 - **The CSP names the one inline script by hash, computed at deploy by
   `scripts/csp.py`.** The page must keep exactly one inline `<script>` and no
@@ -1012,12 +1012,12 @@ and touch*)
   gets a "?" of its own. A new `title=` or help label in the panel needs a
   click listener on touch (`addTapHelp`): WebKit moves a tap to the nearest
   thing it believes clickable.
-- **On a phone, Back undoes the reader's last step, a selection or a view, and
-  the page's button and the browser's gesture do the same** (2026-12-22, the
-  user's call). Each step and an open sheet hold one history entry
-  (`syncLayers`); moving the bar within `both` is not a step. Going back restores
-  the address an entry was left with, filters included, so `onPopState`
-  rewrites it before `hashchange` reads it.
+- **On a phone, Back returns to the selection before, and the page's button and
+  the browser's gesture do the same** (2026-12-22, the user's call). Each
+  selection holds one history entry, and an open sheet one more, closed first
+  (`syncLayers`); moving the bar is not a step, and Back leaves the bar where
+  it is. Going back restores the address an entry was left with, filters
+  included, so `onPopState` rewrites it before `hashchange` reads it.
 - **`node tools/phone/check.mjs` passes before a deploy that touches the
   page's layout.** Emulated phones, not real ones; the page depends on nothing
   in `tools/`.
