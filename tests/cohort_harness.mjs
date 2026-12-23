@@ -96,6 +96,9 @@ export function makeSandbox(data, options = {}) {
     // Browser storage, only where a test hands one in (memoryStorage): a page
     // without it must work, and most tests are that page.
     ...(options.storage ? { localStorage: options.storage } : {}),
+    // A screen and a pointer, only where a test asks for a phone: without
+    // matchMedia the page takes itself for a desktop.
+    ...(options.media ? { matchMedia: (q) => ({ matches: !!options.media(q) }) } : {}),
     console,
     URL,
     performance: { now: () => 0 },
@@ -203,6 +206,40 @@ export function makeSandbox(data, options = {}) {
       },
       addEventListener(name, fn) { windowListeners.push({ name: name, fn: fn }); },
     };
+    // Back and Forward, opt-in again: entries that keep the address they were
+    // left with, and a popstate that arrives after the call, as a browser's does.
+    if (options.entries) {
+      const entries = [{ state: null, href: loc.href }];
+      let at = 0;
+      const show = () => {
+        loc.href = entries[at].href;
+        const i = loc.href.indexOf("#");
+        loc.hash = i < 0 ? "" : loc.href.slice(i);
+      };
+      const replace = ctx.window.history.replaceState;
+      Object.assign(ctx.window.history, {
+        get state() { return entries[at].state; },
+        replaceState(state, title, url) {
+          replace(state, title, url);
+          entries[at] = { state: state, href: loc.href };
+        },
+        pushState(state) {
+          entries.splice(at + 1);
+          entries.push({ state: state, href: loc.href });
+          at++;
+        },
+        go(n) { ctx.__goes.push(n); },
+      });
+      Object.defineProperty(ctx.window.history, "state", { get: () => entries[at].state });
+      ctx.__goes = [];
+      ctx.__entries = entries;
+      ctx.__travel = (n) => {
+        at += n;
+        show();
+        for (const l of windowListeners) if (l.name === "popstate") l.fn({ state: entries[at].state });
+        for (const l of windowListeners) if (l.name === "hashchange") l.fn({});
+      };
+    }
     ctx.__replaceStates = replaceStates;
     ctx.__windowListeners = windowListeners;
   }

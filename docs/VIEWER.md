@@ -1214,7 +1214,7 @@ with a couple of filters on it was five, taking the top of the graph to explain
 the graph. It also put each statement nowhere near the buttons it was about. Each
 one now sits under its own control, where a reader is already deciding whether
 to remove something, and the button carries only the *number* of controls
-with a cost ("Display options · 1 hiding") so that there is one is visible
+with a cost ("Display options · 1 filter on") so that there is one is visible
 without opening anything. The full list of settings is the button's hover
 tooltip; it used to be printed on the button itself, and in a narrow window it
 squeezed the search box to a sliver (removed 2026-09-24, at the user's request).
@@ -2363,3 +2363,68 @@ permitted, which was checked in Chrome before the format was chosen, because
 the whole offline workflow depends on it. A missing shard reports itself as a
 missing file, never as an absence of evidence.
 
+
+## Phones and touch
+
+Built 2026-12-22 from [MOBILE.md](MOBILE.md), which has the measurements. Until
+then a phone drew the desktop page at 980 px and shrank it to 40%.
+
+**Three questions, not one.** Is the screen small (`isPhone`, 760 px wide or
+480 px tall), can the pointer hover (`isTouch`), is it a finger (`pointer:
+coarse`, in the stylesheet)? The first moves the layout, the second decides how
+explanations open, the third sizes what is tapped.
+
+**The map and the details together.** The first version had them take turns, and
+on a real phone the user wanted both at once and the map first (2026-12-22). One
+bar, `#panel-controls`, stands between them, with Back, the selection's name and
+an arrow each way; where it stands is `phoneView`: `map`, `both` or `details`.
+Three ways of moving it were tried on a phone (a sheet with three stops, one long
+page, a split) and the user chose the sheet, resting anywhere as the split did
+(`restBar`). `placePhone` turns the view into lengths the stylesheet uses.
+
+**The map holds still.** It first came back to the selection whenever the bar
+covered it, or was uncovered on a selection made meanwhile; in the hand that was
+a map moving by itself, and was reported as a bug. Now only a finger, a turn of
+the phone or a selection made elsewhere moves it. A selection is placed for the
+sheet as it stands, no lower than a sheet raised half way leaves in sight
+(`FRAME_REACH`), and at once even when the map is covered. The graph's box
+keeps its full size under the sheet, because vis rescales the picture in
+proportion when its box changes. A row or a search result opened from the map
+alone brings the bar up to `both`, in one step.
+
+**The strip.** The full disclaimer took four lines of a phone. There it is one,
+with a link to About, which says all of it at more length.
+
+**Explanations.** A tap sets `:hover`, so help boxes did open on a phone, but
+off the edge of the screen, and `title` tooltips - 462 of them in caffeine's
+panel - never did. A tap now puts any of them in `#tap-tip`, above the
+disclaimer (`tapExplanation`), and does nothing else: it does not fold the
+section or open the row it sits in. A label that is itself a fold heading or a
+link keeps its tap, and gets a "?" (`addTapHelp`).
+
+WebKit does not deliver a tap where it lands. It looks for something clickable
+near by, and a `<span title>` is not: on an iPhone SE's width, a tap in the middle
+of "Approved" arrived 13 px away, on the disease link above, and opened the
+disease. A click listener that does nothing is what makes a span count.
+
+**The graph.** `dragNodes` is off for touch: zoomed in, a pan that began on a
+node carried the node off. A tap reaches 20 px to a line and 8 px round a node
+(`byFinger`), against 8 and 0 for a mouse, in the same order as before.
+
+**Back.** The page's button and the phone's gesture do one thing: return to the
+selection before (`undoSteps`), with how far down its details the reader was.
+While the map and the details took turns, showing the map was a step too, and
+Back undid it. Once the bar could rest anywhere there was no view to go back to,
+and the user asked for selections alone (2026-12-22), so Back leaves the bar
+where it is. Each selection holds a history entry (`syncLayers`), and an open
+sheet one more, closed first. An entry keeps the address it was left with,
+filters included, and the `hashchange` after going back would apply it;
+`popstate` comes before, so `onPopState` writes the current address there.
+Entries carry their depth and this load's name, which is how a link typed over
+the page, or an entry from before a reload, is told from Back.
+
+**The check.** `tools/phone/check.mjs` opens the page in Playwright's WebKit as
+three iPhones and in Chrome as a Pixel 7, does what a finger does, and compares
+the desktop page with the one on `origin/main`. It is not iOS Safari: it says
+nothing about the on-screen keyboard, the sliding address bar, a phone's
+graphics chip, or iOS closing a tab for memory.
