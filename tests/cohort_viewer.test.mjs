@@ -1470,13 +1470,40 @@ describe("the target panel counts molecules, not claims", () => {
     v.setClaimGrouping("tier");   // these sections are the tier grouping
     const html = v.showTarget(v.lookupTarget("CHEMBLT1"));
     assert.match(html, /class="small target-molecules">[^\n]*?2 molecules<[\s\S]*?· 3 claims/);
-    // And a section holding one molecule twice says so beside its claim count:
-    // both rows are still there, because a curated mechanism and a measured
-    // binding claim are two kinds of evidence rather than two strengths of one.
-    assert.match(html, /data-fold="target_claims_supported">[\s\S]*? \(3\) <span class="muted">· 2 molecules<\/span><\/summary>/);
-    // Both rows stay, and both open the pair that holds them - which is now
-    // the one panel where either claim is read.
-    assert.equal((html.match(/data-select="edge"/g) || []).length, 3);
+    // A section counts the molecules it lists, and says its claims beside them.
+    assert.match(html, /data-fold="target_claims_supported">[\s\S]*? <span class="muted">· 2 molecules · 3 claims<\/span><\/summary>/);
+    // One row per molecule (2026-12-23), and a line per claim: a curated
+    // mechanism and a measured binding claim are two kinds of evidence, listed
+    // apart under the one name.
+    assert.equal((html.match(/data-select="edge"/g) || []).length, 2);
+    assert.equal((html.match(/class="claim-kind"/g) || []).length, 3);
+    const first = html.slice(html.indexOf('data-id="1"'), html.indexOf('data-id="2"'));
+    assert.ok(first.indexOf("Curated · ChEMBL") > 0);
+    assert.ok(first.indexOf(">Binding<") > first.indexOf("Curated · ChEMBL"), "curated leads");
+    // Under a tier nothing has named the action, so the curated line does.
+    assert.match(first, /Curated · ChEMBL[^\n]*?ANTAGONIST<\/div>/);
+    // The line's kind is not said twice.
+    assert.match(first, /Ki median/);
+    assert.doesNotMatch(first, /binding:Ki/);
+  });
+
+  test("a molecule's directions are said once on its row, however many claims it measures", () => {
+    const v = loadViewer(buildData({
+      molecules: [molecule({ id: 1, name: "CAFFEINE" })],
+      targets: [target({ chembl_id: "T1" })],
+      claims: [
+        claim({ id: 1, molecule: 1, target: "T1", role: "curated", tier_reason: "curated_support",
+                curated_support: 1, multiple_study_support: 0, action_type: "ANTAGONIST",
+                n_measurements: 0, n_studies: 0, n_publications: 0,
+                supporting_endpoint_class: null, endpoints: [] }),
+        claim({ id: 2, molecule: 1, target: "T1" }),
+        claim({ id: 3, molecule: 1, target: "T1", role: "functional" }),
+      ],
+    }));
+    v.setClaimGrouping("tier");
+    const html = v.showTarget(v.lookupTarget("T1"));
+    assert.equal((html.match(/data-select="edge"/g) || []).length, 1);
+    assert.equal((html.match(/ANTAGONIST per ChEMBL/g) || []).length, 1);
   });
 
   test("molecules are ordered by kind of evidence, then potency, and none is cut off", () => {
@@ -1532,9 +1559,9 @@ describe("the target panel counts molecules, not claims", () => {
     try {
       const html = v.showTarget(v.lookupTarget("CHEMBLT1"));
       assert.match(html, /data-claim-group="mechanism" aria-pressed="true"/);
-      assert.match(html, /data-fold="target_claims_mech_ANTAGONIST">[\s\S]*?Antagonist<[\s\S]*? \(1\)/);
-      assert.match(html, /data-fold="target_claims_no_direction">[\s\S]*?No direction<[\s\S]*? \(2\)/);
-      assert.match(html, /data-fold="target_claims_no_direction_binding">[\s\S]*?Binding<[\s\S]*? \(2\)/);
+      assert.match(html, /data-fold="target_claims_mech_ANTAGONIST">[\s\S]*?Antagonist<[\s\S]*?· 1 molecule</);
+      assert.match(html, /data-fold="target_claims_no_direction">[\s\S]*?No direction<[\s\S]*?· 2 molecules</);
+      assert.ok(!html.includes('data-fold="target_claims_no_direction_binding"'), "kinds are lines now");
       assert.ok(html.indexOf("target_claims_mech_ANTAGONIST") <
                 html.indexOf("target_claims_no_direction"));
       assert.ok(!/target_claims_supported/.test(html));
@@ -1556,12 +1583,12 @@ describe("the target panel counts molecules, not claims", () => {
 
   test("a molecule's claims are listed together", () => {
     const v = loadViewer(twoClaimsAtOneTarget());
+    v.setClaimGrouping("tier");   // by action it would have a row under each of two
     const html = v.showTarget(v.lookupTarget("CHEMBLT1"));
     const ids = [...html.matchAll(/data-select="edge" data-id="(\d+)"/g)]
       .map((m) => Number(m[1]));
-    // A repeated name reads as one molecule with two claims rather than as two
-    // entries, so its rows are adjacent.
-    assert.deepEqual(plain(ids), [1, 1, 2]);
+    // One row for the molecule with two claims, never its name twice.
+    assert.deepEqual(plain(ids), [1, 2]);
   });
 
   test("the count says nothing extra when every molecule has one claim", () => {
@@ -1570,7 +1597,7 @@ describe("the target panel counts molecules, not claims", () => {
     const html = v.showTarget(v.lookupTarget("CHEMBLT1"));
     assert.match(html, /class="small target-molecules">[^\n]*?2 molecules<span class="help-text">[^<]*<\/span><\/span><\/div>/);
     assert.ok(!/· 2 claims/.test(html));
-    assert.ok(!/<\/span> \(\d+\) <span class="muted">· \d+ molecules?<\/span><\/summary>/.test(html));
+    assert.ok(!/molecules? · \d+ claims?<\/span><\/summary>/.test(html));
   });
 });
 

@@ -668,7 +668,7 @@ MeSH structure classes, **663** link one too, in the `class_wikipedia` table:
 no article through the main article its English category declares (Xanthines
 to *Xanthine*).
 
-The pipeline suite is 614 tests and the node suites are 819 (590 cohort
+The pipeline suite is 614 tests and the node suites are 820 (591 cohort
 viewer, 222 legacy viewer, 7 similarity harness).
 
 The similarity ranking is graded by `analysis/similarity_harness/evaluate.mjs`
@@ -904,7 +904,9 @@ behaviour a rule here describes.
   record, a line its strongest. Complexes and families stay one node per
   species, and `proteinKey` is the only grouping key.
 - **The target panel groups by action (or tier), then species, then
-  molecule** (2026-12-23, the user's call); the edge panel keeps species
+  molecule, one row each** (2026-12-23, the user's call): a molecule's claims
+  are lines on its row, each with its kind and tier, and the directions at its
+  pair are said once. Headings count molecules. The edge panel keeps species
   outermost, because it is opened at a record. A *Species* section holds each
   record's links and counts, and is where one with nothing drawn is named.
 - **A non-human record with no article of its own links its human
@@ -912,7 +914,7 @@ behaviour a rule here describes.
   *Wikipedia: human OPRM1*, and its hover says the rat protein has no
   article and this is the human one matched by sequence. The record's own
   article always wins; the two are never shown as one.
-- **The claim lists group by action, then by kind of claim** (2026-11-11,
+- **The molecule panel's claims group by action, then by kind** (2026-11-11,
   the user's call): one heading per action a claim carries
   (`claimDirections`), then **No direction**, each holding Curated (ChEMBL /
   GtoPdb), Binding and Functional subgroups. A row says neither its heading's

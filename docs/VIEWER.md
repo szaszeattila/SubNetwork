@@ -2304,11 +2304,23 @@ tier** (*Supported claims* → *Human*). What it keeps:
   heading, the record the panel was opened at first, and a row still opens the
   line at its own record. A species with no claim under a heading is left out
   of it. One with claims in a single species still names it.
-- **The kinds of claim stay apart inside a species** (*Curated*, *Binding*,
-  *Functional*), open until folded, so opening a species shows its molecules.
-- **An outer heading counts claims across the species, with its molecules
-  beside it**, a molecule once however many species it was measured in: ADORA2A's
-  *Antagonist (35) · 10 molecules* is 10 drugs, not 35 findings.
+- **A molecule is one row under a heading, with a line for each of its claims**
+  (the same day, at the user's request: "it's confusing if you have multiple
+  rows for the same molecule"). The kinds of claim were subheadings first, so
+  preladenant stood in the Curated, the Binding and the Functional list and
+  read as three findings. Now its name appears once, and *Curated · ChEMBL*,
+  *Binding* and *Functional* are lines beneath it, each with its own tier pill
+  and value (`targetMoleculeRowsHTML`): listed under one name, never pooled
+  (D06). A molecule with claims under two headings, or in two species, still
+  has a row in each.
+- **What the lines would repeat is said once.** The directions other sources
+  give at the pair (D28) are the same for every measured claim there, so they
+  close the row instead of ending each line; and a *Binding* line reads *Ki
+  median*, not *binding:Ki median*.
+- **A heading counts the molecules it lists, with the claims beside them**, a
+  molecule once however many species it was measured in: *Antagonist · 10
+  molecules · 35 claims* is 10 drugs, not 35 findings. The actions are ordered
+  by that same count.
 - **A Species section holds each record's own links and counts**
   (`targetSpeciesHTML`), which stood at the top of the species sections. It is
   also the one place a species with nothing drawn appears, since that record is

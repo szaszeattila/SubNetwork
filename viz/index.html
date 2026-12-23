@@ -217,6 +217,9 @@
   .subsection > .claim-block { margin-left: 4px; }
   /* What kind of claim, under an action in the claim lists (2026-11-11). */
   .claim-subgroup { margin: 4px 0 4px 8px; }
+  /* One claim under its molecule's name, on the target panel (2026-12-23). */
+  .claim-line { margin-top: 3px; padding-left: 8px; font-size: 12px; color: var(--text-dim); }
+  .claim-line .claim-kind { color: var(--text); margin-right: 4px; }
   .claim-subgroup > .subsection-toggle { font-weight: 500; color: var(--text-dim); margin: 6px 0 2px; }
   .k { color: var(--text-dim); }
   .v { color: var(--text); }
@@ -3637,9 +3640,10 @@ const HELP = {
               "never passed on to them.",
   wider: "Complexes or families containing this protein. Their claims are about the " +
          "whole group.",
-  target_molecules: "Molecules with a claim at this target. Each section lists curated " +
-                    "drugs, then replicated, then Preliminary ones; strongest binding " +
-                    "first within each.",
+  target_molecules: "Molecules with a claim at this target, one row each, with its " +
+                    "claims listed under it. Curated drugs come first, then " +
+                    "replicated, then Preliminary ones; strongest binding first " +
+                    "within each.",
   opposed: "Curators (ChEMBL or GtoPdb) record opposite actions (e.g. agonist and " +
            "antagonist) at shared proteins, so the score is cut: to a quarter when " +
            "every comparable protein is opposite.",
@@ -4741,7 +4745,10 @@ function detailSaysMechanism(claim) {
 // lists' action and kind-of-claim headings - so the line does not say them a
 // second time underneath (invariant 13). `underAction` is the action heading
 // the row sits under, if any: the row names only the other actions.
-function claimDetail(claim, headed, underAction) {
+// `ownLine` is true on the target panel's molecule rows, where the claim's kind
+// stands at the head of its line and the row says the pair's directions once
+// for all its claims: "Binding ... Ki median", not "binding:Ki median".
+function claimDetail(claim, headed, underAction, ownLine) {
   const parts = [];
   const pillSaysCurated = claim.tier === "supported" && !!claim.curated_support;
   const curatedRow = isCuratedRole(claim) && pillSaysCurated;
@@ -4766,14 +4773,18 @@ function claimDetail(claim, headed, underAction) {
   // added when the potency filter is what a reader is looking at, and is
   // labelled as a different endpoint rather than folded into the same phrase.
   const shown = supportingEndpoint(claim) || bestPotency(claim);
+  const endpointName = function (e) {
+    const name = String(e.endpoint_class), prefix = claim.role + ":";
+    return esc(ownLine && name.indexOf(prefix) === 0 ? name.slice(prefix.length) : name);
+  };
   if (shown) {
-    parts.push(esc(shown.endpoint_class) + " median " + esc(fmtNM(shown.median_nm)) +
+    parts.push(endpointName(shown) + " median " + esc(fmtNM(shown.median_nm)) +
       " from " + plural(shown.n_measurements, "measurement") + " in " +
       plural(shown.n_publications, "publication"));
     const best = bestPotency(claim);
     if (best && best.endpoint_class !== shown.endpoint_class) {
       parts.push("strongest value " + esc(fmtNM(best.median_nm)) + " at " +
-                 esc(best.endpoint_class));
+                 endpointName(best));
     }
   } else {
     // No comparable value, which is three different situations, and the row
@@ -4793,7 +4804,7 @@ function claimDetail(claim, headed, underAction) {
     }
     if (kept.length) parts.push(kept.join(", "));
   }
-  const dirs = measuredDirectionsHTML(claim, headed ? underAction : null);
+  const dirs = ownLine ? "" : measuredDirectionsHTML(claim, headed ? underAction : null);
   if (dirs) parts.push(dirs);
   return parts.join(" · ");
 }
@@ -5821,8 +5832,7 @@ const CLAIM_ROLE_SUBGROUPS = [
 ];
 
 // A group's subgroups, each folding on its own and open until a reader folds
-// it: opening the group was already the choice to read it. Used at any depth,
-// so the target panel's species sections can hold them too.
+// it: opening the group was already the choice to read it.
 function claimSubgroupsHTML(g, keyPrefix, rowHTML) {
   let h = "";
   for (const s of g.subgroups) {
@@ -6115,57 +6125,100 @@ function targetMoleculeClaims(rows) {
 // on one panel switches it on both. Within a section the molecules keep the
 // order targetMoleculeClaims set, and one molecule's claims stay together.
 //
-// The sections list claims, so their headings count claims; where a section
-// holds a molecule twice (a curated and a measured claim, both Supported)
-// the number of molecules is said beside it rather than left to be inferred
-// from a repeated name (invariant 13).
+// A molecule is one row under a heading, with each of its claims there on a
+// line of its own beneath the name (2026-12-23, at the user's request: the same
+// name in the Curated, the Binding and the Functional list read as three
+// findings). The headings count what they list, molecules, and say the claims
+// beside them where the two differ (invariant 13).
 //
 // Where the protein has several species' records, each section holds one list
-// per species, the record the panel was opened at first, and the kinds of
-// claim are split inside that. A section with claims in one species alone
-// still names it: whose protein was measured is part of what the claim says.
+// per species, the record the panel was opened at first. A section with claims
+// in one species alone still names it: whose protein was measured is part of
+// what the claim says.
 function targetClaimSectionsHTML(perRecord, mode) {
   const records = perRecord.map(function (p) { return p.target; });
   const ordered = [];
   for (const p of perRecord) for (const c of p.own.claims) ordered.push(c);
-  const moleculesBeside = function (rows) {
-    const nMol = new Set(rows.map(function (c) { return c.molecule; })).size;
-    return nMol !== rows.length
-      ? ' <span class="muted">· ' + plural(nMol, "molecule") + "</span>" : "";
+  const nMolecules = function (rows) {
+    return new Set(rows.map(function (c) { return c.molecule; })).size;
   };
+  const counts = function (rows) {
+    const n = nMolecules(rows);
+    return ' <span class="muted">· ' + plural(n, "molecule") +
+      (n !== rows.length ? " · " + plural(rows.length, "claim") : "") + "</span>";
+  };
+  const groups = claimGroups(ordered, mode);
+  // Commonest action first, by the molecules each heading now counts; the sort
+  // is stable, and No direction stays last.
+  if (mode === "mechanism") {
+    groups.sort(function (a, b) {
+      return (a.action ? 0 : 1) - (b.action ? 0 : 1) || nMolecules(b.rows) - nMolecules(a.rows);
+    });
+  }
   let h = "";
   // Every molecule, not the first 60: the cap cut off 22 of the 41 drugs
   // ChEMBL curates at DRD2 with no way to reach them. The sections fold instead.
-  for (const sec of claimGroups(ordered, mode)) {
-    const row = function (c) {
-      const m = lookupMolecule(c.molecule);
-      return '<div class="row-item" data-select="edge" data-id="' + esc(String(c.molecule)) +
-        '" data-other="' + esc(c.target) + '">' +
-        esc(m ? m.name : c.molecule) + " " + tierPill(c) + basisPill(c) +
-        '<div class="small muted">' + claimDetail(c, sec.headed, sec.action) + "</div></div>";
-    };
-    const list = function (g) {
-      return g.subgroups ? claimSubgroupsHTML(g, "target_claims_", row) : g.rows.map(row).join("");
-    };
+  for (const sec of groups) {
     let body = "";
     if (records.length < 2) {
-      body = list(sec);
+      body = targetMoleculeRowsHTML(sec.rows, sec);
     } else {
       for (const r of records) {
         const rows = sec.rows.filter(function (c) { return c.target === r.chembl_id; });
         if (!rows.length) continue;
-        const key = sec.key + "_" + recordFoldKey(r, records);
-        const fold = "target_claims_" + key;
+        const fold = "target_claims_" + sec.key + "_" + recordFoldKey(r, records);
         body += '<details class="subsection"' + (sectionOpen(fold, false) ? " open" : "") +
           '><summary class="subsection-toggle" data-fold="' + esc(fold) + '">' +
-          esc(recordHeading(r, records)) + " (" + rows.length + ")" + moleculesBeside(rows) +
-          "</summary>" +
-          list({ rows: rows, subgroups: sec.subgroups &&
-                 claimRoleSubgroups(rows, key, !sec.action) }) + "</details>";
+          esc(recordHeading(r, records)) + counts(rows) + "</summary>" +
+          targetMoleculeRowsHTML(rows, sec) + "</details>";
       }
     }
     h += foldedSection("target_claims_" + sec.key,
-      claimGroupHeading(sec, sec.rows.length, moleculesBeside(sec.rows)), body);
+                       helpLabel(sec.heading, sec.help) + counts(sec.rows), body);
+  }
+  return h;
+}
+
+// One row per molecule at one record, in the order the claims came in. Each
+// claim keeps its own line, naming its kind and carrying its own pill: a
+// curated mechanism and a measured affinity are two kinds of evidence, listed
+// and never pooled (D06). The direction other sources give at the pair is the
+// same for every measured claim there, so it is said once, last.
+function targetMoleculeRowsHTML(rows, sec) {
+  const byMolecule = new Map();
+  for (const c of rows) {
+    if (!byMolecule.has(c.molecule)) byMolecule.set(c.molecule, []);
+    byMolecule.get(c.molecule).push(c);
+  }
+  const kindOf = function (c) {
+    return CLAIM_ROLE_SUBGROUPS.findIndex(function (g) { return g.role === c.role; });
+  };
+  const kindRank = function (c) {
+    const k = kindOf(c);
+    return k < 0 ? CLAIM_ROLE_SUBGROUPS.length : k;
+  };
+  let h = "";
+  for (const [moleculeId, own] of byMolecule) {
+    const m = lookupMolecule(moleculeId);
+    own.sort(function (a, b) { return kindRank(a) - kindRank(b); });
+    h += '<div class="row-item" data-select="edge" data-id="' + esc(String(moleculeId)) +
+      '" data-other="' + esc(own[0].target) + '">' + esc(m ? m.name : moleculeId);
+    for (const c of own) {
+      const g = CLAIM_ROLE_SUBGROUPS[kindOf(c)];
+      const curated = isCuratedRole(c);
+      const kind = !g ? helpLabel(String(c.role || "other"), "role")
+        : helpLabel(g.label + (curated ? " · " + g.sub : ""),
+                    curated && !c.action_type && g.helpNone ? g.helpNone : g.help);
+      // Under an action the heading has said it; under a tier nothing has.
+      const said = [sec.headed || !c.action_type ? "" : esc(c.action_type),
+                    claimDetail(c, true, sec.action, true)].filter(Boolean).join(" · ");
+      h += '<div class="claim-line"><span class="claim-kind">' + kind + "</span> " +
+        tierPill(c) + basisPill(c) + said + "</div>";
+    }
+    const measured = own.find(function (c) { return !isCuratedRole(c); });
+    const dirs = measured ? measuredDirectionsHTML(measured, sec.action) : "";
+    if (dirs) h += '<div class="claim-line">' + dirs + "</div>";
+    h += "</div>";
   }
   return h;
 }

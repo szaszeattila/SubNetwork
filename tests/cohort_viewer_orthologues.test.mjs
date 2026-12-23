@@ -532,15 +532,15 @@ describe("D20 in the panels: one panel per protein, its species kept apart", () 
     const action = at("mech_ANTAGONIST"), human = at("mech_ANTAGONIST_Homo_sapiens"),
           rat = at("mech_ANTAGONIST_Rattus_norvegicus"), none = at("no_direction");
     assert.ok(action > 0 && human > action && rat > human && none > rat);
-    assert.match(h.slice(action, human), / \(3\) <span class="muted">· 2 molecules<\/span>/);
-    assert.match(h.slice(human, rat), />Human \(1\)<\/summary>/);
-    assert.match(h.slice(rat, none), />Rat \(2\)<\/summary>/);
+    assert.match(h.slice(action, human), /<span class="muted">· 2 molecules · 3 claims<\/span>/);
+    assert.match(h.slice(human, rat), />Human <span class="muted">· 1 molecule<\/span><\/summary>/);
+    assert.match(h.slice(rat, none), />Rat <span class="muted">· 2 molecules<\/span><\/summary>/);
     // Each species' rows open the line at that species' record, and no other's.
     assert.ok(h.slice(human, rat).includes('data-other="TH"'));
     assert.ok(!h.slice(human, rat).includes('data-other="TR"'));
     assert.ok(!h.slice(rat, none).includes('data-other="TH"'));
-    // The kinds of claim stay apart inside a species (D06).
-    assert.ok(at("mech_ANTAGONIST_Rattus_norvegicus_curated") > rat);
+    // Each claim still names its kind on its molecule's row (D06).
+    assert.match(h.slice(rat, none), /class="claim-kind"[^\n]*?Curated · ChEMBL/);
     // A species with nothing under a heading is not listed there.
     assert.ok(at("no_direction_Homo_sapiens") > none);
     assert.equal(at("no_direction_Rattus_norvegicus"), -1);
@@ -573,8 +573,8 @@ describe("D20 in the panels: one panel per protein, its species kept apart", () 
     }));
     v.setClaimGrouping("tier");
     const h = v.showTarget(v.lookupTarget("TA"));
-    assert.match(h, /data-fold="target_claims_supported_Rattus_norvegicus_TA">Rat · TA \(1\)/);
-    assert.match(h, /data-fold="target_claims_supported_Rattus_norvegicus_TB">Rat · TB \(1\)/);
+    assert.match(h, /data-fold="target_claims_supported_Rattus_norvegicus_TA">Rat · TA <span/);
+    assert.match(h, /data-fold="target_claims_supported_Rattus_norvegicus_TB">Rat · TB <span/);
   });
 
   test("the interaction panel puts the clicked species first and keeps the rest", () => {
