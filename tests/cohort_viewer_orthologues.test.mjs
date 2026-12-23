@@ -563,6 +563,27 @@ describe("D20 in the panels: one panel per protein, its species kept apart", () 
     assert.match(h, /Rat <span class="muted">· no claim under the current filters<\/span>.*target_report_card\/TR\//);
   });
 
+  test("the molecule panel names a protein once, with a row per species inside", () => {
+    const v = loadViewer(orthologueCatalogue({ claims: [
+      claim({ id: 1, molecule: 1, target: "TH" }),
+      claim({ id: 2, molecule: 1, target: "TH", role: "functional" }),
+      claim({ id: 3, molecule: 1, target: "TR" }),
+    ] }));
+    v.setClaimGrouping("tier");
+    const all = v.showMolecule(v.lookupMolecule(1));
+    const h = all.slice(all.indexOf('data-fold="claims_supported"'), all.indexOf('data-fold="similar"'));
+    // Counted as the canvas draws it: one target.
+    assert.match(h, /· 1 target · 3 claims<\/span><\/summary>/);
+    assert.equal((h.match(/Mu-type opioid receptor/g) || []).length, 1);
+    assert.match(h, /<details class="subsection target-entry" open>[^]*?· human, rat<\/span><\/summary>/);
+    // Each species' row opens the line at its own record.
+    const rows = h.split('class="row-item"').slice(1);
+    assert.equal(rows.length, 2);
+    assert.match(rows[0], /data-other="TH">Human</);
+    assert.equal((rows[0].match(/class="claim-kind"/g) || []).length, 2);
+    assert.match(rows[1], /data-other="TR">Rat</);
+  });
+
   test("two records in one species are told apart by their ChEMBL ids", () => {
     const rat = (id, acc) => target({ chembl_id: id, name: "AT1", organism: "Rattus norvegicus",
       tax_id: 10116, human_orthologue: "P1", components: [{ accession: acc, gene_symbol: "Agtr1" }] });

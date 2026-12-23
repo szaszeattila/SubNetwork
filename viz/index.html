@@ -215,12 +215,14 @@
     color: var(--text); margin: 10px 0 2px;
   }
   .subsection > .claim-block { margin-left: 4px; }
-  /* What kind of claim, under an action in the claim lists (2026-11-11). */
-  .claim-subgroup { margin: 4px 0 4px 8px; }
-  /* One claim under its molecule's name, on the target panel (2026-12-23). */
+  /* A protein with claims in several species, among rows for those with one:
+     its name reads like theirs, and its species sit under it. */
+  .target-entry > .subsection-toggle { font-size: inherit; font-weight: 400; }
+  .target-entry > .row-item { margin-left: 8px; font-size: 12px; font-weight: 600; }
+  .target-entry > .row-item .claim-line { font-weight: 400; }
+  /* One claim on its row, in both claim lists (2026-12-23). */
   .claim-line { margin-top: 3px; padding-left: 8px; font-size: 12px; color: var(--text-dim); }
   .claim-line .claim-kind { color: var(--text); margin-right: 4px; }
-  .claim-subgroup > .subsection-toggle { font-weight: 500; color: var(--text-dim); margin: 6px 0 2px; }
   .k { color: var(--text-dim); }
   .v { color: var(--text); }
   .pill {
@@ -4874,17 +4876,16 @@ function gtopdbHTMLFor(moleculeId, targetChemblId) {
 // The species stands beside the name (2026-11-11, at the user's request): one
 // protein's human, rat and guinea-pig records read as the same row three
 // times when it came last on the line below.
-function claimRowHTML(claim, ctx, headed, underAction) {
+function claimRowHTML(claim) {
   const t = lookupTarget(claim.target);
-  const sub = claimDetail(claim, headed, underAction);
   return '<div class="row-item" data-select="edge" data-id="' +
     esc(String(claim.molecule)) + '" data-other="' + esc(claim.target) + '">' +
     esc(t ? t.name : claim.target) +
     (t ? ' <span class="muted">(' + esc(speciesName(t)) + ")</span>" : "") + " " +
     tierPill(claim) + basisPill(claim) + conflictPills(claim) +
-    '<div class="small muted">' + [sub, esc(t ? t.target_type : "")].filter(Boolean).join(" · ") +
-    "</div>" +
-    containmentNoteHTML(t, ctx) + "</div>";
+    '<div class="small muted">' +
+    [claimDetail(claim), esc(t ? t.target_type : "")].filter(Boolean).join(" · ") +
+    "</div></div>";
 }
 
 // Which panel sections are open. It lives here rather than in the DOM because
@@ -5619,9 +5620,7 @@ function showMolecule(mol) {
   }
 
   if (visible.length) h += claimGroupingHTML();
-  h += getClaimGrouping() === "mechanism"
-    ? claimsByMechanismHTML(visible, ctx)
-    : claimsByTierHTML(visible, ctx);
+  h += moleculeClaimSectionsHTML(visible, ctx, getClaimGrouping());
 
   const similar = sharedTargets(mol.id);
   let similarBody = "";
@@ -5712,12 +5711,6 @@ function claimGroupingHTML() {
          btn("tier", "Evidence tier") + btn("mechanism", "Action or measurement") + "</div>";
 }
 
-// Most-evidenced first, which is what the tier lists always did.
-function byPublications(a, b) {
-  return (b.n_publications || 0) - (a.n_publications || 0) ||
-         (b.n_measurements || 0) - (a.n_measurements || 0);
-}
-
 // The sections a list of claims is split into, in order, under either
 // grouping. Shared by the molecule panel and the target panel (2026-09-26, at
 // the user's request), so the two lists cannot group one claim two ways. Keys
@@ -5728,7 +5721,7 @@ function claimGroups(claims, mode) {
     return ["supported", "preliminary"].map(function (tier) {
       return { key: tier, heading: tier === "supported" ? "Supported claims"
                                                         : "Preliminary claims",
-               help: "tier", sub: "", headed: false,
+               help: "tier", headed: false,
                rows: claims.filter(function (c) { return c.tier === tier; }) };
     }).filter(function (g) { return g.rows.length; });
   }
@@ -5748,119 +5741,163 @@ function claimGroups(claims, mode) {
   const order = Array.from(groups.keys()).sort(function (a, b) {
     return groups.get(b).length - groups.get(a).length || (a < b ? -1 : a > b ? 1 : 0);
   });
-  // Every heading names the action, and every subheading the kind of claim, so
-  // no row repeats either.
+  // Every heading names the action, so no row under it repeats it.
   const out = order.map(function (action) {
     const key = "mech_" + action;
     return { key: key, heading: action.charAt(0) + action.slice(1).toLowerCase(),
-             help: "claim_mechanism", sub: "", headed: true, action: action,
-             rows: groups.get(action), subgroups: claimRoleSubgroups(groups.get(action), key, false) };
+             help: "claim_mechanism", headed: true, action: action,
+             rows: groups.get(action) };
   });
   if (none.length) {
     out.push({ key: "no_direction", heading: "No direction", help: "claim_no_direction",
-               sub: "", headed: true, action: null, rows: none,
-               subgroups: claimRoleSubgroups(none, "no_direction", true) });
+               headed: true, action: null, rows: none });
   }
   return out;
 }
 
-// One subgroup per kind of claim under an action or under No direction
-// (2026-11-11, at the user's request): what kind of evidence says so is the
-// second question, and under one action a curated mechanism and a measured
-// affinity are two kinds of evidence, never two strengths of one (D06). A
-// role this page has never seen is named by itself rather than dropped.
-function claimRoleSubgroups(rows, parentKey, noDirection) {
-  const byRole = new Map();
-  for (const c of rows) {
-    const role = String(c.role || "other");
-    if (!byRole.has(role)) byRole.set(role, []);
-    byRole.get(role).push(c);
-  }
-  const out = [];
-  for (const g of CLAIM_ROLE_SUBGROUPS) {
-    if (!byRole.has(g.role)) continue;
-    out.push({ key: parentKey + "_" + g.role, heading: g.label,
-               sub: noDirection && g.subNone ? g.subNone : g.sub,
-               help: noDirection && g.helpNone ? g.helpNone : g.help,
-               rows: byRole.get(g.role) });
-    byRole.delete(g.role);
-  }
-  for (const [role, rs] of byRole) {
-    out.push({ key: parentKey + "_role_" + role, heading: role, sub: "", help: "role", rows: rs });
-  }
-  return out;
+// The same sections, ordered by how many of a panel's rows each holds: `rowKey`
+// is what one row stands for, a protein on the molecule panel and a molecule on
+// the target panel. The sort is stable, tiers keep their order and No direction
+// stays last.
+function claimSections(claims, mode, rowKey) {
+  const groups = claimGroups(claims, mode);
+  if (mode !== "mechanism") return groups;
+  const size = new Map(groups.map(function (g) {
+    return [g, new Set(g.rows.map(rowKey)).size];
+  }));
+  return groups.sort(function (a, b) {
+    return (a.action ? 0 : 1) - (b.action ? 0 : 1) || size.get(b) - size.get(a);
+  });
 }
 
-function claimGroupHeading(g, count, extra) {
-  return helpLabel(g.heading, g.help) + " (" + count + ")" +
-    (g.sub ? ' <span class="muted">· ' + esc(g.sub) + "</span>" : "") + (extra || "");
+// "· 5 targets · 24 claims": what a heading lists, then the claims on those
+// rows where the two differ, each named so neither reads as the other
+// (invariant 13).
+function claimCountsHTML(rows, rowKey, word) {
+  const n = new Set(rows.map(rowKey)).size;
+  return ' <span class="muted">· ' + plural(n, word) +
+    (n !== rows.length ? " · " + plural(rows.length, "claim") : "") + "</span>";
 }
 
-function claimsByTierHTML(visible, ctx) {
-  let h = "";
-  for (const g of claimGroups(visible, "tier")) {
-    g.rows.sort(byPublications);
-    let body = "";
-    for (const c of g.rows) body += claimRowHTML(c, ctx);
-    h += foldedSection("claims_" + g.key, claimGroupHeading(g, g.rows.length), body);
-  }
-  return h;
-}
-
-// One group per exact ChEMBL action, at ChEMBL's own granularity - an
-// inhibitor is not an antagonist, for the reason the mechanism filter gives -
-// commonest first, then one headed No direction; inside each, one subgroup per
-// kind of claim (2026-11-11, at the user's request). A measured claim has no
-// curated action however strong it is: an affinity says how tightly, never
-// which way (the `role` help entry). It sits under an action where GtoPdb
-// gives that action at its pair or ChEMBL labels its own functional-assay
-// result with it (claimDirections, D28), and its row names the source.
-//
-// Measured claims used to share one group headed "No curated mechanism", which
-// read as a statement about the pair rather than the claim: armodafinil's
-// measured Ki at human DAT sat under it two rows below ChEMBL's curated
-// INHIBITOR claim at the same target (2026-09-25, split at the user's
-// request). "No direction" is a statement about the claim: a row under it
-// still names any direction another source gives at its pair. The tier pill on
-// every row still says how well evidenced each claim is.
-const CLAIM_ROLE_SUBGROUPS = [
-  { role: "curated", label: "Curated", sub: "ChEMBL", help: "action",
-    subNone: "ChEMBL, no direction recorded", helpNone: "claim_curated_none" },
-  { role: "gtopdb", label: "Curated", sub: "GtoPdb", help: "gtopdb" },
-  { role: "binding", label: "Binding", sub: "measured affinity", help: "claim_binding" },
-  { role: "functional", label: "Functional", sub: "measured activity", help: "claim_functional" },
+// The kinds of claim, in the order a row lists them. What kind of evidence says
+// so is the second question after the action, and a curated mechanism and a
+// measured affinity are two kinds of evidence, never two strengths of one
+// (D06). A measured claim has no curated action however strong it is: an
+// affinity says how tightly, never which way (the `role` help entry). It sits
+// under an action where GtoPdb gives that action at its pair or ChEMBL labels
+// its own functional-assay result with it (claimDirections, D28).
+const CLAIM_KINDS = [
+  { role: "curated", label: "Curated · ChEMBL", help: "action", helpNone: "claim_curated_none" },
+  { role: "gtopdb", label: "Curated · GtoPdb", help: "gtopdb" },
+  { role: "binding", label: "Binding", help: "claim_binding" },
+  { role: "functional", label: "Functional", help: "claim_functional" },
 ];
 
-// A group's subgroups, each folding on its own and open until a reader folds
-// it: opening the group was already the choice to read it.
-function claimSubgroupsHTML(g, keyPrefix, rowHTML) {
+// One molecule's claims at one record, a line each: its kind, its own pills and
+// what stands behind it. Both claim lists draw their rows' insides with this
+// (2026-12-23, at the user's request: the same name in the Curated, the Binding
+// and the Functional list read as three findings). Listed under one name, never
+// pooled. The direction other sources give at the pair is the same for every
+// measured claim there, so it is said once, last.
+function claimLinesHTML(claims, sec) {
+  const kindOf = function (c) {
+    const k = CLAIM_KINDS.findIndex(function (g) { return g.role === c.role; });
+    return k < 0 ? CLAIM_KINDS.length : k;
+  };
+  const ordered = claims.slice().sort(function (a, b) {
+    return kindOf(a) - kindOf(b) || claimEvidenceRank(a) - claimEvidenceRank(b);
+  });
   let h = "";
-  for (const s of g.subgroups) {
-    const key = keyPrefix + s.key;
+  for (const c of ordered) {
+    // A role this page has never seen is named by itself rather than dropped.
+    const g = CLAIM_KINDS[kindOf(c)] || { label: String(c.role || "other"), help: "role" };
+    // Under an action the heading has said it; under a tier nothing has.
+    const said = [sec.headed || !c.action_type ? "" : esc(c.action_type),
+                  claimDetail(c, true, sec.action, true)].filter(Boolean).join(" · ");
+    h += '<div class="claim-line"><span class="claim-kind">' +
+      helpLabel(g.label, !c.action_type && g.helpNone ? g.helpNone : g.help) + "</span> " +
+      tierPill(c) + basisPill(c) + conflictPills(c) + said + "</div>";
+  }
+  const measured = ordered.find(function (c) { return !isCuratedRole(c); });
+  const dirs = measured ? measuredDirectionsHTML(measured, sec.action) : "";
+  return h + (dirs ? '<div class="claim-line">' + dirs + "</div>" : "");
+}
+
+// The protein a claim is about, whatever species it was measured in (D20); a
+// family or a complex is its own record.
+function claimProtein(c) {
+  const t = lookupTarget(c.target);
+  return t ? proteinKey(t) : c.target;
+}
+
+// A molecule's claims: one section per action (or tier), and in it one entry
+// per protein, as the canvas draws one node. A protein with claims in several
+// species names itself once and holds a row per species, open until folded; the
+// records stay apart, and each row opens the line at its own.
+function moleculeClaimSectionsHTML(visible, ctx, mode) {
+  let h = "";
+  for (const sec of claimSections(visible, mode, claimProtein)) {
+    const byProtein = new Map();
+    for (const c of sec.rows) {
+      const key = claimProtein(c);
+      if (!byProtein.has(key)) byProtein.set(key, []);
+      byProtein.get(key).push(c);
+    }
+    const entries = Array.from(byProtein.values()).map(function (claims) {
+      const t = lookupTarget(claims[0].target);
+      const most = function (field) {
+        return Math.max.apply(null, claims.map(function (c) { return c[field] || 0; }));
+      };
+      return { claims: claims, rank: moleculeEvidenceRank(claims),
+               pubs: most("n_publications"), meas: most("n_measurements"),
+               name: t ? nodeTarget(t).name : claims[0].target };
+    });
+    // The kind of evidence first, as on the target panel, then how much of it.
+    entries.sort(function (a, b) {
+      return a.rank - b.rank || b.pubs - a.pubs || b.meas - a.meas ||
+             (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+    });
     let body = "";
-    for (const c of s.rows) body += rowHTML(c);
-    h += '<details class="subsection claim-subgroup"' + (sectionOpen(key, true) ? " open" : "") +
-      '><summary class="subsection-toggle" data-fold="' + esc(key) + '">' +
-      claimGroupHeading(s, s.rows.length) + "</summary>" + body + "</details>";
+    for (const e of entries) body += claimTargetHTML(e, sec, ctx);
+    h += foldedSection("claims_" + sec.key, helpLabel(sec.heading, sec.help) +
+                       claimCountsHTML(sec.rows, claimProtein, "target"), body);
   }
   return h;
 }
 
-function claimsByMechanismHTML(visible, ctx) {
-  const tierRank = { supported: 0, preliminary: 1 };
-  let h = "";
-  for (const g of claimGroups(visible, "mechanism")) {
-    for (const s of g.subgroups) {
-      s.rows.sort(function (a, b) {
-        return ((tierRank[a.tier] || 0) - (tierRank[b.tier] || 0)) || byPublications(a, b);
-      });
-    }
-    const body = claimSubgroupsHTML(g, "claims_", function (c) {
-      return claimRowHTML(c, ctx, true, g.action);
-    });
-    h += foldedSection("claims_" + g.key, claimGroupHeading(g, g.rows.length), body);
+function claimTargetHTML(entry, sec, ctx) {
+  const row = function (id, title, claims, note) {
+    return '<div class="row-item" data-select="edge" data-id="' +
+      esc(String(claims[0].molecule)) + '" data-other="' + esc(id) + '">' + title +
+      claimLinesHTML(claims, sec) + note + "</div>";
+  };
+  const first = lookupTarget(entry.claims[0].target);
+  if (!first) return row(entry.claims[0].target, esc(entry.name), entry.claims, "");
+  const all = proteinRecords(first);
+  const records = all.filter(function (r) {
+    return entry.claims.some(function (c) { return c.target === r.chembl_id; });
+  });
+  if (records.length < 2) {
+    // The kind of target is said where it is not one protein: a claim at a
+    // family is about the set (D06).
+    return row(first.chembl_id, esc(first.name) + ' <span class="muted">(' +
+      esc(speciesName(first)) + ")" + (first.target_type === "SINGLE PROTEIN" ? ""
+        : " · " + esc(first.target_type)) + "</span>", entry.claims,
+      containmentNoteHTML(first, ctx));
   }
-  return h;
+  // The family it sits in is the protein's to say, once for all its species.
+  let body = Array.from(new Set(records.map(function (r) {
+    return containmentNoteHTML(r, ctx);
+  }))).join("");
+  for (const r of records) {
+    body += row(r.chembl_id, esc(recordHeading(r, all)),
+                entry.claims.filter(function (c) { return c.target === r.chembl_id; }), "");
+  }
+  const fold = "claims_" + sec.key + "_" + targetNodeKey(first);
+  return '<details class="subsection target-entry"' + (sectionOpen(fold, true) ? " open" : "") +
+    '><summary class="subsection-toggle" data-fold="' + esc(fold) + '">' + esc(entry.name) +
+    ' <span class="muted">· ' + esc(records.map(speciesName).join(", ")) + "</span></summary>" +
+    body + "</details>";
 }
 
 // One short line per ranked neighbour (2026-09-24, at the user's request: the
@@ -6139,26 +6176,11 @@ function targetClaimSectionsHTML(perRecord, mode) {
   const records = perRecord.map(function (p) { return p.target; });
   const ordered = [];
   for (const p of perRecord) for (const c of p.own.claims) ordered.push(c);
-  const nMolecules = function (rows) {
-    return new Set(rows.map(function (c) { return c.molecule; })).size;
-  };
-  const counts = function (rows) {
-    const n = nMolecules(rows);
-    return ' <span class="muted">· ' + plural(n, "molecule") +
-      (n !== rows.length ? " · " + plural(rows.length, "claim") : "") + "</span>";
-  };
-  const groups = claimGroups(ordered, mode);
-  // Commonest action first, by the molecules each heading now counts; the sort
-  // is stable, and No direction stays last.
-  if (mode === "mechanism") {
-    groups.sort(function (a, b) {
-      return (a.action ? 0 : 1) - (b.action ? 0 : 1) || nMolecules(b.rows) - nMolecules(a.rows);
-    });
-  }
+  const moleculeOf = function (c) { return c.molecule; };
   let h = "";
   // Every molecule, not the first 60: the cap cut off 22 of the 41 drugs
   // ChEMBL curates at DRD2 with no way to reach them. The sections fold instead.
-  for (const sec of groups) {
+  for (const sec of claimSections(ordered, mode, moleculeOf)) {
     let body = "";
     if (records.length < 2) {
       body = targetMoleculeRowsHTML(sec.rows, sec);
@@ -6169,56 +6191,30 @@ function targetClaimSectionsHTML(perRecord, mode) {
         const fold = "target_claims_" + sec.key + "_" + recordFoldKey(r, records);
         body += '<details class="subsection"' + (sectionOpen(fold, false) ? " open" : "") +
           '><summary class="subsection-toggle" data-fold="' + esc(fold) + '">' +
-          esc(recordHeading(r, records)) + counts(rows) + "</summary>" +
+          esc(recordHeading(r, records)) + claimCountsHTML(rows, moleculeOf, "molecule") + "</summary>" +
           targetMoleculeRowsHTML(rows, sec) + "</details>";
       }
     }
     h += foldedSection("target_claims_" + sec.key,
-                       helpLabel(sec.heading, sec.help) + counts(sec.rows), body);
+                       helpLabel(sec.heading, sec.help) +
+                       claimCountsHTML(sec.rows, moleculeOf, "molecule"), body);
   }
   return h;
 }
 
-// One row per molecule at one record, in the order the claims came in. Each
-// claim keeps its own line, naming its kind and carrying its own pill: a
-// curated mechanism and a measured affinity are two kinds of evidence, listed
-// and never pooled (D06). The direction other sources give at the pair is the
-// same for every measured claim there, so it is said once, last.
+// One row per molecule at one record, in the order the claims came in.
 function targetMoleculeRowsHTML(rows, sec) {
   const byMolecule = new Map();
   for (const c of rows) {
     if (!byMolecule.has(c.molecule)) byMolecule.set(c.molecule, []);
     byMolecule.get(c.molecule).push(c);
   }
-  const kindOf = function (c) {
-    return CLAIM_ROLE_SUBGROUPS.findIndex(function (g) { return g.role === c.role; });
-  };
-  const kindRank = function (c) {
-    const k = kindOf(c);
-    return k < 0 ? CLAIM_ROLE_SUBGROUPS.length : k;
-  };
   let h = "";
   for (const [moleculeId, own] of byMolecule) {
     const m = lookupMolecule(moleculeId);
-    own.sort(function (a, b) { return kindRank(a) - kindRank(b); });
     h += '<div class="row-item" data-select="edge" data-id="' + esc(String(moleculeId)) +
-      '" data-other="' + esc(own[0].target) + '">' + esc(m ? m.name : moleculeId);
-    for (const c of own) {
-      const g = CLAIM_ROLE_SUBGROUPS[kindOf(c)];
-      const curated = isCuratedRole(c);
-      const kind = !g ? helpLabel(String(c.role || "other"), "role")
-        : helpLabel(g.label + (curated ? " · " + g.sub : ""),
-                    curated && !c.action_type && g.helpNone ? g.helpNone : g.help);
-      // Under an action the heading has said it; under a tier nothing has.
-      const said = [sec.headed || !c.action_type ? "" : esc(c.action_type),
-                    claimDetail(c, true, sec.action, true)].filter(Boolean).join(" · ");
-      h += '<div class="claim-line"><span class="claim-kind">' + kind + "</span> " +
-        tierPill(c) + basisPill(c) + said + "</div>";
-    }
-    const measured = own.find(function (c) { return !isCuratedRole(c); });
-    const dirs = measured ? measuredDirectionsHTML(measured, sec.action) : "";
-    if (dirs) h += '<div class="claim-line">' + dirs + "</div>";
-    h += "</div>";
+      '" data-other="' + esc(own[0].target) + '">' + esc(m ? m.name : moleculeId) +
+      claimLinesHTML(own, sec) + "</div>";
   }
   return h;
 }

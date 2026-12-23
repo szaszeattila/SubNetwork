@@ -668,7 +668,7 @@ MeSH structure classes, **663** link one too, in the `class_wikipedia` table:
 no article through the main article its English category declares (Xanthines
 to *Xanthine*).
 
-The pipeline suite is 614 tests and the node suites are 820 (591 cohort
+The pipeline suite is 614 tests and the node suites are 821 (592 cohort
 viewer, 222 legacy viewer, 7 similarity harness).
 
 The similarity ranking is graded by `analysis/similarity_harness/evaluate.mjs`
@@ -914,12 +914,14 @@ behaviour a rule here describes.
   *Wikipedia: human OPRM1*, and its hover says the rat protein has no
   article and this is the human one matched by sequence. The record's own
   article always wins; the two are never shown as one.
-- **The molecule panel's claims group by action, then by kind** (2026-11-11,
-  the user's call): one heading per action a claim carries
-  (`claimDirections`), then **No direction**, each holding Curated (ChEMBL /
-  GtoPdb), Binding and Functional subgroups. A row says neither its heading's
-  action nor its role again, only whose the direction is, and names its
-  target's species beside the name.
+- **The molecule panel groups by action (or tier), then has one entry per
+  target** (2026-11-11 and 2026-12-23, the user's calls): one heading per
+  action a claim carries (`claimDirections`), then **No direction**; under
+  it a protein once whatever the species, a row per species inside where it
+  has several, and its Curated (ChEMBL / GtoPdb), Binding and Functional
+  claims as lines on the row, never merged. Headings count targets, a protein
+  once, with the claims beside them. Both panels draw the lines with
+  `claimLinesHTML`, and no line repeats its heading's action.
 - **"Find in this panel" hides rows, never claims** (2026-11-14, the user's
   request): it narrows the rendered panel letter by letter (`applyPanelFilter`),
   moves no count, filter, score or highlight, and leaves every heading's count

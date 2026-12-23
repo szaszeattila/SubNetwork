@@ -2329,7 +2329,21 @@ tier** (*Supported claims* → *Human*). What it keeps:
   fold key: rat *Agtr1a* and *Agtr1b* would otherwise be two headings both
   reading *Rat*. Four proteins have this.
 
-A target recorded in one species has no species level, as before. The edge panel
+**The molecule panel does the same** (2026-12-23, at the user's request), and
+the subheadings per kind of claim described above are gone from both. Under an
+action or a tier it has one entry per target, its claims as lines on the row
+(`claimLinesHTML`, shared by the two panels so they cannot word one claim two
+ways). An entry is a *protein*, as the canvas draws one node (D20): caffeine's
+*Antagonist* list was 24 rows for 5 targets, and the heading now says *5 targets
+· 24 claims*. A protein with claims in several species names itself once and
+holds a row per species, open until folded, each opening the line at its own
+record; one with claims in a single species is a plain row with the species
+beside its name. The note that a protein also sits inside a family claimed here
+is said once per protein rather than per species. Entries are ordered as the
+target panel's are, by kind of evidence, and then by publications. The kind of
+target is named only where it is not a single protein.
+
+A target recorded in one species has no species level on its own panel, as before. The edge panel
 keeps its species outermost, because it is opened *at* a record: the claim that
 was clicked has to be in the first section.
 

@@ -1772,17 +1772,16 @@ describe("the panel says what it is counting", () => {
     const none = byMech.indexOf('data-fold="claims_no_direction"');
     assert.ok(antagonist > 0 && none > antagonist, "the claims with no direction come last");
     const heading = (at) => byMech.slice(at, byMech.indexOf("</summary>", at));
-    assert.match(heading(antagonist), /tabindex="0">Antagonist<[\s\S]* \(1\)$/);
-    assert.match(heading(none), /tabindex="0">No direction<[\s\S]* \(2\)$/);
-    assert.match(heading(byMech.indexOf('data-fold="claims_no_direction_binding"')),
-      /tabindex="0">Binding<[\s\S]* \(2\) <span class="muted">· measured affinity<\/span>$/);
+    assert.match(heading(antagonist), /tabindex="0">Antagonist<[\s\S]*· 1 target<\/span>$/);
+    assert.match(heading(none), /tabindex="0">No direction<[\s\S]*· 2 targets<\/span>$/);
+    assert.match(byMech.slice(none), /class="claim-kind"[^\n]*?tabindex="0">Binding</);
     assert.ok(!/No curated mechanism/.test(byMech));
     // Under the Antagonist heading the row does not say ANTAGONIST again.
     const antBody = byMech.slice(antagonist, none);
     assert.ok(!/ANTAGONIST/.test(antBody.slice(antBody.indexOf("</summary>"))
       .replace(/data-fold="[^"]*"/g, "")));
-    // Every claim row is still there, once.
-    const rows = (html) => (html.match(/class="row-item" data-select="edge"/g) || []).length;
+    // Every claim is still there, once.
+    const rows = (html) => (html.match(/class="claim-kind"/g) || []).length;
     assert.equal(rows(byMech), rows(byTier));
     for (const key of ["claim_grouping", "claim_mechanism", "claim_binding",
                        "claim_functional", "claim_curated_none", "claim_no_direction"]) {
@@ -1791,12 +1790,12 @@ describe("the panel says what it is counting", () => {
     v.setClaimGrouping("tier");
   });
 
-  test("each direction and No direction hold one subgroup per kind of claim", () => {
+  test("under each direction and No direction, a target is one row with a line per claim", () => {
     // 2026-09-25, at the user's request: armodafinil has a curated INHIBITOR
     // claim at human DAT and a measured Ki claim at the same target, and one
     // group headed "No curated mechanism" read as a statement about the pair.
-    // 2026-11-11, at the user's request: under each action, and under No
-    // direction, one subgroup per kind of claim - curated, binding, functional.
+    // 2026-12-23, at the user's request: the kinds of claim are lines on the
+    // target's one row, where each used to list the target again.
     const v = loadViewer(buildData({
       molecules: [molecule({ id: 1 })],
       targets: [target({ chembl_id: "DAT" }), target({ chembl_id: "NET" })],
@@ -1821,23 +1820,26 @@ describe("the panel says what it is counting", () => {
     const h = v.showMolecule(v.lookupMolecule(1));
     v.setClaimGrouping("tier");
     const at = (k) => h.indexOf('data-fold="' + k + '"');
-    const order = ["claims_mech_INHIBITOR", "claims_mech_INHIBITOR_curated",
-                   "claims_mech_INHIBITOR_functional", "claims_no_direction",
-                   "claims_no_direction_curated", "claims_no_direction_binding",
-                   "claims_no_direction_functional"];
-    for (let i = 0; i < order.length; i++) {
-      assert.ok(at(order[i]) > 0, order[i]);
-      if (i) assert.ok(at(order[i - 1]) < at(order[i]), order[i]);
-    }
-    assert.match(h, /tabindex="0">Curated<[^]*?\(1\) <span class="muted">· ChEMBL, no direction recorded/);
-    assert.match(h, /tabindex="0">Functional<[^]*?\(1\) <span class="muted">· measured activity</);
+    const inhibitor = at("claims_mech_INHIBITOR"), none = at("claims_no_direction");
+    assert.ok(inhibitor > 0 && none > inhibitor);
+    const parts = (html) => {
+      const rows = html.split('class="row-item" data-select="edge"').slice(1);
+      return rows.map((r) => [r.match(/data-other="([^"]+)"/)[1],
+        [...r.matchAll(/class="claim-kind"><span class="help" tabindex="0">([^<]+)</g)]
+          .map((m) => m[1])]);
+    };
+    assert.deepEqual(plain(parts(h.slice(inhibitor, none)).sort()),
+      [["DAT", ["Curated · ChEMBL"]], ["NET", ["Functional"]]]);
+    // The curated line leads, and one target's two claims are one row.
+    const noDirection = h.slice(none, h.indexOf('data-fold="similar"'));
+    assert.deepEqual(plain(parts(noDirection).sort()),
+      [["DAT", ["Binding"]], ["NET", ["Curated · ChEMBL", "Functional"]]]);
+    assert.match(noDirection, /No direction<[^]*?· 2 targets · 3 claims<\/span><\/summary>/);
     assert.ok(!/No curated mechanism/.test(h));
-    // A subgroup is open until it is folded, and its rows do not repeat the role.
-    assert.match(h, /<details class="subsection claim-subgroup" open><summary class="subsection-toggle" data-fold="claims_no_direction_binding">/);
-    const body = h.slice(at("claims_no_direction_binding"), at("claims_no_direction_functional"));
-    assert.equal((body.match(/class="row-item" data-select="edge"/g) || []).length, 1);
-    assert.match(body, /<div class="small muted">binding:Ki median/);
-    assert.ok(!/<div class="small muted">binding ·/.test(body));
+    // The line names its kind once: "Ki median", not "binding:Ki median".
+    const dat = noDirection.split('class="row-item"').find((r) => r.includes('data-other="DAT"'));
+    assert.match(dat, /Ki median/);
+    assert.doesNotMatch(dat, /binding:Ki/);
   });
 
   test("an indication links the trials its phase is an annotation of", () => {
@@ -2046,7 +2048,7 @@ describe("the panel says what it is counting", () => {
     assert.match(html, /<summary class="section-toggle" data-fold="claims_supported">/);
     assert.match(html, /<summary class="section-toggle" data-fold="similar">/);
     const heading = html.slice(html.indexOf('data-fold="claims_supported"'));
-    assert.match(heading.slice(0, heading.indexOf("</summary>")), /\(2\)/);
+    assert.match(heading.slice(0, heading.indexOf("</summary>")), /· 2 targets/);
     // Both start folded, so a panel opens as a list of headings with counts
     // rather than several screens of rows the reader has not asked for.
     assert.match(html, /<details class="section"><summary class="section-toggle" data-fold="claims_supported">/);
