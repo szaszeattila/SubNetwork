@@ -168,6 +168,12 @@ class RenderTest(unittest.TestCase):
             _fake_figures(multi_unreviewed=4)).split())
         self.assertIn("and 4 are not yet reviewed and stay unlinked.", text)
 
+    def test_the_us_labels_are_stated_only_where_the_backfill_has_run(self):
+        text = " ".join(status.render_status(_fake_figures(
+            us_labels={"names_it": 263, "does_not_name_it": 25})).split())
+        self.assertIn("**263** conditions a US label names as an approved use, and 25 that", text)
+        self.assertNotIn("molecule_us_labels", status.render_status(_fake_figures()))
+
     def test_lent_human_articles_are_counted_only_where_the_column_was_written(self):
         text = " ".join(status.render_status(_fake_figures(wiki_human_lent=653)).split())
         self.assertIn("A further 653 non-human records with no article of their own", text)

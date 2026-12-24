@@ -84,6 +84,7 @@ python3 scripts/resolve_cohort_gtopdb_actions.py     # GtoPdb 2026.3.1, see belo
 python3 scripts/resolve_cohort_orthologues.py        # UniProt, ~2 min cold, needs parasail
 python3 scripts/resolve_cohort_wikipedia.py          # Wikidata and Wikipedia; after the orthologues
 python3 scripts/resolve_cohort_drugcentral.py        # DrugCentral dump, needs pg_restore, see below
+python3 scripts/resolve_cohort_fda_indications.py    # offline, from config/ (D29)
 python3 scripts/export_cohort.py                     # ~6 s, writes viz/
 ```
 

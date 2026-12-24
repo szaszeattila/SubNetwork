@@ -49,6 +49,7 @@ alone.
 | **PDSP Ki DB** | independent Ki measurements, strong for CNS | bulk CSV only, no query API, no per-row citation link |
 | **GtoPdb** | curated action (agonist, antagonist, …) on the receptor, channel and enzyme families this project is about | a ligand's Type can be carried onto secondary targets it was only screened at (vilazodone); anonymous bulk access announced to end |
 | **DailyMed** | the FDA marketing category of each US label ChEMBL cites for an Approved (D23) | a published label is not an approval: UNAPPROVED DRUG OTHER labels are published too; its API serves only current labels, so archived ones are read from the label page; some labels state no category at all; a label page can have an empty `<title>` |
+| **openFDA drug labels** | what the FDA's label of an approved product says it is for, read one label at a time (D29) | US only; the indication is free text, with no disease code, and names diseases it is *not* for too; labels of drugs no longer sold often carry no UNII or application number; an OTC monograph label is not an approval |
 | **RxNav** | the marketing category of a label DailyMed no longer serves, by the same set id (D24) | holds only labels whose NDCs RxNorm still keeps |
 | **DrugCentral** | which regulators (FDA, EMA, PMDA, a few others) approved an active ingredient, and when (D24) | molecule-level, never per disease; a ChEMBL ID can sit on two of its structures, and one structure can carry two catalogue entries' IDs; "YEAR INTRODUCED" is not a regulator; a PostgreSQL dump, read with `pg_restore` |
 

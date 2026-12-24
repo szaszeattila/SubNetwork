@@ -520,6 +520,9 @@ medicines spreadsheet names substances and diseases only as text (invariant
 15) and lists central authorisations only; openFDA labels give indications as
 free text; Health Canada's DPD and PMDA offer no identifier-keyed list.
 
+**openFDA's labels were on that list until 2026-12-24.** The objection holds
+for a program and not for a reader, and they are now a second source (D29).
+
 **What it did.** Membership does not move: 2,450 entries, 2,447 members. In-
 scope diseases reading Approved go from 1,101 to 1,098. No molecule loses its
 molecule-level approval.
@@ -807,6 +810,71 @@ not hold.
 
 ---
 
+### D29 — FDA's own labels are a second approval source, beside ChEMBL
+
+**Decision (user, 2026-12-24).** "im wondering if we can rely on another source
+for approvals instead of only CHEMBL since it is missing some that are actually
+approved by FDA, and marking approved for others that are not approved by FDA",
+and, to labels read one by one and set beside ChEMBL's record: "yea add."
+
+**What was wrong.** ChEMBL calls 228 in-scope diseases Approved on a WHO ATC
+class and nothing else, which says how the WHO files a drug and not that anyone
+approved it. It also trails the FDA: suzetrigine read Phase 3 for acute pain,
+nipocalimab for myasthenia gravis, sepiapterin for phenylketonuria.
+
+**What it is.** `config/cohort1_fda_indications.json`: 288 decisions on 216
+molecules, each one molecule and one MeSH heading, with the label's set id and
+the words it rests on. The drug is matched by FDA UNII, its own or a salt's, in
+251 of them; in 37 the label is of a salt ChEMBL does not list, or carries no codes, and
+was matched by its active ingredient on review. The
+condition is not matched by a program: "not indicated for" names a disease as
+plainly as "indicated for" does, and an indication is a sentence, not a code. Claude,
+the AI model that wrote this, read each one; no pharmacologist has checked them,
+which is why every approval quotes its label and links it.
+`scripts/check_fda_indications.py` lists what is undecided and checks every
+quotation against its label; openFDA's export of 2026-12-24 bears out all 288.
+
+| | conditions | the page says |
+|---|---|---|
+| WHO class only, and a label names it | 76 | Approved (US label) |
+| ChEMBL has it below Approved, and a label names it | 147 | Approved (US label) |
+| ChEMBL has no row for it, and a label names it | 40 | Approved (US label) |
+| WHO class only, and no label of the drug names it | 25 | WHO drug class only; the FDA label doesn't list this condition |
+| WHO class only, and no FDA label found | 127 | WHO drug class only |
+
+**The rule.** A label counts where it names the condition, or a narrower form of
+it, as something the drug treats, prevents or, for anesthesia, produces:
+schizophrenia for Psychotic Disorders; arthritis for Arthralgia is the loosest.
+It does not count for a symptom or complication (agitation in Alzheimer's
+disease, sleepiness in sleep apnea), a warning or limit on use, one of a list of
+cardiovascular events, a heading that is a whole field (Mental Disorders), or a
+use named only under an OTC monograph, which approves no product. The 147
+candidates turned down are in the file with their reasons. Where the approval is
+of a combination, the page names the other drug: "Approved with trospium".
+
+**What was reviewed.** Every WHO-class-only condition; every in-scope condition
+ChEMBL has below Approved that a label names; and, for a molecule with no
+approved in-scope condition, any in-scope condition its labels name. A molecule
+ChEMBL already gives an approved condition was not searched for further ones it
+has no row for.
+
+**What it does not do.**
+
+- *It never overwrites ChEMBL.* `molecule_indications` is untouched. The labels
+  are a table of their own, `molecule_us_labels`, written by a backfill, and the
+  hover on a raised row says what phase ChEMBL records.
+- *It admits nothing and scores nothing.* Membership and the selection policy are
+  what they were. A new approval here does not enter a molecule into the cohort.
+- *A label's silence is not a verdict.* The FDA is one regulator, so the page says
+  what the label leaves out and never "not approved".
+
+**Its limits.** It covers the US only. Twelve entries rest on labels openFDA
+files with no application number, of drugs mostly no longer sold; each has its
+NDA or BLA in Drugs@FDA. An approval newer than the export is missing until the
+file is reviewed again: `fetch --refresh`, `extract`, `check`, `review`.
+
+---
+
 ## Open
 
 In the order they bear on the picture.
@@ -872,4 +940,6 @@ Wikipedia, Wikidata, TripSit and PsychonautWiki; the sci-wiki's other eight sect
     is the case to check first. **The mechanism filter part is decided**
     (the user, 2026-11-11): it and the panels' action headings read the word
     (`claimDirections`), so the filter keeps what a heading lists. That
-    changes what a reader can pick and nothing that is scored.
+    changes what a reader can pick and nothing that is scored. Since
+    2026-12-23 a measured claim is also sorted and filtered by ChEMBL's
+    curated action at its pair, as by GtoPdb's (`claimActions`; VIEWER.md).

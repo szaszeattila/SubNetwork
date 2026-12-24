@@ -49,7 +49,7 @@ function catalogue() {
       target({ chembl_id: "CHEMBLT3", name: "Acetylcholinesterase" }),
     ],
     claims: [
-      claim({ id: 1, molecule: 1, target: "CHEMBLT1", n_measurements: 12,
+      claim({ id: 1, molecule: 1, target: "CHEMBLT1", n_measurements: 12, n_studies: 11,
               n_publications: 11,
               endpoints: [endpoint({ endpoint_class: "binding:Ki", median_nm: 44900,
                                      n_measurements: 12, n_publications: 11,
@@ -137,8 +137,8 @@ describe("the three filters are independent and each answers for itself", () => 
     const gap = v.gapStatement(mol);
     assert.equal(gap.kind, "hidden_by_filters");
     const banners = v.filterBanners().map((b) => b.text).join(" ");
-    assert.match(banners, /broader claim is hidden/);
-    assert.match(banners, /Include broader assignment/);
+    assert.match(banners, /1 claim not directly human is hidden/);
+    assert.match(banners, /Include not directly human/);
   });
 
   test("potency is a display filter with the adopted presets", () => {
@@ -182,9 +182,9 @@ describe("a tier earned at one endpoint cannot certify another", () => {
     const c = v.allClaims().find((x) => x.id === 1);
     assert.equal(v.supportingEndpoint(c).endpoint_class, "binding:Ki");
     assert.equal(v.bestPotency(c).endpoint_class, "binding:IC50");
-    const html = v.claimRowHTML(c);
-    assert.match(html, /binding:Ki median[^<]*12 measurements in 11 publications/);
-    assert.match(html, /strongest value[^<]*at binding:IC50/);
+    const html = v.claimLinesHTML([c], null);
+    assert.match(html, /Ki [^<]*, median of 12 measurements in 11 papers/);
+    assert.match(html, /strongest: IC50 /);
   });
 });
 
@@ -989,8 +989,8 @@ describe("an edge on the canvas opens the pair behind it", () => {
     // would be sampling. Each is a block here, whole, in the one panel.
     assert.match(h, /counted as <b>one<\/b> shared target/);
     assert.match(h, /class="claim-block"/);
-    assert.match(h, /Measurements \(exact\)/);
-    assert.match(h, /Endpoint classes/);
+    assert.match(h, />From</);
+    assert.match(h, /By kind of measurement/);
   });
 
   test("a claim is read here and in no panel of its own", () => {
@@ -1016,8 +1016,8 @@ describe("an edge on the canvas opens the pair behind it", () => {
   });
 
   test("the claims fold, and sit under the kind of interaction they assert", () => {
-    // 2026-09-25, at the user's request: a subtitle per curated action, then
-    // measured binding, then measured functional - and the section folds.
+    // 2026-09-25, at the user's request, and since 2026-12-23 the headings the
+    // molecule panel uses: the action, or No direction, then the kind of claim.
     const v = loadViewer(buildData({
       molecules: [molecule({ id: 1 })],
       targets: [target({ chembl_id: "T" })],
@@ -1030,22 +1030,70 @@ describe("an edge on the canvas opens the pair behind it", () => {
                        endpoints: [] })],
     }));
     const h = v.showEdge(v.lookupMolecule(1), v.lookupTarget("T"), null);
-    // The section starts folded like every other, its count on the heading.
-    assert.match(h, /<details class="section"><summary class="section-toggle" data-fold="edge_claims">/);
+    // Each heading is a section of its own, as on the molecule panel, and starts
+    // folded like every other, its count on it (2026-12-24).
+    assert.match(h, /<details class="section"><summary class="section-toggle" data-fold="edge_group_mech_ANTAGONIST">/);
     const at = (k) => h.indexOf('data-fold="edge_group_' + k + '"');
-    assert.ok(at("action_ANTAGONIST") > 0);
-    assert.ok(at("action_ANTAGONIST") < at("role_binding"));
-    assert.ok(at("role_binding") < at("role_functional"));
-    assert.match(h, /tabindex="0">Antagonist<[^]*?\(1\) <span class="muted">· curated by ChEMBL/);
-    assert.match(h, /measured affinity</);
+    assert.ok(at("mech_ANTAGONIST") > 0);
+    assert.ok(at("mech_ANTAGONIST") < at("mech_ANTAGONIST_curated"));
+    // The measurements beside ChEMBL's curated action are under it (2026-12-23).
+    assert.ok(at("mech_ANTAGONIST_curated") < at("mech_ANTAGONIST_binding"));
+    assert.ok(at("mech_ANTAGONIST_binding") < at("mech_ANTAGONIST_functional"));
+    assert.equal(at("no_direction"), -1);
+    assert.match(h, /tabindex="0">Antagonist<[^]*?· 3 claims<\/span><\/summary>/);
+    // Several kinds are for choosing; one alone is open once its heading is.
+    assert.match(h, /claim-kind-group"><summary class="subsection-toggle" data-fold="edge_group_mech_ANTAGONIST_binding"/);
+    const alone = loadViewer(buildData({ molecules: [molecule({ id: 1 })],
+      targets: [target({ chembl_id: "T" })], claims: [claim({ id: 1, molecule: 1, target: "T" })] }));
+    assert.match(alone.showEdge(alone.lookupMolecule(1), alone.lookupTarget("T"), null),
+      /claim-kind-group" open><summary class="subsection-toggle" data-fold="edge_group_no_direction_binding"/);
     // The same three claims, once each, and nothing added.
     assert.equal((h.match(/class="claim-block"/g) || []).length, 3);
     assert.match(h, /3 claims drawn as this line/);
     // A group folded by the reader stays folded on the next render.
-    v.setSectionOpen("edge_group_role_binding", false);
+    v.setSectionOpen("edge_group_mech_ANTAGONIST", true);
     const again = v.showEdge(v.lookupMolecule(1), v.lookupTarget("T"), null);
-    assert.match(again, /<details class="subsection"><summary class="subsection-toggle" data-fold="edge_group_role_binding">/);
-    v.setSectionOpen("edge_group_role_binding", true);
+    assert.match(again, /<details class="section" open><summary class="section-toggle" data-fold="edge_group_mech_ANTAGONIST">/);
+    v.setSectionOpen("edge_group_mech_ANTAGONIST", false);
+  });
+
+  test("the pair groups by evidence tier too, under the molecule panel's own toggle", () => {
+    // 2026-12-24, at the user's request.
+    const v = loadViewer(buildData({
+      molecules: [molecule({ id: 1, n_claims_limited: 1 })],
+      targets: [target({ chembl_id: "T" })],
+      claims: [claim({ id: 1, molecule: 1, target: "T", role: "binding", tier: "preliminary",
+                       tier_reason: "single_publication", multiple_study_support: 0 }),
+               claim({ id: 3, molecule: 1, target: "T", role: "curated",
+                       tier_reason: "curated_support", curated_support: 1,
+                       multiple_study_support: 0, action_type: "ANTAGONIST",
+                       n_measurements: 0, n_studies: 0, supporting_endpoint_class: null,
+                       endpoints: [] })],
+    }));
+    v.registerEvidence(buildShard({ molecule: 1, claims: [
+      claim({ id: 9, molecule: 1, target: "T", role: "functional", tier: "limited_or_unresolved",
+              tier_reason: "censored_only", multiple_study_support: 0, n_measurements: 0,
+              supporting_endpoint_class: null, endpoints: [] })] }));
+    const show = () => v.showEdge(v.lookupMolecule(1), v.lookupTarget("T"), v.evidenceFor(1));
+    const byAction = show();
+    assert.match(byAction, /data-claim-group="mechanism" aria-pressed="true"/);
+    assert.ok(!byAction.includes('data-fold="edge_group_supported"'));
+    v.setClaimGrouping("tier");
+    const h = show();
+    assert.match(h, /data-claim-group="tier" aria-pressed="true"/);
+    const at = (k) => h.indexOf('data-fold="edge_group_' + k + '"');
+    assert.ok(at("supported") > 0 && at("supported") < at("preliminary"));
+    // A retained claim is in neither tier, and is not dropped for it.
+    assert.ok(at("preliminary") < at("retained"));
+    assert.ok(at("retained_functional") > at("retained"));
+    assert.equal(at("mech_ANTAGONIST"), -1);
+    for (const html of [byAction, h]) {
+      assert.equal((html.match(/class="claim-block"/g) || []).length, 3);
+    }
+    // No heading says the action here, so the claim does.
+    assert.match(h.slice(at("supported"), at("preliminary")), /<div class="small">Antagonist/);
+    // The one toggle: the molecule panel is in the same grouping.
+    assert.match(v.showMolecule(v.lookupMolecule(1)), /data-claim-group="tier" aria-pressed="true"/);
   });
 
   test("a block under a mechanism heading does not name the mechanism again", () => {
@@ -1053,10 +1101,12 @@ describe("an edge on the canvas opens the pair behind it", () => {
     const c = v.allClaims().find((x) => x.id === 3);   // a Preliminary binding claim
     assert.match(v.claimDetail(c), /^binding · /);
     assert.ok(!/^binding · /.test(v.claimDetail(c, true)));
-    assert.match(v.claimDetail(c, true), /^binding:Ki median/);
+    assert.match(v.claimDetail(c, true), /^binding:Ki 500 nM \(one measurement\)/);
     const cur = v.allClaims().find((x) => x.id === 2);  // curated ANTAGONIST
-    assert.match(v.claimDetail(cur), /ANTAGONIST/);
-    assert.ok(!/ANTAGONIST/.test(v.claimDetail(cur, true)));
+    assert.match(v.claimDetail(cur), /Antagonist/);
+    assert.ok(!/antagonist/i.test(v.claimDetail(cur, true, "ANTAGONIST")));
+    // Under a tier no heading names it, so the line does.
+    assert.match(v.claimDetail(cur, true), /Antagonist/);
   });
 
   test("a row that is a fact does not offer itself as a door", () => {
@@ -1215,7 +1265,7 @@ describe("evidence loads on demand and reconciles to what it claims", () => {
     const html = v.observationRowHTML(bound, ev.studies);
     assert.match(html, /&gt; 100 nM/);
     assert.ok(!/counted<\/span>/.test(html.replace("not counted", "")));
-    assert.match(html, /no effect seen up to this concentration/);
+    assert.match(html, /no effect up to this concentration/);
   });
 
   test("a conditional mass conversion is labelled as conditional", () => {
@@ -1228,13 +1278,12 @@ describe("evidence loads on demand and reconciles to what it claims", () => {
     assert.match(html, /wrong salt form/);
   });
 
-  test("retained observations are inspectable without a graph edge", () => {
+  test("inconclusive results are inspectable without a graph edge", () => {
     const v = loadViewer(catalogue());
     v.registerEvidence(shard());
-    const html = v.showRetained(v.lookupMolecule(1), v.evidenceFor(1));
+    const html = v.inconclusiveHTML(v.lookupMolecule(1), v.evidenceFor(1));
     assert.match(html, /censored_only/);
-    assert.match(html, /None is drawn/);
-    assert.match(html, /retained claims<\/h3>/);
+    assert.match(html, /Not drawn, and not counted as evidence/);
     // And the retained claim is not in the drawable set.
     assert.ok(!v.allClaims().some((c) => c.id === 99 && c.tier !== "limited_or_unresolved"));
   });
@@ -1291,8 +1340,8 @@ describe("a retained claim says what else the pair holds", () => {
   test("the heading names the rule rather than spelling its token", () => {
     const v = loadViewer(catalogue());
     v.registerEvidence(pairShard());
-    const html = v.showRetained(v.lookupMolecule(1), v.evidenceFor(1));
-    assert.match(html, /No resolvable value/);
+    const html = v.inconclusiveHTML(v.lookupMolecule(1), v.evidenceFor(1));
+    assert.match(html, /No exact value recorded/);
     // The token is still there, inside the explanation, because it is what the
     // database stores and the thing to grep for - and not beside the label,
     // which would be one fact wearing two headings.
@@ -1325,12 +1374,11 @@ describe("a retained claim says what else the pair holds", () => {
     assert.equal(v.reasonHelp("some_new_rule"), "some_new_rule");
   });
 
-  test("the row in the retained list counts the pair's other claims", () => {
+  test("the row in the inconclusive list counts the pair's other claims", () => {
     const v = loadViewer(catalogue());
     v.registerEvidence(pairShard());
-    const html = v.showRetained(v.lookupMolecule(1), v.evidenceFor(1));
-    assert.match(html, /1 other claim between these two/);
-    assert.match(html, /counted as one shared target/);
+    const html = v.inconclusiveHTML(v.lookupMolecule(1), v.evidenceFor(1));
+    assert.match(html, /1 other claim at this target, drawn on the graph/);
   });
 
   test("the pair panel reads the retained claim beside the drawn one", () => {
@@ -1344,10 +1392,10 @@ describe("a retained claim says what else the pair holds", () => {
                             v.evidenceFor(1));
     assert.equal((html.match(/class="claim-block"/g) || []).length, 2);
     assert.match(html, /1 claim drawn as this line/);
-    assert.match(html, /1 retained, backing no line/);
-    assert.match(html, /Retained: meets neither the Supported/);
-    assert.match(html, /Supported · multiple studies/);
-    assert.match(html, /No resolvable value/);
+    assert.match(html, /1 inconclusive, not drawn/);
+    assert.match(html, /Not drawn, and not counted as evidence/);
+    assert.match(html, />Replicated</);
+    assert.match(html, /No exact value recorded/);
     // They are listed, never added: the pair is one shared target (invariant 13).
     assert.match(html, /counted as <b>one<\/b> shared target/);
   });
@@ -1364,7 +1412,7 @@ describe("a retained claim says what else the pair holds", () => {
     }));
     const html = v.showEdge(v.lookupMolecule(1), v.lookupTarget("T"), null);
     assert.equal((html.match(/class="claim-block"/g) || []).length, 1);
-    assert.match(html, /retained claims still loading/);
+    assert.match(html, /inconclusive results still loading/);
 
     // And an entry the catalogue says has none does not wait for them.
     const none = loadViewer(catalogue());
@@ -1372,10 +1420,10 @@ describe("a retained claim says what else the pair holds", () => {
       none.showEdge(none.lookupMolecule(1), none.lookupTarget("CHEMBLT1"), null)));
   });
 
-  test("the row in the molecule-wide retained list opens the pair", () => {
+  test("the row in the inconclusive list opens the pair", () => {
     const v = loadViewer(catalogue());
     v.registerEvidence(pairShard());
-    const html = v.showRetained(v.lookupMolecule(1), v.evidenceFor(1));
+    const html = v.inconclusiveHTML(v.lookupMolecule(1), v.evidenceFor(1));
     assert.match(html, /data-select="edge" data-id="1" data-other="CHEMBLT1"/);
   });
 
@@ -1384,7 +1432,7 @@ describe("a retained claim says what else the pair holds", () => {
     v.registerEvidence(pairShard());
     const html = v.showEdge(v.lookupMolecule(1), v.lookupTarget("CHEMBLT3"),
                             v.evidenceFor(1));
-    assert.ok(!/backing no line/.test(html));
+    assert.ok(!/inconclusive, not drawn/.test(html));
     assert.ok(!/still loading/.test(html));
   });
 
@@ -1393,9 +1441,9 @@ describe("a retained claim says what else the pair holds", () => {
     // rows behind it was a click away in the panel.
     const v = loadViewer(catalogue());
     v.registerEvidence(pairShard());
-    const row = v.claimRowHTML(retainedClaim(v));
-    assert.match(row, /1 row with no resolvable value/);
-    assert.ok(!/no resolvable value, no exact value/.test(row));
+    const row = v.claimLinesHTML([retainedClaim(v)], null);
+    assert.match(row, /1 result with no usable value/);
+    assert.ok(!/no usable value, no exact value/.test(row));
   });
 });
 
@@ -1434,9 +1482,11 @@ describe("a shard that arrives late belongs to the claim that asked for it", () 
                     "the selected pair's own shard still redraws it");
   });
 
-  test("a retained entry's shard only redraws the panel while it is selected", () => {
+  test("an inconclusive list's shard only redraws the panel while it is selected", () => {
     const v = loadViewer(catalogue());
-    v.select("retained", 1);
+    v.lookupMolecule(1).n_claims_limited = 1;
+    v.setSectionOpen("inconclusive", true);
+    v.select("molecule", 1);
     v.select("molecule", 2);
     const detail = v.document.getElementById("detail");
     detail.innerHTML = "SENTINEL";
@@ -1470,13 +1520,40 @@ describe("the target panel counts molecules, not claims", () => {
     v.setClaimGrouping("tier");   // these sections are the tier grouping
     const html = v.showTarget(v.lookupTarget("CHEMBLT1"));
     assert.match(html, /class="small target-molecules">[^\n]*?2 molecules<[\s\S]*?· 3 claims/);
-    // And a section holding one molecule twice says so beside its claim count:
-    // both rows are still there, because a curated mechanism and a measured
-    // binding claim are two kinds of evidence rather than two strengths of one.
-    assert.match(html, /data-fold="target_claims_supported">[\s\S]*? \(3\) <span class="muted">· 2 molecules<\/span><\/summary>/);
-    // Both rows stay, and both open the pair that holds them - which is now
-    // the one panel where either claim is read.
-    assert.equal((html.match(/data-select="edge"/g) || []).length, 3);
+    // A section counts the molecules it lists, and says its claims beside them.
+    assert.match(html, /data-fold="target_claims_supported">[\s\S]*? <span class="muted">· 2 molecules · 3 claims<\/span><\/summary>/);
+    // One row per molecule (2026-12-23), and a line per claim: a curated
+    // mechanism and a measured binding claim are two kinds of evidence, listed
+    // apart under the one name.
+    assert.equal((html.match(/data-select="edge"/g) || []).length, 2);
+    assert.equal((html.match(/class="claim-kind"/g) || []).length, 3);
+    const first = html.slice(html.indexOf('data-id="1"'), html.indexOf('data-id="2"'));
+    assert.ok(first.indexOf("Curated · ChEMBL") > 0);
+    assert.ok(first.indexOf(">Binding<") > first.indexOf("Curated · ChEMBL"), "curated leads");
+    // Under a tier nothing has named the action, so the curated line does.
+    assert.match(first, /Curated · ChEMBL[^\n]*?Antagonist<\/div>/);
+    // The line's kind is not said twice.
+    assert.match(first, /Ki [^<]*, median of/);
+    assert.doesNotMatch(first, /binding:Ki/);
+  });
+
+  test("a molecule's directions are said once on its row, however many claims it measures", () => {
+    const v = loadViewer(buildData({
+      molecules: [molecule({ id: 1, name: "CAFFEINE" })],
+      targets: [target({ chembl_id: "T1" })],
+      claims: [
+        claim({ id: 1, molecule: 1, target: "T1", role: "curated", tier_reason: "curated_support",
+                curated_support: 1, multiple_study_support: 0, action_type: "ANTAGONIST",
+                n_measurements: 0, n_studies: 0, n_publications: 0,
+                supporting_endpoint_class: null, endpoints: [] }),
+        claim({ id: 2, molecule: 1, target: "T1" }),
+        claim({ id: 3, molecule: 1, target: "T1", role: "functional" }),
+      ],
+    }));
+    v.setClaimGrouping("tier");
+    const html = v.showTarget(v.lookupTarget("T1"));
+    assert.equal((html.match(/data-select="edge"/g) || []).length, 1);
+    assert.equal((html.match(/Antagonist<span class="help-text">[^<]*<\/span><\/span>, per ChEMBL/g) || []).length, 1);
   });
 
   test("molecules are ordered by kind of evidence, then potency, and none is cut off", () => {
@@ -1532,9 +1609,9 @@ describe("the target panel counts molecules, not claims", () => {
     try {
       const html = v.showTarget(v.lookupTarget("CHEMBLT1"));
       assert.match(html, /data-claim-group="mechanism" aria-pressed="true"/);
-      assert.match(html, /data-fold="target_claims_mech_ANTAGONIST">[\s\S]*?Antagonist<[\s\S]*? \(1\)/);
-      assert.match(html, /data-fold="target_claims_no_direction">[\s\S]*?No direction<[\s\S]*? \(2\)/);
-      assert.match(html, /data-fold="target_claims_no_direction_binding">[\s\S]*?Binding<[\s\S]*? \(2\)/);
+      assert.match(html, /data-fold="target_claims_mech_ANTAGONIST">[\s\S]*?Antagonist<[\s\S]*?· 1 molecule</);
+      assert.match(html, /data-fold="target_claims_no_direction">[\s\S]*?Effect not recorded<[\s\S]*?· 1 molecule</);
+      assert.ok(!html.includes('data-fold="target_claims_no_direction_binding"'), "kinds are lines now");
       assert.ok(html.indexOf("target_claims_mech_ANTAGONIST") <
                 html.indexOf("target_claims_no_direction"));
       assert.ok(!/target_claims_supported/.test(html));
@@ -1556,12 +1633,12 @@ describe("the target panel counts molecules, not claims", () => {
 
   test("a molecule's claims are listed together", () => {
     const v = loadViewer(twoClaimsAtOneTarget());
+    v.setClaimGrouping("tier");   // by action it would have a row under each of two
     const html = v.showTarget(v.lookupTarget("CHEMBLT1"));
     const ids = [...html.matchAll(/data-select="edge" data-id="(\d+)"/g)]
       .map((m) => Number(m[1]));
-    // A repeated name reads as one molecule with two claims rather than as two
-    // entries, so its rows are adjacent.
-    assert.deepEqual(plain(ids), [1, 1, 2]);
+    // One row for the molecule with two claims, never its name twice.
+    assert.deepEqual(plain(ids), [1, 2]);
   });
 
   test("the count says nothing extra when every molecule has one claim", () => {
@@ -1570,7 +1647,7 @@ describe("the target panel counts molecules, not claims", () => {
     const html = v.showTarget(v.lookupTarget("CHEMBLT1"));
     assert.match(html, /class="small target-molecules">[^\n]*?2 molecules<span class="help-text">[^<]*<\/span><\/span><\/div>/);
     assert.ok(!/· 2 claims/.test(html));
-    assert.ok(!/<\/span> \(\d+\) <span class="muted">· \d+ molecules?<\/span><\/summary>/.test(html));
+    assert.ok(!/molecules? · \d+ claims?<\/span><\/summary>/.test(html));
   });
 });
 
@@ -1631,9 +1708,8 @@ describe("the panel says what it is counting", () => {
   test("measurements, studies and databases are never one number", () => {
     const v = loadViewer(catalogue());
     const html = v.claimBlockHTML(v.allClaims().find((c) => c.id === 1), null);
-    assert.match(html, /Measurements \(exact\)/);
-    assert.match(html, /across all endpoint classes/);
-    assert.match(html, /publication-class/);
+    assert.match(html, />Exact values<[^]*?<td>12<\/td>/);
+    assert.match(html, />From<[^]*?<td>11 papers<\/td>/);
   });
 
   test("the endpoint class that earned the tier is the one marked", () => {
@@ -1642,22 +1718,48 @@ describe("the panel says what it is counting", () => {
     // that earned the tier, not on the strongest number.
     const v = loadViewer(catalogue());
     const html = v.claimBlockHTML(v.allClaims().find((c) => c.id === 1), null);
-    assert.match(html, /binding:Ki<\/b> <span class="help" tabindex="0"><span class="pill supported">supported here/);
-    assert.ok(!/binding:IC50<\/b> <span class="help" tabindex="0"><span class="pill supported">/.test(html));
+    const kinds = html.split('class="row-item static"').slice(1).map((r) => r.slice(0, r.indexOf("</div>")));
+    assert.match(kinds.find((r) => />Ki /.test(r)), /<span class="pill supported">Replicated</);
     // And the stronger value is still shown, named as the endpoint it is.
-    assert.match(html, /strongest value[\s\S]*binding:IC50/);
+    const ic50 = kinds.find((r) => />IC50 /.test(r));
+    assert.match(ic50, /IC50 10\.7 µM \(one measurement\)/);
+    assert.ok(!/pill/.test(ic50));
+  });
+
+  test("a claim's block gives each value once, in its endpoint list", () => {
+    // 2026-12-24, at the user's request: the claim lists' one-line summary stood
+    // over the list it summarises, and a total over one endpoint class too.
+    const v = loadViewer(buildData({
+      molecules: [molecule({ id: 1 })], targets: [target({ chembl_id: "T" })],
+      claims: [claim({ id: 1, molecule: 1, target: "T", n_measurements: 4,
+                       endpoints: [endpoint({ endpoint_class: "binding:Ki", n_measurements: 4,
+                                              median_nm: 100000, supported: 1 })] })],
+    }));
+    const c = v.allClaims()[0];
+    const one = v.claimBlockHTML(c, null, null, false, true);
+    assert.equal(one.split("100 µM").length - 1, 1);
+    assert.equal(one.split("4 measurements").length - 1, 1);
+    assert.ok(!/Exact values/.test(one));
+    assert.match(one, /class="help"[^>]*>From/);
+    // The lists have only the line, so there it still says the value.
+    assert.match(v.claimDetail(c, true, null, true), /^Ki 100 µM, median of 4 measurements/);
+    assert.match(v.showMolecule(v.lookupMolecule(1)), /Ki 100 µM, median of 4 measurements/);
+    // Several classes: the total is a number of its own, and stays.
+    const w = loadViewer(catalogue());
+    const several = w.claimBlockHTML(w.allClaims().find((x) => x.id === 1), null, null, false, true);
+    assert.match(several, />Exact values<[^]*?<td>12<\/td>/);
+    assert.equal(several.split("44.9 µM").length - 1, 1);
   });
 
   test("a Supported pill is not repeated as a reason underneath itself", () => {
-    // "Supported · multiple studies" over "Replicated across publications" is
-    // one fact wearing two labels (invariant 13). The tiers whose pill names
+    // A "Replicated" pill over "Replicated across papers" is one fact wearing two labels (invariant 13). The tiers whose pill names
     // only the tier are the ones that still need the rule spelled out.
     const v = loadViewer(catalogue());
     const supported = v.claimBlockHTML(v.allClaims().find((c) => c.id === 1), null);
-    assert.ok(!/Why this tier/.test(supported));
+    assert.ok(!/>Why</.test(supported));
     const preliminary = v.claimBlockHTML(v.allClaims().find((c) => c.id === 3), null);
-    assert.match(preliminary, /Why this tier/);
-    assert.match(preliminary, /One publication/);
+    assert.match(preliminary, />Why</);
+    assert.match(preliminary, /One paper/);
   });
 
   test("the panel does not say why an entry is in the catalogue", () => {
@@ -1686,7 +1788,7 @@ describe("the panel says what it is counting", () => {
               html.indexOf('data-fold="indications"'));
   });
 
-  test("the retained claims close the molecule panel, under their own name", () => {
+  test("the inconclusive results close the molecule panel, under their own name", () => {
     // They back no line, and sat between the drawn claims and the ranking as a
     // detour (2026-09-25, at the user's request). Last, after the indications.
     const data = catalogue();
@@ -1694,20 +1796,18 @@ describe("the panel says what it is counting", () => {
     const mol = v.lookupMolecule(1);
     mol.n_claims_limited = 2;
     const html = v.showMolecule(mol);
-    // Headed as the claims they are, not as observations (2026-09-25).
-    assert.ok(!/Retained observations/.test(html));
-    const retained = html.indexOf("Retained claims");
+    const retained = html.indexOf("Inconclusive results");
     assert.ok(retained > 0);
     assert.ok(html.indexOf('data-fold="indications"') < retained);
     assert.ok(html.indexOf('data-fold="similar"') < retained);
   });
 
-  test("the retained claims start folded, like the other long sections", () => {
+  test("the inconclusive results start folded, like the other long sections", () => {
     const v = loadViewer(catalogue());
     const mol = v.lookupMolecule(1);
     mol.n_claims_limited = 2;
     const html = v.showMolecule(mol);
-    assert.match(html, /<details class="section"><summary class="section-toggle" data-fold="retained_link">/);
+    assert.match(html, /<details class="section"><summary class="section-toggle" data-fold="inconclusive">/);
   });
 
   test("a claim row names the species of its target", () => {
@@ -1717,8 +1817,8 @@ describe("the panel says what it is counting", () => {
     assert.ok(t.organism, "the fixture target carries an organism");
     // Beside the name, where one protein's records in several species are told
     // apart, not last on the line below (2026-11-11).
-    const row = v.claimRowHTML(claim);
-    assert.ok(row.includes(t.name + ' <span class="muted">(' + v.speciesName(t) + ")</span>"), row);
+    const row = v.showMolecule(v.lookupMolecule(claim.molecule));
+    assert.ok(row.includes(t.name + '</a> <span class="muted">(' + v.speciesName(t) + ")</span>"), row);
     assert.ok(!row.includes(t.organism + "</div>"), row);
   });
 
@@ -1745,17 +1845,16 @@ describe("the panel says what it is counting", () => {
     const none = byMech.indexOf('data-fold="claims_no_direction"');
     assert.ok(antagonist > 0 && none > antagonist, "the claims with no direction come last");
     const heading = (at) => byMech.slice(at, byMech.indexOf("</summary>", at));
-    assert.match(heading(antagonist), /tabindex="0">Antagonist<[\s\S]* \(1\)$/);
-    assert.match(heading(none), /tabindex="0">No direction<[\s\S]* \(2\)$/);
-    assert.match(heading(byMech.indexOf('data-fold="claims_no_direction_binding"')),
-      /tabindex="0">Binding<[\s\S]* \(2\) <span class="muted">· measured affinity<\/span>$/);
+    assert.match(heading(antagonist), /tabindex="0">Antagonist<[\s\S]*· 1 target<\/span>$/);
+    assert.match(heading(none), /tabindex="0">Effect not recorded<[\s\S]*· 2 targets<\/span>$/);
+    assert.match(byMech.slice(none), /class="claim-kind"[^\n]*?tabindex="0">Binding</);
     assert.ok(!/No curated mechanism/.test(byMech));
     // Under the Antagonist heading the row does not say ANTAGONIST again.
     const antBody = byMech.slice(antagonist, none);
     assert.ok(!/ANTAGONIST/.test(antBody.slice(antBody.indexOf("</summary>"))
-      .replace(/data-fold="[^"]*"/g, "")));
-    // Every claim row is still there, once.
-    const rows = (html) => (html.match(/class="row-item" data-select="edge"/g) || []).length;
+      .replace(/data-(fold|open)="[^"]*"/g, "")));
+    // Every claim is still there, once.
+    const rows = (html) => (html.match(/class="claim-kind"/g) || []).length;
     assert.equal(rows(byMech), rows(byTier));
     for (const key of ["claim_grouping", "claim_mechanism", "claim_binding",
                        "claim_functional", "claim_curated_none", "claim_no_direction"]) {
@@ -1764,12 +1863,12 @@ describe("the panel says what it is counting", () => {
     v.setClaimGrouping("tier");
   });
 
-  test("each direction and No direction hold one subgroup per kind of claim", () => {
+  test("under each direction and No direction, a target is one row with a line per claim", () => {
     // 2026-09-25, at the user's request: armodafinil has a curated INHIBITOR
     // claim at human DAT and a measured Ki claim at the same target, and one
     // group headed "No curated mechanism" read as a statement about the pair.
-    // 2026-11-11, at the user's request: under each action, and under No
-    // direction, one subgroup per kind of claim - curated, binding, functional.
+    // 2026-12-23, at the user's request: the kinds of claim are lines on the
+    // target's one row, where each used to list the target again.
     const v = loadViewer(buildData({
       molecules: [molecule({ id: 1 })],
       targets: [target({ chembl_id: "DAT" }), target({ chembl_id: "NET" })],
@@ -1794,23 +1893,28 @@ describe("the panel says what it is counting", () => {
     const h = v.showMolecule(v.lookupMolecule(1));
     v.setClaimGrouping("tier");
     const at = (k) => h.indexOf('data-fold="' + k + '"');
-    const order = ["claims_mech_INHIBITOR", "claims_mech_INHIBITOR_curated",
-                   "claims_mech_INHIBITOR_functional", "claims_no_direction",
-                   "claims_no_direction_curated", "claims_no_direction_binding",
-                   "claims_no_direction_functional"];
-    for (let i = 0; i < order.length; i++) {
-      assert.ok(at(order[i]) > 0, order[i]);
-      if (i) assert.ok(at(order[i - 1]) < at(order[i]), order[i]);
-    }
-    assert.match(h, /tabindex="0">Curated<[^]*?\(1\) <span class="muted">· ChEMBL, no direction recorded/);
-    assert.match(h, /tabindex="0">Functional<[^]*?\(1\) <span class="muted">· measured activity</);
+    const inhibitor = at("claims_mech_INHIBITOR"), none = at("claims_no_direction");
+    assert.ok(inhibitor > 0 && none > inhibitor);
+    const parts = (html) => {
+      const rows = html.split('class="row-item" data-select="edge"').slice(1);
+      return rows.map((r) => [r.match(/data-other="([^"]+)"/)[1],
+        [...r.matchAll(/class="claim-kind"><span class="help" tabindex="0">([^<]+)</g)]
+          .map((m) => m[1])]);
+    };
+    assert.deepEqual(plain(parts(h.slice(inhibitor, none)).sort()),
+      [["DAT", ["Curated · ChEMBL", "Binding"]], ["NET", ["Functional"]]]);
+    // DAT's measured Ki is under Inhibitor on ChEMBL's word (2026-12-23). NET's
+    // curated claim names no action, so it gives none, and one target's two
+    // claims are one row with the curated line leading.
+    const noDirection = h.slice(none, h.indexOf('data-fold="similar"'));
+    assert.deepEqual(plain(parts(noDirection).sort()),
+      [["NET", ["Curated · ChEMBL", "Functional"]]]);
+    assert.match(noDirection, /Effect not recorded<[^]*?· 1 target · 2 claims<\/span><\/summary>/);
     assert.ok(!/No curated mechanism/.test(h));
-    // A subgroup is open until it is folded, and its rows do not repeat the role.
-    assert.match(h, /<details class="subsection claim-subgroup" open><summary class="subsection-toggle" data-fold="claims_no_direction_binding">/);
-    const body = h.slice(at("claims_no_direction_binding"), at("claims_no_direction_functional"));
-    assert.equal((body.match(/class="row-item" data-select="edge"/g) || []).length, 1);
-    assert.match(body, /<div class="small muted">binding:Ki median/);
-    assert.ok(!/<div class="small muted">binding ·/.test(body));
+    // The line names its kind once: "Ki median", not "binding:Ki median".
+    const dat = h.slice(inhibitor, none).split('class="row-item"').find((r) => r.includes('data-other="DAT"'));
+    assert.match(dat, /Ki [^<]*, median of/);
+    assert.doesNotMatch(dat, /binding:Ki/);
   });
 
   test("an indication links the trials its phase is an annotation of", () => {
@@ -1977,7 +2081,7 @@ describe("the panel says what it is counting", () => {
       molecules: [molecule({ id: 1, max_phase: 3, first_approval: null })],
     }));
     assert.match(v.showMolecule(v.lookupMolecule(1)),
-                 /reached phase 3, not approved for any disease/);
+                 /reached phase 3<\/td>/);
     const v2 = loadViewer(buildData({
       molecules: [molecule({ id: 2, max_phase: 4, first_approval: 1948 })],
     }));
@@ -1999,7 +2103,7 @@ describe("the panel says what it is counting", () => {
       molecules: [molecule({ id: 2, max_phase: 3, n_indications_chembl: 4 })],
     }));
     assert.match(v2.showMolecule(v2.lookupMolecule(2)),
-                 /reached phase 3, not approved for any disease/);
+                 /reached phase 3<\/td>/);
     // An approval with no condition keeps its own line (2026-09-27).
     const v3 = loadViewer(buildData({
       molecules: [molecule({ id: 3, max_phase: 4, n_indications_chembl: 0 })],
@@ -2019,7 +2123,7 @@ describe("the panel says what it is counting", () => {
     assert.match(html, /<summary class="section-toggle" data-fold="claims_supported">/);
     assert.match(html, /<summary class="section-toggle" data-fold="similar">/);
     const heading = html.slice(html.indexOf('data-fold="claims_supported"'));
-    assert.match(heading.slice(0, heading.indexOf("</summary>")), /\(2\)/);
+    assert.match(heading.slice(0, heading.indexOf("</summary>")), /· 2 targets/);
     // Both start folded, so a panel opens as a list of headings with counts
     // rather than several screens of rows the reader has not asked for.
     assert.match(html, /<details class="section"><summary class="section-toggle" data-fold="claims_supported">/);
@@ -2182,7 +2286,7 @@ describe("banners state the cost of every control that hides something", () => {
   test("the tier banner counts what it hid", () => {
     const v = loadViewer(catalogue());
     v.setFilter("tier", "supported");
-    assert.match(v.filterBanners().map((b) => b.text).join(" "), /1 Preliminary claim is hidden/);
+    assert.match(v.filterBanners().map((b) => b.text).join(" "), /1 claim not replicated is hidden/);
   });
 
   test("the broader layer says it is included and how it is counted", () => {
@@ -2194,8 +2298,8 @@ describe("banners state the cost of every control that hides something", () => {
     const v = loadViewer(catalogue());
     v.setFilter("basis", "all");
     const banner = v.filterBanners().map((b) => b.text).join(" ");
-    assert.match(banner, /Including the <b>broader assignment<\/b> layer/);
-    assert.match(banner, /never pooled with direct human results/);
+    assert.match(banner, /Includes results <b>not directly human<\/b>/);
+    assert.match(banner, /labelled and kept apart/);
   });
 
   test("the button counts what is hidden and its tooltip names every setting", () => {
@@ -2226,7 +2330,7 @@ describe("banners state the cost of every control that hides something", () => {
     assert.equal(quiet.viewOptionsSummary(), "Display options");
     v.setFilter("potency", 10);
     v.setFilter("basis", "all");
-    assert.match(v.viewOptionsSettings(), /including broader assignment · potency ≤ 10 µM/);
+    assert.match(v.viewOptionsSettings(), /including not directly human · potency ≤ 10 µM/);
     // Folding the controls away must never hide a changed one, and the canvas
     // control is a setting like the other three.
     v.setFilter("periphery", "hide");
@@ -2786,7 +2890,7 @@ describe("every heading that offers an explanation has one", () => {
   test("a claim block explains the vocabulary it is written in", () => {
     const v = loadViewer(catalogue());
     const measured = v.claimBlockHTML(v.allClaims().find((c) => c.id === 1), null);
-    for (const heading of ["Measurements \\(exact\\)", "Endpoint classes",
+    for (const heading of ["Exact values", "From", "By kind of measurement",
                            "Measurements"]) {
       assert.match(measured, new RegExp('class="help"[^>]*>' + heading));
     }
@@ -2848,7 +2952,7 @@ describe("every heading that offers an explanation has one", () => {
     assert.ok(!/Measurements \(exact\)/.test(curated));
     assert.ok(!/Distinct studies/.test(curated));
     const measured = v.claimBlockHTML(v.allClaims().find((c) => c.id === 1), null);
-    assert.match(measured, /Measurements \(exact\)/);
+    assert.match(measured, />Exact values</);
   });
 
   test("a curated claim is offered its references, never measurements", () => {
@@ -2864,8 +2968,8 @@ describe("every heading that offers an explanation has one", () => {
   test("the edge panel explains what a line stands for", () => {
     const v = loadViewer(catalogue());
     const html = v.showEdge(v.lookupMolecule(1), v.lookupTarget("CHEMBLT2"));
-    assert.match(html, /class="help"[^>]*>Claims/);
-    assert.match(html, /listed side by side, never added together/);
+    assert.match(html, /class="help"[^>]*>Claims on this pair/);
+    assert.match(html, /Together they count as one shared target/);
   });
 });
 
@@ -2950,7 +3054,7 @@ describe("a family and its own proteins say how they relate", () => {
   test("each of those proteins names the family it is inside", () => {
     const v = loadViewer(familyCatalogue());
     const h = v.showMolecule(v.lookupMolecule(1));
-    assert.match(h, /Also inside the Adenosine receptor claim here/);
+    assert.match(h, /Part of Adenosine receptor, listed separately here/);
   });
 
   test("a protein with no wider target in view says nothing extra", () => {
@@ -2970,7 +3074,7 @@ describe("a family and its own proteins say how they relate", () => {
   test("a protein's edge panel points back up at the family", () => {
     const v = loadViewer(familyCatalogue());
     const h = v.showEdge(v.lookupMolecule(1), v.lookupTarget("T_A1"));
-    assert.match(h, /Wider targets it sits in/);
+    assert.match(h, /Part of these families/);
     assert.match(h, /data-select="edge" data-id="1" data-other="T_FAM"/);
   });
 
@@ -2979,7 +3083,7 @@ describe("a family and its own proteins say how they relate", () => {
     const h = v.showTarget(v.lookupTarget("T_FAM"));
     assert.match(h, /data-select="target" data-id="T_A1"/);
     const own = v.showTarget(v.lookupTarget("T_A1"));
-    assert.match(own, /Wider targets it sits in/);
+    assert.match(own, /Part of these families/);
     assert.match(own, /data-select="target" data-id="T_FAM"/);
   });
 
@@ -3018,8 +3122,9 @@ describe("a family overlap is not a second share of its own proteins", () => {
     assert.ok(fam, "the family claim is still on the pair");
     assert.equal(fam.subsumed, true);
     const h = v.showPair(v.lookupMolecule(1), v.lookupMolecule(2));
-    assert.match(h, /1 family claim repeats proteins already shared here/);
-    assert.match(h, /all shared above, so not counted again/);
+    assert.match(h, /1 family claim is not counted: every protein in it is already shared on its own/);
+    // Listed last, under a line saying what it is.
+    assert.ok(h.indexOf('id="blk-pair_t_T_FAM"') > h.indexOf("Families of the proteins above, not counted again"));
   });
 
   test("the compression is stated on the ranked row rather than silent", () => {
@@ -3099,11 +3204,6 @@ describe("no panel is a dead end", () => {
     assert.match(h, /data-select="target" data-id="CHEMBLT3"/);
   });
 
-  test("the retained-observations panel goes back to its molecule", () => {
-    const v = loadViewer(catalogue());
-    const h = v.showRetained(v.lookupMolecule(1), null);
-    assert.match(h, /data-select="molecule" data-id="1"/);
-  });
 });
 
 describe("a cost is stated inside the control that causes it", () => {
@@ -3150,22 +3250,22 @@ describe("a cost is stated inside the control that causes it", () => {
     const v = loadViewer(catalogue());
     v.setFilter("tier", "supported");
     const text = v.filterBanners().map((b) => b.text).join(" ");
-    assert.match(text, /1 Preliminary claim is hidden/);
-    assert.match(v.filtersHTML(), /1 Preliminary claim is hidden/);
+    assert.match(text, /1 claim not replicated is hidden/);
+    assert.match(v.filtersHTML(), /1 claim not replicated is hidden/);
   });
 });
 
 describe("a row does not say the same thing twice", () => {
   test("a curated row leads with the direction, not with the word on its pill", () => {
-    // "Supported · curated" on the pill and "curated" underneath it is one
+    // "Confirmed by curators" on the pill and "curated" underneath it is one
     // fact wearing two labels (invariant 13). The pill says how well evidenced
     // the claim is and by which route; the row says what ChEMBL curated.
     const v = loadViewer(catalogue());
     const curated = v.allClaims().find((c) => c.role === "curated");
     const detail = v.claimDetail(curated);
-    assert.equal(detail.startsWith("ANTAGONIST"), true);
+    assert.equal(detail.startsWith("Antagonist"), true);
     assert.doesNotMatch(detail, /curated/);
-    assert.match(v.tierPill(curated), /Supported · curated/);
+    assert.match(v.tierPill(curated), /Confirmed by curators/);
   });
 
   test("every status pill explains itself on hover", () => {
@@ -3179,7 +3279,7 @@ describe("a row does not say the same thing twice", () => {
     assert.ok(hovered(v.basisPill({ basis: "broader" })));
     assert.equal(v.basisPill({ basis: "human_direct" }), "");
     const both = v.tierPill({ tier: "supported", curated_support: 1, multiple_study_support: 1 });
-    assert.match(both, /Supported · curated \+ multiple studies<\/span><span class="help-text">[^<]*curated:[^<]*multiple studies:/);
+    assert.match(both, /Confirmed by curators \+ replicated<\/span><span class="help-text">[^<]*curators record this[^<]*two or more separate papers/);
     const conflicts = v.conflictPills({ conflict_action: 1, conflict_dispersion: 1 });
     assert.equal((conflicts.match(/class="help-text"/g) || []).length, 2);
     assert.match(conflicts, /values disagree &gt;100×/);
@@ -3204,7 +3304,7 @@ describe("a row does not say the same thing twice", () => {
     }));
     const c = v.allClaims()[0];
     assert.match(v.claimDetail(c), /curated/);
-    assert.match(v.tierPill(c), /Preliminary/);
+    assert.match(v.tierPill(c), /Not replicated/);
   });
 
   test("the target panel and the molecule panel describe a claim alike", () => {
@@ -3364,8 +3464,8 @@ describe("an opposite is not a likeness", () => {
     assert.ok(row.score > undemoted * 0.25, "and it is not quartered either");
     assert.ok(row.score < undemoted, "but it did go down");
     // And the one that opposes still says so on its own row.
-    assert.match(v.showPair(v.lookupMolecule(1), v.lookupMolecule(2)),
-      /Opposite curated directions here/);
+    assert.equal((v.showPair(v.lookupMolecule(1), v.lookupMolecule(2))
+      .match(/<span class="pill warn">opposite<\/span>/g) || []).length, 1);
     // The sentence states the cost rather than only the fact.
     assert.match(v.oppositionNote(row), /score is reduced by 38%/);
   });
@@ -3426,8 +3526,8 @@ describe("an opposite is not a likeness", () => {
     assert.ok(list.includes(v.oppositionTag(row)), "the ranked row carries it");
     assert.match(v.oppositionTag(row), /opposite actions, score ×¼/);
     assert.ok(pair.includes(note), "and the pair panel says it in full");
-    // The block itself names the two directions and whose is whose.
-    assert.match(pair, /Opposite curated directions here/);
+    // The row itself is marked, and names the two directions and whose is whose.
+    assert.match(pair, /<span class="pill warn">opposite<\/span>[^]*?<div>Antagonist <span class="muted">ChEMBL<\/span><\/div>[^]*?<div>Agonist <span class="muted">ChEMBL<\/span><\/div>/);
     assert.match(pair, /CAFFEINE ANTAGONIST/);
     assert.match(pair, /THEOPHYLLINE AGONIST/);
   });
@@ -3593,20 +3693,24 @@ describe("direction is read at the protein, not at the target record", () => {
     // A page that announces a demotion and shows nothing explaining it is the
     // shape this project keeps trying not to have.
     assert.match(pair, /quartered/);
-    assert.match(pair, /Curated on two different records/);
+    assert.match(pair, /Where the opposite actions are recorded/);
     assert.match(pair, /OPRM1/);
+    // The protein's own row shows both, the family's action named as the family's.
+    assert.match(pair, /<div>Antagonist <span class="muted">ChEMBL, for Opioid receptors; mu\/kappa\/delta<\/span>/);
     assert.match(pair, /MORPHINE AGONIST \(ChEMBL\) at Mu opioid receptor \(human\)/);
     assert.match(pair, /NALTREXONE ANTAGONIST \(ChEMBL\) at Opioid receptors; mu\/kappa\/delta \(human\)/);
   });
 
-  test("and does not repeat one a block already states", () => {
-    // Caffeine and adenosine carry both directions on one shared family row,
-    // which the block prints beside the claims themselves. Saying it again
-    // above would be one fact under two headings (invariant 13).
+  test("the counting rules and where each action sits are under Why this score", () => {
+    // They headed the panel, four paragraphs over the list they are about
+    // (2026-12-24, at the user's request).
     const v = loadViewer(opposedCatalogue());
     const pair = v.showPair(v.lookupMolecule(1), v.lookupMolecule(2));
-    assert.match(pair, /Opposite curated directions here/);
-    assert.doesNotMatch(pair, /different records/);
+    const why = pair.indexOf('data-fold="why_score"');
+    assert.ok(why > pair.lastIndexOf('class="section pair-target"'));
+    assert.ok(pair.indexOf("Where the opposite actions are recorded") > why);
+    assert.ok(pair.indexOf(v.oppositionNote(v.sharedTargets(1).find((r) => r.molecule.id === 2))) > why);
+    assert.match(pair.slice(0, why), /Opposite actions are recorded at \d+ proteins?, marked below/);
   });
 
   test("the counts are in proteins, and the sentence says so", () => {
@@ -4703,6 +4807,26 @@ describe("a condition can be searched for and opened", () => {
     assert.match(v.showCondition(v.lookupCondition("D2")), /Migraine &lt;Disorders&gt;/);
   });
 
+  test("a molecule there by its WHO drug class alone has a group of its own, and is not counted approved", () => {
+    const data = (rows) => loadViewer(buildData({
+      molecules: rows.map((r, i) => molecule({ id: i + 1, chembl_id: "CHEMBL" + (i + 1), name: r[0] })),
+      indications: Object.fromEntries(rows.map((r, i) =>
+        [i + 1, [["D1", "Epilepsy", r[1], "core", 1, null, r[2]]]])),
+    }));
+    const v = data([["AAA", "Approved", "atc"], ["BBB", "Approved", "label"], ["CCC", "Phase 3", null]]);
+    const html = v.showCondition(v.lookupCondition("D1"));
+    const at = (re) => html.search(re);
+    assert.match(html, /Approved for it \(1\)/);
+    assert.match(html, /WHO drug class only<[^]*?\(1\)<\/summary>[^]*?AAA/);
+    // Sourced approvals first, though AAA sorts before BBB.
+    assert.ok(at(/>BBB</) < at(/>AAA</) && at(/>AAA</) < at(/>CCC</));
+    assert.match(v.searchResultsHTML(v.searchCatalogue("epil")), /3 molecules · 1 approved for it/);
+    const only = data([["AAA", "Approved", "atc"]]);
+    const found = only.searchResultsHTML(only.searchCatalogue("epil"));
+    assert.match(found, /1 molecule · 1 by WHO drug class only/);
+    assert.ok(!/none approved/.test(found));
+  });
+
   test("it lights its molecules and their targets, and nothing else", () => {
     const v = loadViewer(withConditions());
     const h = v.highlightFor("condition", "D1");
@@ -4803,7 +4927,7 @@ describe("a name stem can be searched for and opened", () => {
     assert.match(html, /<h3>antidepressants \(imipramine type\)<\/h3>/);
     assert.match(html, /Molecules[^]*?\(2\)/);
     assert.match(html, /data-select="target" data-id="T1">Serotonin transporter[^]*?2 of these 2 molecules/);
-    assert.match(html, /says nothing about their targets/);
+    assert.match(html, /Grouped by a shared part of their official names\./);
     assert.match(v.showClass(v.lookupClass("usan:-oxetine")),
                  /FLUOXETINE<div class="small muted">-tioxetine: antidepressants \(fluoxetine type\): thioether derivatives/);
   });
@@ -5847,7 +5971,7 @@ describe("the legend explains each mechanism on hover", () => {
     v.toggleMechanism("PARTIAL AGONIST");
     assert.ok(v.claimVisible(c), "the filter finds it by either action");
     // The panel still states it as the curator filed it, once.
-    assert.match(v.claimDetail(c), /AGONIST \/ PARTIAL AGONIST/);
+    assert.match(v.claimDetail(c), /Agonist \/ partial agonist/);
   });
 
   test("the explanation travels escaped, on the row's text and not on its swatch", () => {
@@ -6151,13 +6275,13 @@ describe("the pair panel shows the arithmetic behind the score", () => {
     // says whose it is - human too, since a bare heading beside "(rat)" read
     // as a species not recorded rather than as human. It leads with the gene
     // symbol the score table names it by, so the two can be matched up.
-    assert.ok(h.includes('data-fold="pair_t_T2">Geneb · Target one (rat)</summary>'));
-    assert.ok(h.includes('data-fold="pair_t_T1">GENEA · Target one (human)</summary>'));
+    assert.match(h, /data-fold="pair_t_T2">.*?<b>Geneb<\/b><span class="small muted">Target one · rat</);
+    assert.match(h, /data-fold="pair_t_T1">.*?<b>GENEA<\/b><span class="small muted">Target one · human</);
     assert.match(table, /GENEA<\/a> <span class="muted">human<\/span>/,
       "a human record names its species too");
     // Each name in the table jumps to its block further down the panel.
     assert.ok(table.includes('<a href="#" data-jump="pair_t_T1">GENEA</a>'));
-    assert.ok(h.includes('<details class="section" id="blk-pair_t_T1"'));
+    assert.ok(h.includes('<details class="section pair-target" id="blk-pair_t_T1"'));
     // A protein's own panel is headed by the protein, with no species in the
     // name (2026-10-10, at the user's request); the species is a row of its own.
     const tp = v.showTarget(v.lookupTarget("T2"));
@@ -6240,13 +6364,13 @@ describe("an approved molecule says what it is approved for when the list cannot
   test("an approval outside the listed conditions is named", () => {
     const v = approved({ approved_elsewhere: "Anxiety" }, phase3);
     const html = v.showMolecule(v.lookupMolecule(1));
-    assert.match(html, /approved<div class="small muted">for Anxiety \(not listed here\)<\/div>/);
+    assert.match(html, /class="summary-line">.*?Approved for<.*?<\/span> Anxiety\.<\/div>/);
   });
 
   test("past three names the rest are counted, and every name is on hover", () => {
     const v = approved({ approved_elsewhere: "A|B|C|D|E" }, phase3);
     const html = v.showMolecule(v.lookupMolecule(1));
-    assert.match(html, /title="A, B, C, D, E">for A, B, C and 2 more \(not listed here\)/);
+    assert.match(html, /<\/span> A, B, C and <span title="A, B, C, D, E">2 more<\/span>\.<\/div>/);
   });
 
   test("an approval ChEMBL files under no condition says so", () => {
@@ -6255,19 +6379,21 @@ describe("an approved molecule says what it is approved for when the list cannot
                  /ChEMBL names no condition it is approved for/);
   });
 
-  test("nothing is added where a listed condition is itself approved", () => {
+  test("a listed approval comes first, and the ones outside this page's scope after", () => {
     const v = approved({ approved_elsewhere: "Anxiety" },
                        [["D1", "Epilepsy", "Approved", "core", 1]]);
     const html = v.showMolecule(v.lookupMolecule(1));
-    assert.ok(!/not listed here/.test(html));
-    assert.ok(!/records no condition/.test(html));
+    assert.match(html, /data-select="condition" data-id="D1">Epilepsy<\/a> and Anxiety\.<\/div>/);
+    assert.ok(!/names no condition/.test(html));
   });
 
   test("a molecule that is not approved is untouched", () => {
     const v = approved({ max_phase: 3, approved_elsewhere: null }, phase3);
     const html = v.showMolecule(v.lookupMolecule(1));
-    assert.match(html, /reached phase 3, not approved for any disease/);
-    assert.ok(!/not listed here|records no condition/.test(html));
+    assert.match(html, /reached phase 3<\/td>/);
+    // No summary at all: the panel never says "not approved" (2026-12-24, the
+    // user's call).
+    assert.ok(!/summary-line|not approved|names no condition/i.test(html));
   });
 });
 
@@ -6335,7 +6461,7 @@ describe("an Approved resting only on unapproved US labels is not one (D23)", ()
                           ["D2", "Pain", "Approved", "core", 1, null, "atc"]]);
     const h = v.indicationsHTML(v.lookupMolecule(1));
     assert.match(h, /ChEMBL&#39;s source: a trial the registry calls Phase 4 \(post-marketing\)/);
-    assert.match(h, /ChEMBL&#39;s source: the WHO ATC class the drug is filed in; no regulator&#39;s record is cited/);
+    assert.match(h, /ChEMBL&#39;s only source for calling it approved: the WHO ATC class the drug is filed in; no regulator&#39;s record is cited/);
   });
 
   test("a molecule whose only approval was such labels is not called approved", () => {

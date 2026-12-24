@@ -708,6 +708,9 @@ ones, then the retained ones, each still carrying its note. The three statuses a
 counted apart on the summary row above, so regrouping moves no count. A block does
 not repeat the role or action its heading already names (`claimDetail(claim,
 headed)`), and each subtitle folds and is remembered like any other section.
+*The headings are superseded (2026-12-23):* the panel now groups as the molecule
+panel does, by action and then by kind of claim; see *The interaction panel
+groups as the panels that open it* below.
 
 Every row anywhere that used to open a claim — the molecule panel's, the target
 panel's, the two-molecule pair's, the retained list's — opens the pair that
@@ -1994,7 +1997,8 @@ node at full opacity, every line at the resting 0.22, nothing lit and nothing
 dimmed, and the panel says so. The layout does not move, since a selection only
 ever changes what is lit. A click on empty canvas still keeps the selection —
 the same click dismisses the two popovers, and losing a selection to it would be
-the worse surprise. Reset still returns to caffeine (D13).
+the worse surprise. Reset returned to caffeine (D13) until 2026-12-24; it now
+puts the display options back and leaves the selection alone.
 
 **Back undoes a selection** (2026-09-26, at the user's request, for misclicks).
 "‹ Back" returns to whatever was selected before, and its hover names it. It
@@ -2127,8 +2131,7 @@ and any other as *also INVERSE AGONIST per ...*; nor its role, which the
 subheading says; and the target's species stands beside its name, *Adenosine
 receptor A1 (rat)*, instead of last on the line below, since caffeine's
 Antagonist group lists one protein's human, rat and mouse records. The edge
-panel keeps its own grouping (`edgeClaimGroups`), which is one pair and
-already names each curator.
+panel kept its own grouping until 2026-12-23.
 
 The measured claims used to be one group headed **No curated mechanism**, and
 that heading read as a statement about the *pair* when it was one about the
@@ -2235,7 +2238,8 @@ leaves `shared` in contribution order.
   claim at, with this one first and each of the others opening its own
   panel. The drawn, hidden and retained counts are listed separately,
   never summed. It appears only where there is more than one record.
-  *Superseded on the edge panel by the next item:* the records are now
+  *Superseded on the edge panel by the next item, and again on 2026-12-24
+  below:* the records are now
   sections of the panel itself rather than rows that open other panels.
 
 **One protein, one node** (2026-10-10, at the user's request: "it's confusing
@@ -2271,7 +2275,8 @@ other two diamonds were the same protein.
   grouping. The line above the sections counts molecules once and claims
   apart; a section counts only its own. Wider targets name their species,
   since the rat and the human *Adenosine receptor* family are two records with
-  one name.
+  one name. *The order of these sections is superseded below (2026-12-23):*
+  the action is now outermost and the species inside it.
 - **The edge panel** is the molecule and the protein, and it opens at a record:
   a claim row in the molecule panel opens its own record, so preladenant's
   human A2A binding claim opens with *Claims · Human* first and *Claims · Rat*
@@ -2286,10 +2291,150 @@ other two diamonds were the same protein.
   record's ChEMBL id opens the protein at the rat claims — and says how many
   species it was recorded in.
 
+*The edge panel's sections are superseded below (2026-12-24):* the action or the
+tier is outermost there too, with the species inside it.
+
 Nothing counted changes: the score, the ranking and the pair panel read
 `proteinKey` as before (top-1 38.7%, MRR 0.5119). What moves is the picture:
 caffeine lights 32 protein nodes where it lit 43 records, and its second hop
 reaches every molecule at those proteins in any species — 270 where it was 265.
+
+**In the target panel the action is the outer heading and the species sits
+inside it** (2026-12-23, at the user's request). A protein in several species
+used to open as one section per species, each split by action, so "what blocks
+this receptor" was answered in as many places as the protein has records: for
+ADORA2A, one *Antagonist* list under human and another under rat. The panel now
+reads *Antagonist* → *Human* → the molecules, and the same under **Evidence
+tier** (*Supported claims* → *Human*). What it keeps:
+
+- **The species are still never merged.** Each is a list of its own under the
+  heading, the record the panel was opened at first, and a row still opens the
+  line at its own record. A species with no claim under a heading is left out
+  of it. One with claims in a single species still names it.
+- **A molecule is one row under a heading, with a line for each of its claims**
+  (the same day, at the user's request: "it's confusing if you have multiple
+  rows for the same molecule"). The kinds of claim were subheadings first, so
+  preladenant stood in the Curated, the Binding and the Functional list and
+  read as three findings. Now its name appears once, and *Curated · ChEMBL*,
+  *Binding* and *Functional* are lines beneath it, each with its own tier pill
+  and value (`targetMoleculeRowsHTML`): listed under one name, never pooled
+  (D06). A molecule with claims under two headings, or in two species, still
+  has a row in each.
+- **What the lines would repeat is said once.** The directions other sources
+  give at the pair (D28) are the same for every measured claim there, so they
+  close the row instead of ending each line; and a *Binding* line reads *Ki
+  median*, not *binding:Ki median*.
+- **A heading counts the molecules it lists, with the claims beside them**, a
+  molecule once however many species it was measured in: *Antagonist · 10
+  molecules · 35 claims* is 10 drugs, not 35 findings. The actions are ordered
+  by that same count.
+- **A Species section holds each record's own links and counts**
+  (`targetSpeciesHTML`), which stood at the top of the species sections. It is
+  also the one place a species with nothing drawn appears, since that record is
+  in no claim group.
+- **Two records in one species carry their ChEMBL ids** in the heading and the
+  fold key: rat *Agtr1a* and *Agtr1b* would otherwise be two headings both
+  reading *Rat*. Four proteins have this.
+
+**The molecule panel does the same** (2026-12-23, at the user's request), and
+the subheadings per kind of claim described above are gone from both. Under an
+action or a tier it has one entry per target, its claims as lines on the row
+(`claimLinesHTML`, shared by the two panels so they cannot word one claim two
+ways). An entry is a *protein*, as the canvas draws one node (D20): caffeine's
+*Antagonist* list was 24 rows for 5 targets, and the heading now says *5 targets
+· 24 claims*. A protein with claims in several species names itself once and
+holds a row per species, open until folded, each opening the line at its own
+record; one with claims in a single species is a plain row with the species
+beside its name. The note that a protein also sits inside a family claimed here
+is said once per protein rather than per species. Entries are ordered as the
+target panel's are, by kind of evidence, and then by publications. The kind of
+target is named only where it is not a single protein.
+
+**A row opens the panel it leads to at the section it came from** (2026-12-23, at
+the user's request). Caffeine clicked under *Antagonist* on a receptor's panel
+used to open the pair with every section folded, so the reader had to find
+*Antagonist* again. A row now names the edge panel's sections in `data-open`
+(`opensAttr`, from the same `edgeClaimGroups` that draws them): under an action or
+*No direction*, that heading and the kinds of claim on the row; under a tier,
+every heading its claims are under. A click on one claim's line opens that
+claim's section instead, so the line lights up by itself under the pointer: the
+row giving up its fill is what says the click is not for the whole row. A row on the pair panel and one
+among the retained claims do the same. This is `linkOpens`, held for the one
+selection and restored by Back, and never written to `sectionFolds`: following a
+link is not asking for that section on every later panel. An address
+(`#m=…&t=…`) does not carry it.
+
+**A target's name in the molecule panel opens the pair with nothing unfolded**
+(2026-12-24, at the user's request). In an entry with several species a click on
+the name only folded the entry, and a species or a line opened the pair at its own
+section, so there was no way to the pair as a whole. The name is now a link
+(`.pair-link`, with an empty `data-open`), in every entry, one species or several;
+the arrow and the rest of the heading still fold. It opens at the first species
+listed. A section the reader has opened by hand before is still open, as on any
+panel (`sectionFolds`).
+
+**ChEMBL's curated action reaches the measurements beside it, as GtoPdb's does**
+(2026-12-23, the user's call: "it should count the same"). A measured claim was
+sorted under GtoPdb's action at its pair and not under ChEMBL's, so it could sit
+under *No direction* while its own line said *ANTAGONIST per ChEMBL's curators*.
+That was never argued for: GtoPdb's actions arrived (D17) with no claim of their
+own and had to be read on the measurements there, while ChEMBL's already had a row
+under the action. `claimActions` now reads both, in the layers the basis filter
+allows. 593 of 30,421 claims left *No direction* under the default filters (23,279
+to 22,686), and *Antagonist* keeps 2,076 where it kept 1,852. No line changed
+colour, because the curated claim was already on it. Not touched: tiers, D15's
+oppositions and the ranking, which read `directionIndex`. A functional-assay label
+still sorts only its own claim (D28), and a withheld action gives none.
+
+**The interaction panel groups as the panels that open it** (2026-12-23, at the
+user's request). It filed curated claims by action and every measured one under
+*Binding* or *Functional*, so caffeine's functional claim at rat ADORA1 was under
+*Antagonist* on the molecule panel, on GtoPdb's word for the pair, and under no
+action on the panel the click opened. `edgeClaimGroups` now takes its headings
+from `claimGroups`: each action a claim carries, then **No direction**, and inside
+each the kinds of claim (*Curated · ChEMBL*, *Curated · GtoPdb*, *Binding*,
+*Functional*), folded where there is more than one. A claim naming two actions is
+under both, as it is there. It is a heading and not evidence: no tier, colour or
+opposition reads it (D28), and each block still names whose the direction is.
+
+A target recorded in one species has no species level on its own panel, as before.
+
+**The interaction panel has the molecule panel's hierarchy and its toggle**
+(2026-12-24, at the user's request). It kept the species outermost, because it is
+opened *at* a record and the clicked claim had to be in the first section, so a
+reader going from caffeine to ADORA1 met the same claims in another order. It is
+now the action or the tier, then the species, then the kind of claim: *Antagonist*
+→ *Human* → *Curated · GtoPdb*, *Binding*, *Functional*. What that kept and moved:
+
+- **The clicked claim is still at the top.** The record the panel was opened at
+  comes first inside every heading, and the row that was clicked unfolds its own
+  heading, species and kinds (`opensAttr`).
+- **"Group claims by" is on this panel too**, one state for all three
+  (`getClaimGrouping`). A row names its claims' sections under both groupings, so
+  switching keeps what was clicked open.
+- **By tier there is a third heading, *Retained claims***, which the other two
+  panels never need: a retained claim is in neither tier, and only this panel lists
+  them beside the drawn ones. A claim the filters hide stays under its own tier and
+  says it is hidden. With no action in the heading, each claim says its own.
+- **Every heading is a section of its own**, with no *Claims* section around them,
+  as on the molecule panel. Each counts its claims, and drawn, hidden and retained
+  apart where they are not all drawn.
+- **A *Species* section holds each record's links, counts and GtoPdb action**, as
+  on the target panel, and names a record with no claim. It is there only where the
+  pair spans species, and so is the species level.
+- **A species is open until folded; a kind of claim is folded** unless it is the
+  only one under its whole heading. Opening the only kind of every species put two
+  screens of rat and guinea-pig measurements under a folded human row.
+
+**A claim's block gives each value once** (2026-12-24, at the user's request). Its
+top line was the summary written for the molecule and target panels, where a claim
+has one line: "binding:Ki median 100 µM from 4 measurements in 4 publications",
+over an *Endpoint classes* list giving the same median and counts, on all 27,770
+measured claims. The block leaves them to the list, where *supported here* marks
+the class that earned the tier, and keeps the line for what the list cannot say: a
+direction and its source, or bounds with no exact value. *Measurements (exact)* is
+a total across endpoint classes, so it is shown only where there are several;
+21,672 claims have one. The two claim lists keep their summary line.
 
 **A non-human record links its human protein's article, and says so**
 (2026-10-18, at the user's request: the human analogue "is what makes them
@@ -2363,6 +2508,108 @@ permitted, which was checked in Chrome before the format was chosen, because
 the whole offline workflow depends on it. A missing shard reports itself as a
 missing file, never as an absence of evidence.
 
+
+**The panels' wording and layout were gone over in one pass** (2026-12-24, at
+the user's request, from a critique of every panel). Entries above quote the
+words of their day; these are the ones in force. The rule behind all of it is the
+user's: *a panel does not say what a molecule or a target does, even from a
+recorded action, since that can come from a bad study*. It says what is recorded,
+and by whom.
+
+Three things were wrong rather than badly put:
+
+- **A class's and a condition's shared targets counted ChEMBL records, not
+  proteins.** Xanthines listed *Adenosine receptor A1* four times, at 6, 4, 3 and
+  3 of its 13 molecules, where 7 act on it. `sharedTargetsHTML` keys by
+  `targetNodeKey` as the canvas does (D20): Xanthines' 32 rows are 26, and
+  epilepsy's 208 are 185.
+- **One measurement was called a median.** 17,951 of the 27,770 measured claims
+  rest on one value and read "median 29.0 µM from 1 measurement". `valuePhrase`
+  says "(one measurement)", and says so where none of it is from a paper.
+- **About said no other error had been found in ChEMBL**, after myristicin's
+  record was found to be named ELEMICIN.
+
+What the words became, everywhere they are used:
+
+| Was | Is |
+| --- | --- |
+| Supported · curated | Confirmed by curators |
+| Supported · multiple studies | Replicated |
+| Preliminary | Not replicated |
+| Retained | Inconclusive |
+| No direction | Effect not recorded |
+| broader assignment | *not directly human*, once, beside the species; on a human record, the reason: *related protein*, *mutant protein*, *protein uncertain* |
+| direction from GtoPdb and ChEMBL's functional-assay label (1 study) | Antagonist, per GtoPdb and 1 functional study |
+| Wider targets it sits in | Part of these families (or complexes) |
+
+*Supported* stays as the name of the first two together, which is what the filter
+and the legend mean by it. "Functional study" and not "assay": the export counts
+distinct studies.
+
+What moved:
+
+- **Molecule.** A sentence under the name says what it is approved for, and there
+  is none where nothing is: never "not approved for any disease". Approvals
+  ChEMBL read off a WHO drug class are said apart, "by WHO drug class only"
+  (D24). Those outside the page's scope had a sentence of their own at first and
+  are now in the same list, after the ones inside it (the user's call); the export
+  carries no source for them, so one resting on a WHO class cannot be told from
+  the rest, and the help text says so. The formula, ATC codes and MeSH record are
+  folded under *Identifiers*.
+- **Target.** *Components* shows only where there are several; for one protein it
+  was a row saying "1" over a section listing the target itself. *Protein class
+  (ChEMBL)* gives the category ChEMBL files the protein under, named as ChEMBL's
+  because the panel does not say what a protein does. ChEMBL files 20 proteins
+  differently by species; the human record's class is the one shown.
+- **Interaction.** Both names in the title are links, in place of *Either end* at
+  the foot. GtoPdb's action was given up to three times and is given once. The
+  counts read "15 papers", where they read "15 behind any retained row, of which
+  15 are publication-class". Only a measurement that is *not* counted says so.
+- **Pair.** It opened with up to four paragraphs of counting rules, over blocks
+  that repeated SINGLE PROTEIN and did not say which molecule a claim was about.
+  It is one list now: the target, what is recorded for one molecule, what is
+  recorded for the other, with the claims folded under each row by species and
+  then by molecule. Where the score was cut for opposite actions the row is marked,
+  and always shows both, naming the record an action was found at if it is not
+  this one. The counting rules are under *Why this score*, below the list. The
+  score did not change.
+- **Inconclusive results** had a panel of their own, two clicks away, whose rows
+  said "binding · 2 rows". They are listed in the molecule's panel, and each says
+  what was found: "no effect up to 10 µM", "under 50% inhibition at 10 µM" (a
+  comment on 82,376 of the rows with no value), or ChEMBL's comment in quotes. The
+  evidence file, up to 2.2 MB, is fetched when the section is opened. An old
+  `#retained=` link opens the molecule there.
+- **Condition and class.** ChEMBL's phase −1 reads *Phase not recorded*; "0 at
+  phase 3+" is left out; a class says *Grouped by chemical structure.* and stops.
+- **Top bar.** *Reset* is **Reset filters**: it puts the display options back and
+  keeps the selection and the search, where it used to clear both and jump to
+  caffeine, and so looked like a second *Clear selection*. The search box no
+  longer offers claims, which it never found.
+- **Display options.** The Action control had 24 buttons, eight of them keeping
+  six claims or fewer, and took 477 of the popover's 1,248 pixels, so on a
+  900-pixel window every control after it was out of sight. It shows the seven
+  commonest and folds the rest behind "17 more"; a picked one always shows.
+- **Indications.** An Approved resting on the WHO's drug class alone reads *WHO
+  drug class only*; it read *Approved*, with the difference only on hover.
+  Caffeine's ADHD is one, which no regulator cited approves. There are 228, on
+  203 molecules, and they cannot be read as unapproved either: DrugCentral has
+  FDA approving the drug, for something, behind 132 of them, and phenelzine's
+  depression, trihexyphenidyl's Parkinson disease and moclobemide's depression
+  rest on their class alone. For 94 of the 203 it is the only approval of any
+  kind ChEMBL gives, so leaving these rows out would drop those drugs' uses.
+  A condition's panel gives them a group of their own after *Approved for it*, and
+  a search result does not count them as approved; Tobacco Use Disorder, with no
+  other kind, reads "by WHO drug class only" and not "none approved for it".
+- **FDA's labels, later the same day** (D29, the user's call). 76 of the 228 are
+  named by a US label and read *Approved (US label)*, with the label linked and
+  its own words quoted; 25 are not named by the drug's label, and the row says so
+  under *WHO drug class only*; 127 have no label found. 187 more conditions,
+  suzetrigine's acute pain among them, are approved by label where ChEMBL has a
+  lower phase or no row. The two sources are joined in `indicationsByDisease`,
+  the one function the summary, the Indications list, a condition's panel and the
+  search counts all read, so none can disagree with another. Where ChEMBL already
+  cites a regulator or a label of its own nothing changes. The hover keeps
+  ChEMBL's phase, and an added row is not counted in "N of ChEMBL's M".
 
 ## Phones and touch
 

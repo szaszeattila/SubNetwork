@@ -218,6 +218,12 @@ def db_figures(db_path: pathlib.Path) -> dict:
             fig["wiki_human_lent"] = _one(
                 db, "SELECT COUNT(*) FROM targets WHERE wikipedia_url IS NULL"
                     " AND human_wikipedia_url IS NOT NULL")
+        # D29's labels are a backfill: None on a database it has not reached.
+        fig["us_labels"] = None
+        if _one(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='table'"
+                    " AND name='molecule_us_labels'"):
+            fig["us_labels"] = dict(db.execute(
+                "SELECT verdict, COUNT(*) FROM molecule_us_labels GROUP BY verdict").fetchall())
         # Structure-class links arrived after the other two; a database
         # backfilled before them has no table, and the sentence is left out.
         if _one(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='table'"
@@ -515,6 +521,14 @@ def render_status(fig: dict) -> str:
             reviewed and have no article of their
             own{unreviewed}.{lent}{no_accession}{classes}
         """),
+
+        *([_para(f"""
+            FDA drug labels stand beside ChEMBL's approvals in
+            `molecule_us_labels` (D29): **{_n(fig['us_labels'].get('names_it', 0))}**
+            conditions a US label names as an approved use, and
+            {_n(fig['us_labels'].get('does_not_name_it', 0))} that ChEMBL calls
+            approved by WHO class alone and the drug's US label does not list.
+        """)] if fig.get("us_labels") else []),
 
         _para(f"""
             The pipeline suite is {_n(fig['python_tests'])} tests and the node

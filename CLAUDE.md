@@ -26,7 +26,8 @@ viewer is hosted on Cloudflare; its claude.ai artifact was deleted 2026-10-10.
 
 The catalogue is built from ChEMBL 37, with GtoPdb laid on it as
 directions (D17) and, at primary targets, curated claims (D18), DrugCentral
-naming the regulators behind an approval (D24, display only), and the
+naming the regulators behind an approval (D24, display only), FDA's labels as a
+second source for one (D29, display only), and the
 molecules entered because a public list names them — Wikipedia, Wikidata,
 TripSit or PsychonautWiki, and the sci-wiki where none of them does (D25–D27);
 its size is stated once, in **Status**, generated from the
@@ -130,6 +131,11 @@ python3 scripts/check_dailymed_labels.py fetch
 python3 scripts/check_dailymed_labels.py reparse # after a parser change; reads the cache only
 python3 scripts/check_dailymed_labels.py write   # --dry-run prints the counts only
 
+# D29, not part of a build: FDA's label files, and what in them is still to be
+# read one by one into config/cohort1_fda_indications.json
+python3 scripts/check_fda_indications.py fetch    # 1.8 GB, cached; --refresh for a newer export
+python3 scripts/check_fda_indications.py extract  # then `review` lists the undecided, `check` the quotations
+
 # backfills: run after a build (a rebuild wipes them), before the export
 python3 scripts/resolve_cohort_trials.py       # trial_status from ClinicalTrials.gov (~20 s)
 python3 scripts/resolve_cohort_protein_class.py  # target_components.protein_class (offline)
@@ -142,6 +148,7 @@ python3 scripts/resolve_cohort_gtopdb_actions.py # GtoPdb curated actions (pinne
 python3 scripts/resolve_cohort_orthologues.py   # target_orthologues by sequence (~2 min cold, needs parasail)
 python3 scripts/resolve_cohort_wikipedia.py    # Wikipedia links via Wikidata and infoboxes; after the MeSH classes and the orthologues
 python3 scripts/resolve_cohort_drugcentral.py   # molecule_approvals from DrugCentral's pinned dump (needs pg_restore)
+python3 scripts/resolve_cohort_fda_indications.py # molecule_us_labels from the reviewed config file, D29 (offline)
 
 python3 scripts/export_cohort.py           # db/cohort1.db -> viz/*.data.js + viz/evidence/
 node scripts/build_layout.mjs              # solve the opening picture -> viz/layout.data.js (~30 s, Chrome)
@@ -250,6 +257,8 @@ config/cohort1_selection.json  versioned membership policy: scope, routes, phase
 config/cohort1_evidence.json   versioned trust policy: bases, endpoints, tiers, conversions
 config/cohort1_label_status.json  each label-backed Approved in ChEMBL 37, checked
                           against DailyMed (D23); generated, committed, pinned
+config/cohort1_fda_indications.json  what US drug labels say about a condition,
+                          read one by one (D29); used by its backfill, never by the build
 config/cohort1_target_wikidata.json  the Wikidata item each multi-component
                           target is, reviewed by hand; read by the Wikipedia
                           backfill, never by the build
@@ -258,6 +267,8 @@ db/cache/                 pinned upstream files for the backfills, and the
                           compound lists the analysis compares (gitignored)
 scripts/build_cohort.py   CLI: stage, validate, activate db/cohort1.db
 scripts/check_dailymed_labels.py  CLI: writes config/cohort1_label_status.json
+scripts/check_fda_indications.py  CLI: what the labels name that is undecided, and
+                          whether each quotation still stands (D29)
 scripts/resolve_cohort_*.py  the backfills listed under Running it
 scripts/export_cohort.py  CLI: db/cohort1.db -> viz/*.data.js + viz/evidence/
 scripts/cohort_report.py  CLI: the active build's results; --write/--check-status
@@ -343,7 +354,11 @@ nothing else stands behind it. **`molecule_withdrawals`** is ChEMBL's own
 `drug_warning` record of where and when a form was withdrawn, and
 **`molecule_approvals`** which regulators approved it, from DrugCentral by
 ChEMBL ID (D24): both display only, and the second a fact about the drug,
-never about a disease.
+never about a disease. **`molecule_us_labels`** is what a US drug label says
+about one condition (D29), from the reviewed
+`config/cohort1_fda_indications.json`: `names_it` with the label's words, or
+`does_not_name_it`. It sits beside `molecule_indications`, which keeps ChEMBL's
+phase, and is display only: never an admission route.
 `n_indications_chembl` counts every disease ChEMBL has, so the in-scope list can
 say how much of the record it shows. `approved_elsewhere` names phase-4
 diseases outside the scope — display text only, never a membership input.
@@ -355,8 +370,9 @@ asserts — `SINGLE PROTEIN`, `PROTEIN COMPLEX`, `PROTEIN COMPLEX GROUP` or
 protein, a complex containing it and a family containing it are three targets
 making three claims. **`target_components`** is context that lets a complex name
 what it contains, and is **never read as a binding claim** about those proteins.
-`protein_class` (ChEMBL levels 1–2) is a drawing hint for one viewer rule, never
-a matching key or evidence.
+`protein_class` (ChEMBL levels 1–2) is a drawing hint for one viewer rule and a
+line on the target panel, named there as ChEMBL's; never a matching key or
+evidence.
 
 **`claims`** holds one row per (parent, target, role, assignment basis); the
 roles are `curated`, `binding` and `functional` from the build, and `gtopdb`
@@ -477,6 +493,10 @@ a label DailyMed no longer serves (D24).
 FDA, EMA, PMDA and a few others - approved a molecule, matched by the ChEMBL
 IDs it files, and named beside an Approved ChEMBL read off a WHO ATC class
 (D24). It is exported to its own `viz/drugcentral.data.js`, as GtoPdb's is.
+**openFDA**'s drug labels (CC0, export 2026-12-24) are a second approval source
+beside ChEMBL, for the US only (D29): the drug is matched by FDA UNII, and the
+condition is read off the label one at a time, by Claude so far and checked by no
+pharmacologist, never matched by a program.
 **GtoPdb** (IUPHAR/BPS Guide to Pharmacology, release 2026.3.1) supplies a curated
 action on pairs ChEMBL already has (D17); its database is ODbL and its contents
 CC BY-SA 4.0, credited on the page. Everything it contributes is exported to
@@ -645,7 +665,7 @@ organism-format rows and 5 documented known-bad records are excluded with
 their reasons, and the exclusion accounting reconciles exactly to the
 1,255,388 activity rows scanned. All 15 build checks pass.
 
-What the page loads is 9.86 MB of startup payload in `viz/graph.data.js`, 0.21
+What the page loads is 9.90 MB of startup payload in `viz/graph.data.js`, 0.21
 MB in `viz/gtopdb.data.js`, GtoPdb's part, and 0.03 MB in
 `viz/drugcentral.data.js`, DrugCentral's, each kept apart for its licence; and
 119.3 MB of per-molecule evidence shards across 2,625 files under
@@ -668,7 +688,11 @@ MeSH structure classes, **663** link one too, in the `class_wikipedia` table:
 no article through the main article its English category declares (Xanthines
 to *Xanthine*).
 
-The pipeline suite is 614 tests and the node suites are 815 (586 cohort
+FDA drug labels stand beside ChEMBL's approvals in `molecule_us_labels` (D29):
+**263** conditions a US label names as an approved use, and 25 that ChEMBL
+calls approved by WHO class alone and the drug's US label does not list.
+
+The pipeline suite is 625 tests and the node suites are 871 (642 cohort
 viewer, 222 legacy viewer, 7 similarity harness).
 
 The similarity ranking is graded by `analysis/similarity_harness/evaluate.mjs`
@@ -811,7 +835,8 @@ behaviour a rule here describes.
   `gtopdb`-role claim (D18) is curated like a `curated` one — ask
   `isCuratedRole`, name the curator with `curatorOf`, never test the role
   string. The line colour reads `claimActions`: a curated claim's own action,
-  a measured claim the GtoPdb action at its pair — never relabelling ChEMBL.
+  a measured claim the actions both curators give at its pair (ChEMBL's too
+  since 2026-12-23, the user's call) — never relabelling a curated claim.
   The mechanism filter and the panels' action headings read
   `claimDirections`, which is `claimActions` plus a functional claim's own
   assay words (D28), so a heading lists exactly what choosing its action
@@ -837,8 +862,9 @@ behaviour a rule here describes.
   best ATC grade and near-neutral under MeSH. `opposedShare` is the one place
   the fraction is computed, for the score and the sentence alike.
 - **The pair panel names every opposition it demotes for, even where
-  no block shows both halves** — the two curated actions are often on
-  two different, non-shared records.
+  no shared record holds both halves** — the two curated actions are often on
+  two different, non-shared records. The protein's row shows both and names the
+  other record (`recordedEffects`); *Why this score* says where each sits.
 
 **Families, complexes and subsumption (invariant 6, decision D06)**
 
@@ -865,6 +891,10 @@ behaviour a rule here describes.
   families, and an emptied action stays visible as "(0)."** A cost and
   an inclusion are counted apart (invariant 13): a different action vs.
   no action are two banners, never one number.
+- **The Action control shows the seven commonest actions and folds the rest**
+  behind "17 more" (`ACTIONS_SHOWN`, `rareActionsShown`; 2026-12-24, the user's
+  request, from a mock-up). A picked action is never folded away. Which buttons
+  show is no filter: not in the address, not counted, not reset.
 - **Line colour and protein-group linking move no claim or score, but
   only protein-group linking is in the graph signature** (its lines
   are springs; a repaint must never cost a rebuild), and the legend
@@ -890,6 +920,22 @@ behaviour a rule here describes.
 
 **Panels and wording**
 
+- **A panel says what is recorded and by whom, never what a molecule or a
+  target does** (2026-12-24, the user's call: even a recorded action can come
+  from a bad study). No opening line about direction or binding, no function for
+  a target beyond the class ChEMBL files it under, labelled *Protein class
+  (ChEMBL)* (`proteinClasses`), no main action beside a drug on a condition. The
+  one summary is what a molecule is **approved for** (`approvalSummaryHTML`): one
+  list, conditions outside the page's scope included; nothing at all where
+  nothing is approved, never "not approved"; and an approval read off a WHO
+  class said apart from the rest (D24).
+- **The tiers read *Confirmed by curators*, *Replicated*, *Not replicated* and
+  *Inconclusive*** (2026-12-24, the user's call); *Supported* names the first two
+  together, in the filter, the tier heading and the legend. *Not directly human*
+  is said once, beside the species (`speciesPill`); a claim at a human record
+  names its reason instead (`basisPill`: related protein, mutant, uncertain).
+- **One measurement is never called a median** (`valuePhrase`): 17,951 of the
+  27,770 measured claims rest on one value.
 - **One protein in several species is one heading, never one record**
   (D20) — the pair panel folds each species' record under a protein
   header, and the score row reads *ADORA1 · 4 species*, not the counted
@@ -899,21 +945,50 @@ behaviour a rule here describes.
   never merged** (2026-10-10). The node is keyed by its first
   `proteinRecords` record (`targetNodeKey`: human, else lowest id) so
   layout survives filters; the target and edge panels are headed by the
-  protein with no species, and list one section per record, the record
-  they were opened at first — a claim row opens its own record, a line
-  its strongest. Complexes and families stay one node per species, and
-  `proteinKey` is the only grouping key.
+  protein with no species, and keep each record's claims in a list of its
+  own inside each heading, the record they were opened at first — a claim row
+  opens its own record, a line its strongest. Complexes and families stay one node per
+  species, and `proteinKey` is the only grouping key.
+- **The target panel groups by action (or tier), then species, then
+  molecule, one row each** (2026-12-23, the user's call): a molecule's claims
+  are lines on its row, each with its kind and tier, and the directions at its
+  pair are said once. Headings count molecules. A *Species* section holds each
+  record's links and counts, and is where one with nothing drawn is named.
+- **The pair panel is one list of shared targets, side by side** (2026-12-24,
+  the user's request): a row per protein with what is recorded for each molecule,
+  its claims folded under it by species and then by molecule. How the pair is
+  counted is under *Why this score*, below the list, never above it. A class's or
+  condition's shared targets count a protein once too.
 - **A non-human record with no article of its own links its human
   protein's, and says so** (2026-10-18, the user's call): the link reads
   *Wikipedia: human OPRM1*, and its hover says the rat protein has no
   article and this is the human one matched by sequence. The record's own
   article always wins; the two are never shown as one.
-- **The claim lists group by action, then by kind of claim** (2026-11-11,
-  the user's call): one heading per action a claim carries
-  (`claimDirections`), then **No direction**, each holding Curated (ChEMBL /
-  GtoPdb), Binding and Functional subgroups. A row says neither its heading's
-  action nor its role again, only whose the direction is, and names its
-  target's species beside the name.
+- **The molecule panel groups by action (or tier), then has one entry per
+  target** (2026-11-11 and 2026-12-23, the user's calls): one heading per
+  action a claim carries (`claimDirections`), then **Effect not recorded**; under
+  it a protein once whatever the species, a row per species inside where it
+  has several, and its Curated (ChEMBL / GtoPdb), Binding and Functional
+  claims as lines on the row, never merged. Headings count targets, a protein
+  once, with the claims beside them. Both panels draw the lines with
+  `claimLinesHTML`. A curated line does not repeat its heading's action; the
+  direction line names it with its sources, *Antagonist, per GtoPdb and 1
+  functional study* (2026-12-24).
+- **The edge panel has the molecule panel's hierarchy and its toggle**
+  (2026-12-23 and 2026-12-24, the user's calls): action (or tier), then
+  species, the record it was opened at first, then kind of claim, with "Group
+  claims by" one state for all three panels. `edgeClaimGroups` takes its
+  headings from `claimGroups`, so a claim is under the same heading wherever it
+  is read; by tier, *Inconclusive results* is a third heading. A claim's block gives
+  each value once, in its endpoint list, never in a summary line above it too.
+  Both ends open from the names in the title; GtoPdb's action is in its claim's
+  block, and beside a species only where that record has no such claim.
+- **A claim row opens the pair at the section it came from** (2026-12-23, the
+  user's call): `data-open` names the edge panel's sections (`opensAttr`), a
+  claim's own line its own section, and that line alone is highlighted under
+  the pointer. A target's name in the molecule panel opens the pair with
+  nothing unfolded (2026-12-24). It holds for that selection and its Back
+  step (`linkOpens`), never in `sectionFolds`, and is not in the address.
 - **"Find in this panel" hides rows, never claims** (2026-11-14, the user's
   request): it narrows the rendered panel letter by letter (`applyPanelFilter`),
   moves no count, filter, score or highlight, and leaves every heading's count
@@ -937,7 +1012,13 @@ behaviour a rule here describes.
   is attributed from the selection's identity read into primitives
   before it is requested, never `getSelection()` at callback time**
   (same mutable object, so a stale check is true by construction). A
-  retained claim lives only in the molecule's shard, never on an edge.
+  retained claim lives only in the molecule's shard, never on an edge. The page
+  calls these *Inconclusive results* and lists them in the molecule's panel, each
+  with what was found (`inconclusiveFinding`: "no effect up to 10 µM"); the shard
+  is fetched when that section is opened.
+- **Clear selection only clears the selection; Reset filters only resets the
+  display options** (2026-12-24, the user's request), and each is disabled when
+  it has nothing to do.
 - **The page says when it is loading and when it cannot draw**
   (`setLoadStatus`, `loadProblem`): a missing `graph.data.js` is a failed
   download, never an empty catalogue, and progress never overwrites a stated
@@ -1045,11 +1126,23 @@ and touch*)
   cites, and another product could be approved. A Phase 4 trial alone stays
   Approved: read as no approval, it demoted desipramine's depression and
   Lidoderm's neuralgia. Every Approved names its source on hover.
+- **A US label is a second source for Approved, read beside ChEMBL and never
+  over it** (D29; 2026-12-24, the user's call). A condition a label names reads
+  *Approved (US label)*, *with* the other drug where the product is a
+  combination, with the label linked and quoted; ChEMBL's own phase stays on the
+  hover. Where the drug's label leaves out a WHO-class-only condition the row says
+  *The FDA label doesn't list this condition*, never "not approved": the FDA is
+  one regulator. `indicationsByDisease` is the one place the two meet, so the
+  summary, the list, a condition's panel and search cannot disagree.
 - **A trial-only Approved needs a trial the registry calls Phase 4; an
   ATC-backed one names the class and never reads as a regulator's; a
   withdrawal is said beside Approved** (D24). Trials none of which is Phase 4
   give their furthest registry phase, and the row says ChEMBL's Approved
-  rested on them. An ATC hover names the class, then DrugCentral's
+  rested on them. An Approved resting on the class alone reads *WHO drug class
+  only* in the Indications list (`byWhoClassOnly`; 2026-12-24, the user's
+  request), neither *Approved* nor a denial: phenelzine's depression is one.
+  A condition's panel groups them apart and search leaves them out of its count.
+  An ATC hover names the class, then DrugCentral's
   regulators as a fact about the drug ("not necessarily for this disease"),
   or "no regulator's record is cited". ChEMBL's withdrawal reads "Approved,
   withdrawn worldwide (1984)" where any record says Worldwide (the user's
@@ -1172,6 +1265,10 @@ molecules) are in [docs/COHORT-2.md](docs/COHORT-2.md) and come first.
   ([DATA-QUALITY-LOG](docs/DATA-QUALITY-LOG.md), 2026-10-10). Of the 176
   activities ChEMBL itself flags "Potential transcription error", 156 are
   counted, in 43 Supported claims - unexamined.
+- **FDA's labels were read for three kinds of condition only** (D29): a molecule
+  ChEMBL already gives an approved condition was not searched for further ones
+  ChEMBL has no row for, and an approval newer than the export of 2026-12-24 is
+  missing until the file is reviewed again.
 - **What D23 and D24 still cannot see.** 89 in-scope Approved diseases rest
   on a WHO ATC class with no regulator DrugCentral names, mostly national
   European and Japanese authorisations no identifier-keyed source lists;

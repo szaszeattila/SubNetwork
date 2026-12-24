@@ -45,7 +45,6 @@ const SELECTIONS = {
   target: { sel: { kind: "target", id: "CHEMBL251", extra: null }, link: "t=CHEMBL251" },
   edge: { sel: { kind: "edge", id: 7, extra: "CHEMBL251" }, link: "m=CHEMBL113&t=CHEMBL251" },
   pair: { sel: { kind: "pair", id: 7, extra: 8 }, link: "m=CHEMBL113&with=CHEMBL190" },
-  retained: { sel: { kind: "retained", id: 7, extra: null }, link: "retained=CHEMBL113" },
   condition: { sel: { kind: "condition", id: "D003866", extra: null },
                link: "condition=D003866" },
   class: { sel: { kind: "class", id: "mesh_pa:D018377", extra: null },
@@ -63,9 +62,18 @@ describe("a selection round-trips through its link", () => {
     });
   }
 
+  test("a link to the old retained-claims panel opens the molecule at its inconclusive results", () => {
+    const v = loadViewer(catalogue());
+    const s = plain(v.selectionFromLink("#retained=CHEMBL113"));
+    assert.deepEqual(s, { kind: "molecule", id: 7, extra: null, opens: ["inconclusive"] });
+    v.select(s.kind, s.id, s.extra, undefined, s.opens);
+    assert.equal(v.sectionOpen("inconclusive", false), true);
+    assert.equal(v.selectionLink(v.getSelection()), "m=CHEMBL113");
+  });
+
   test("a molecule is named by ChEMBL id, never the internal number", () => {
     const v = loadViewer(catalogue());
-    for (const k of ["molecule", "edge", "pair", "retained"]) {
+    for (const k of ["molecule", "edge", "pair"]) {
       const text = v.selectionLink(SELECTIONS[k].sel);
       assert.match(text, /CHEMBL\d+/);
       assert.ok(!/(^|[=&])[789]($|&)/.test(text), `${k}: ${text}`);

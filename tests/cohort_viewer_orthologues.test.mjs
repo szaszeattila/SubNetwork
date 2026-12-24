@@ -19,7 +19,8 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
-import { loadViewer, buildData, buildShard, molecule, target, claim, plain } from "./cohort_harness.mjs";
+import { loadViewer, buildData, buildShard, buildGtopdb, withGtopdbFile, molecule, target, claim,
+         plain } from "./cohort_harness.mjs";
 
 // The shape at the centre of D20: a mu-opioid-type receptor with a human
 // record (TH, accession P1) and a rat record (TR, accession P2), the rat one
@@ -305,27 +306,16 @@ describe("D20: a PROTEIN COMPLEX is never folded by species", () => {
 });
 
 describe("D20: the pair panel names the fold and shows the Species column", () => {
-  test("the pair-level note, the folded block, the counted block and ×1.41", () => {
+  test("one row for the protein, the note under the score, and ×1.41", () => {
     const v = loadViewer(orthologueCatalogue({ withOrthologue: true }));
     const h = v.showPair(v.lookupMolecule(1), v.lookupMolecule(2));
 
-    // The one-line summary before the reader meets two "Mu-type opioid
-    // receptor" blocks and counts two targets.
-    assert.ok(h.includes(
-      "1 more record is the same protein in another species, listed with it " +
-      "and counted once."),
-      "expected the pair-level fold note");
-
-    // The folded block points back at the counted one.
-    assert.ok(h.includes(
-      "the same protein as Mu-type opioid receptor (human) above, in another " +
-      "species, counted there once"),
-      "expected the folded block's own note");
-
-    // The counted block states how many species and the multiplier.
-    assert.ok(h.includes("recorded in 2 species"), "expected the species count");
-    assert.ok(h.includes("here, counted once, at the human record, where it is strongest, ×1.41"),
-      "expected the species factor and the record that counts");
+    // One row for the protein, naming how many species it was recorded in, and
+    // the rule once, under the score it explains.
+    assert.match(h, /<b>OPRM1<\/b><span class="small muted">Mu-type opioid receptor · 2 species</);
+    const why = h.slice(h.indexOf('data-fold="why_score"'));
+    assert.ok(why.includes("A protein recorded in several species counts once, at its strongest record."),
+      "expected the fold note");
 
     // The score table carries a Species column, with the same ×1.41.
     assert.match(h, /<th><span class="help" tabindex="0">Species<span class="help-text">/);
@@ -336,8 +326,7 @@ describe("D20: the pair panel names the fold and shows the Species column", () =
   test("without a match, no fold language and no Species multiplier appear", () => {
     const v = loadViewer(orthologueCatalogue({ withOrthologue: false }));
     const h = v.showPair(v.lookupMolecule(1), v.lookupMolecule(2));
-    assert.ok(!h.includes("the same protein in another species"));
-    assert.ok(!h.includes("counted once, ×"));
+    assert.ok(!h.includes("recorded in several species"));
   });
 
   test("sorting keeps a folded row directly after its counted row", () => {
@@ -359,23 +348,23 @@ describe("D20: a protein in several species is one block, one row, one link", ()
   test("one header for the protein, each species' record folded under it", () => {
     const v = loadViewer(orthologueCatalogue({ withOrthologue: true }));
     const h = v.showPair(v.lookupMolecule(1), v.lookupMolecule(2));
-    assert.ok(h.includes('<details class="section" id="blk-pair_p_P1"'),
+    assert.ok(h.includes('<details class="section pair-target" id="blk-pair_p_P1"'),
       "the group is one section, anchored by the protein");
-    assert.ok(h.includes(
-      'data-fold="pair_p_P1">OPRM1 · Mu-type opioid receptor · 2 species: human, rat</summary>'),
-      "the header names the human symbol and every species under it");
+    assert.match(h, /data-fold="pair_p_P1">.*?<b>OPRM1<\/b><span class="small muted">Mu-type opioid receptor · 2 species</,
+      "the header names the human symbol and how many species are under it");
     // Both records sit inside the group, as folded subsections of their own.
     const group = h.slice(h.indexOf('id="blk-pair_p_P1"'));
-    assert.ok(group.includes('<details class="subsection"><summary class="subsection-toggle" ' +
-      'data-fold="pair_t_TH">OPRM1 · Mu-type opioid receptor (human) ' +
-      '<span class="muted">· the one counted</span></summary>'));
-    assert.ok(group.includes('<details class="subsection"><summary class="subsection-toggle" ' +
-      'data-fold="pair_t_TR">Oprm1 · Mu-type opioid receptor (rat)</summary>'));
+    assert.ok(group.includes('data-fold="pair_t_TH">Human</summary>'));
+    assert.match(group, /data-fold="pair_t_TR">Rat .*?not directly human.*?<\/summary>/);
     assert.ok(!h.includes('id="blk-pair_t_TH"') && !h.includes('id="blk-pair_t_TR"'),
       "neither record is a top-level block of its own any more");
-    // Each record keeps its own claims: two per record, four in all.
-    assert.equal((group.match(/class="claim-row/g) || []).length,
-                 (h.match(/class="claim-row/g) || []).length);
+    // Each record keeps its own claims, each under its molecule's name.
+    const human = group.slice(group.indexOf('"pair_t_TH"'), group.indexOf('"pair_t_TR"'));
+    const rat = group.slice(group.indexOf('"pair_t_TR"'), group.indexOf('data-fold="why_score"'));
+    for (const [part, id] of [[human, "TH"], [rat, "TR"]]) {
+      assert.equal((part.match(new RegExp('data-other="' + id + '"', "g")) || []).length, 2, id);
+      assert.ok(part.indexOf("ALPHA") > 0 && part.indexOf("BETA") > 0, id);
+    }
   });
 
   test("the score row says how many species rather than one record's", () => {
@@ -496,39 +485,138 @@ describe("D20 on the canvas: one protein in several species is one node", () => 
   });
 });
 
-describe("D20 in the panels: the protein's panel has a section per species", () => {
+describe("D20 in the panels: one panel per protein, its species kept apart", () => {
   test("the target panel names no species and opens with the record it was opened at", () => {
     const v = loadViewer(orthologueCatalogue({ withOrthologue: true }));
     const h = v.showTarget(v.lookupTarget("TR"));
     assert.ok(h.startsWith("<h3>OPRM1 · Mu-type opioid receptor</h3>"), h.slice(0, 80));
     assert.ok(h.includes("<td>rat, human</td>"));
-    const rat = h.indexOf('data-fold="target_species_Rattus_norvegicus"');
-    const human = h.indexOf('data-fold="target_species_Homo_sapiens"');
-    assert.ok(rat > 0 && human > rat, "the rat record first");
     // Molecules once however many species' records each is at; claims apart.
     assert.match(h, />2 molecules<.*· 4 claims/s);
-    // Each section's rows open the line at that section's record.
-    const ratSection = h.slice(rat, human);
-    assert.ok(ratSection.includes('data-select="edge" data-id="1" data-other="TR"'));
-    assert.ok(!ratSection.includes('data-other="TH"'));
+    // The Species section keeps each record's own links.
+    const species = h.slice(h.indexOf('data-fold="target_species"'));
+    assert.ok(species.indexOf("target_report_card/TR/") > 0);
+    assert.ok(species.indexOf("target_report_card/TH/") > species.indexOf("target_report_card/TR/"));
   });
 
-  test("the interaction panel puts the clicked species first and keeps the rest", () => {
+  // 2026-12-23: the action (or the tier) is the outer heading, species inside.
+  function antagonistInTwoSpecies() {
+    const curated = { role: "curated", tier_reason: "curated_support", curated_support: 1,
+                      multiple_study_support: 0, action_type: "ANTAGONIST", n_measurements: 0,
+                      n_studies: 0, n_publications: 0, supporting_endpoint_class: null,
+                      endpoints: [] };
+    return orthologueCatalogue({ claims: [
+      claim(Object.assign({ id: 1, molecule: 1, target: "TH" }, curated)),
+      claim(Object.assign({ id: 2, molecule: 1, target: "TR" }, curated)),
+      claim(Object.assign({ id: 3, molecule: 2, target: "TR" }, curated)),
+      claim({ id: 4, molecule: 2, target: "TH" }),
+    ] });
+  }
+
+  test("the target panel groups by action, then species, then molecule", () => {
+    const v = loadViewer(antagonistInTwoSpecies());
+    v.setClaimGrouping("mechanism");
+    const h = v.showTarget(v.lookupTarget("TH"));
+    const at = (key) => h.indexOf('data-fold="target_claims_' + key + '"');
+    const action = at("mech_ANTAGONIST"), human = at("mech_ANTAGONIST_Homo_sapiens"),
+          rat = at("mech_ANTAGONIST_Rattus_norvegicus"), none = at("no_direction");
+    assert.ok(action > 0 && human > action && rat > human && none > rat);
+    assert.match(h.slice(action, human), /<span class="muted">· 2 molecules · 3 claims<\/span>/);
+    assert.match(h.slice(human, rat), />Human <span class="muted">· 1 molecule<\/span><\/summary>/);
+    assert.match(h.slice(rat, none), />Rat <span class="muted">· 2 molecules<\/span> .*?not directly human.*?<\/summary>/);
+    // Each species' rows open the line at that species' record, and no other's.
+    assert.ok(h.slice(human, rat).includes('data-other="TH"'));
+    assert.ok(!h.slice(human, rat).includes('data-other="TR"'));
+    assert.ok(!h.slice(rat, none).includes('data-other="TH"'));
+    // Each claim still names its kind on its molecule's row (D06).
+    assert.match(h.slice(rat, none), /class="claim-kind"[^\n]*?Curated · ChEMBL/);
+    // A species with nothing under a heading is not listed there.
+    assert.ok(at("no_direction_Homo_sapiens") > none);
+    assert.equal(at("no_direction_Rattus_norvegicus"), -1);
+  });
+
+  test("the same under evidence tier, and every row is listed once", () => {
+    const v = loadViewer(antagonistInTwoSpecies());
+    v.setClaimGrouping("tier");
+    const h = v.showTarget(v.lookupTarget("TR"));
+    const at = (key) => h.indexOf('data-fold="target_claims_' + key + '"');
+    assert.ok(at("supported") > 0);
+    assert.ok(at("supported_Rattus_norvegicus") > at("supported"), "opened at the rat record");
+    assert.ok(at("supported_Homo_sapiens") > at("supported_Rattus_norvegicus"));
+    assert.equal((h.match(/data-select="edge"/g) || []).length, 4);
+  });
+
+  test("a species with nothing drawn is still named, with its links", () => {
+    const v = loadViewer(orthologueCatalogue({ claims: [claim({ id: 1, molecule: 1, target: "TH" })] }));
+    const h = v.showTarget(v.lookupTarget("TH"));
+    assert.match(h, /Rat <span class="muted">· no claim under the current filters<\/span>.*target_report_card\/TR\//);
+  });
+
+  test("the molecule panel names a protein once, with a row per species inside", () => {
+    const v = loadViewer(orthologueCatalogue({ claims: [
+      claim({ id: 1, molecule: 1, target: "TH" }),
+      claim({ id: 2, molecule: 1, target: "TH", role: "functional" }),
+      claim({ id: 3, molecule: 1, target: "TR" }),
+    ] }));
+    v.setClaimGrouping("tier");
+    const all = v.showMolecule(v.lookupMolecule(1));
+    const h = all.slice(all.indexOf('data-fold="claims_supported"'), all.indexOf('data-fold="similar"'));
+    // Counted as the canvas draws it: one target.
+    assert.match(h, /· 1 target · 3 claims<\/span><\/summary>/);
+    assert.equal((h.match(/Mu-type opioid receptor/g) || []).length, 1);
+    assert.match(h, /<details class="subsection target-entry" open>[^]*?· human, rat<\/span><\/summary>/);
+    // Each species' row opens the line at its own record.
+    const rows = h.split('class="row-item"').slice(1);
+    assert.equal(rows.length, 2);
+    assert.match(rows[0], /data-other="TH"[^>]*>Human</);
+    assert.equal((rows[0].match(/class="claim-kind"/g) || []).length, 2);
+    assert.match(rows[1], /data-other="TR"[^>]*>Rat [^\n]*?not directly human/);
+  });
+
+  test("two records in one species are told apart by their ChEMBL ids", () => {
+    const rat = (id, acc) => target({ chembl_id: id, name: "AT1", organism: "Rattus norvegicus",
+      tax_id: 10116, human_orthologue: "P1", components: [{ accession: acc, gene_symbol: "Agtr1" }] });
+    const v = loadViewer(buildData({
+      molecules: [molecule({ id: 1 })],
+      targets: [rat("TA", "P2"), rat("TB", "P3")],
+      claims: [claim({ id: 1, molecule: 1, target: "TA" }), claim({ id: 2, molecule: 1, target: "TB" })],
+    }));
+    v.setClaimGrouping("tier");
+    const h = v.showTarget(v.lookupTarget("TA"));
+    assert.match(h, /data-fold="target_claims_supported_Rattus_norvegicus_TA">Rat · TA <span/);
+    assert.match(h, /data-fold="target_claims_supported_Rattus_norvegicus_TB">Rat · TB <span/);
+  });
+
+  test("the interaction panel puts the species inside the action or tier, the clicked one first", () => {
+    // The order of the panels that open it (2026-12-24, at the user's request).
+    const v = loadViewer(orthologueCatalogue({ withOrthologue: true }));
+    for (const [mode, key] of [["mechanism", "no_direction"], ["tier", "supported"]]) {
+      v.setClaimGrouping(mode);
+      const at = (h, k) => h.indexOf('data-fold="edge_group_' + key + k + '"');
+      const h = v.showEdge(v.lookupMolecule(1), v.lookupTarget("TH"), null);
+      assert.match(h, /^<h3><a [^>]*data-select="molecule"[^>]*>ALPHA<\/a> → <a [^>]*data-select="target"[^>]*>OPRM1 · Mu-type opioid receptor<\/a><\/h3>/);
+      assert.ok(h.includes("2 claims drawn as this line and counted as <b>one</b> shared target"));
+      const human = at(h, "_Homo_sapiens"), rat = at(h, "_Rattus_norvegicus");
+      assert.ok(at(h, "") > 0 && human > at(h, ""), "the species is inside the heading");
+      assert.ok(rat > human, "the record it was opened at first");
+      assert.match(h.slice(human, rat), /^[^>]*>Human <span class="muted">· 1 claim<\/span>/);
+      assert.match(h.slice(rat), /^[^>]*>Rat <span class="muted">· 1 claim<\/span>/);
+      // Two species to choose between, so neither's one kind of claim is thrown open.
+      assert.ok(!/claim-kind-group" open/.test(h));
+      // Opened at the rat record, the rat claims lead.
+      const r = v.showEdge(v.lookupMolecule(1), v.lookupTarget("TR"), null);
+      assert.ok(at(r, "_Rattus_norvegicus") > 0 && at(r, "_Homo_sapiens") > at(r, "_Rattus_norvegicus"));
+    }
+  });
+
+  test("a Species section holds each record's links and counts on the interaction panel", () => {
     const v = loadViewer(orthologueCatalogue({ withOrthologue: true }));
     const h = v.showEdge(v.lookupMolecule(1), v.lookupTarget("TH"), null);
-    assert.ok(h.startsWith("<h3>ALPHA → OPRM1 · Mu-type opioid receptor</h3>"), h.slice(0, 80));
-    assert.ok(h.includes("2 claims drawn as this line and counted as <b>one</b> shared target"));
-    const human = h.indexOf('data-fold="edge_claims"');
-    const rat = h.indexOf('data-fold="edge_claims_Rattus_norvegicus"');
-    assert.ok(human > 0 && rat > human, "the record it was opened at first");
-    assert.match(h.slice(human, rat), /Human \(1\)/);
-    assert.match(h.slice(rat), /Rat \(1\)/);
-    // Opened at the rat record, the rat claims lead.
-    const r = v.showEdge(v.lookupMolecule(1), v.lookupTarget("TR"), null);
-    const lead = r.indexOf('data-fold="edge_claims"');
-    const next = r.indexOf('data-fold="edge_claims_Homo_sapiens"');
-    assert.ok(lead > 0 && next > lead);
-    assert.match(r.slice(lead, next), /Rat \(1\)/);
+    const from = h.indexOf('data-fold="edge_species"');
+    const species = h.slice(from, h.indexOf("</details>", from));
+    assert.ok(from > 0 && from < h.indexOf("data-claim-group"));
+    assert.match(species, /Human <span class="muted">· 1 claim<[^]*target_report_card\/TH\//);
+    assert.match(species, /Rat <span class="muted">· 1 claim<[^]*target_report_card\/TR\//);
   });
 
   test("a retained claim in the evidence shard is counted in its own record's section", () => {
@@ -541,17 +629,18 @@ describe("D20 in the panels: the protein's panel has a section per species", () 
     }));
     const h = v.showEdge(v.lookupMolecule(1), v.lookupTarget("TH"), v.evidenceFor(1));
     assert.ok(h.includes("2 claims drawn as this line and counted as <b>one</b> shared target · " +
-                         "1 retained, backing no line"));
-    const rat = h.slice(h.indexOf('data-fold="edge_claims_Rattus_norvegicus"'));
-    assert.match(rat, /Rat \(2\) <span class="muted">· 1 drawn · 1 retained<\/span>/);
+                         "1 inconclusive, not drawn"));
+    assert.match(h, /data-fold="edge_group_no_direction_Rattus_norvegicus">Rat <span class="muted">· 2 claims · 1 drawn · 1 inconclusive<\/span>/);
+    assert.match(h, /data-fold="edge_group_no_direction_Homo_sapiens">Human <span class="muted">· 1 claim<\/span>/);
   });
 
-  test("where the molecule meets the protein in one species, one Claims section as before", () => {
+  test("where the molecule meets the protein in one species, there is no species level", () => {
     const v = loadViewer(orthologueCatalogue({ withOrthologue: false }));
     const h = v.showEdge(v.lookupMolecule(1), v.lookupTarget("TH"), null);
-    assert.ok(h.includes('data-fold="edge_claims"'));
-    assert.ok(!h.includes('data-fold="edge_claims_'));
-    assert.ok(h.startsWith("<h3>ALPHA → OPRM1 · Mu-type opioid receptor</h3>"));
+    assert.ok(h.includes('data-fold="edge_group_no_direction"'));
+    assert.ok(!h.includes('data-fold="edge_species"') && !h.includes("_Homo_sapiens"));
+    assert.match(h, /claim-kind-group" open/);
+    assert.match(h, /^<h3><a [^>]*>ALPHA<\/a> → <a [^>]*>OPRM1 · Mu-type opioid receptor<\/a><\/h3>/);
   });
 });
 
@@ -586,5 +675,141 @@ describe("D20: a non-human record links its human protein's article, and says so
   test("with neither, there is no Wikipedia link at all", () => {
     const v = ratOnly({ human_wikipedia_url: null });
     assert.doesNotMatch(v.externalLinks("target", v.lookupTarget("TR")).join(" "), /Wikipedia/);
+  });
+});
+
+describe("a claim row opens the pair at the section it came from (2026-12-23)", () => {
+  const curated = { role: "curated", tier_reason: "curated_support", curated_support: 1,
+                    multiple_study_support: 0, action_type: "ANTAGONIST", n_measurements: 0,
+                    n_studies: 0, n_publications: 0, supporting_endpoint_class: null,
+                    endpoints: [] };
+  function viewer(mode) {
+    const v = loadViewer(orthologueCatalogue({ claims: [
+      claim(Object.assign({ id: 1, molecule: 1, target: "TR" }, curated)),
+      claim({ id: 2, molecule: 1, target: "TR" }),
+      claim({ id: 3, molecule: 1, target: "TH", role: "functional",
+              assay_actions: [["ANTAGONIST", 1]] }),
+    ] }));
+    v.setClaimGrouping(mode);
+    return v;
+  }
+  // The data-open of the row, or of the line of one kind, at a record.
+  const opens = (html, record, kind) => {
+    const row = html.split('class="row-item" data-select="edge"').slice(1)
+      .find((r) => r.includes('data-other="' + record + '"'));
+    const from = kind ? row.slice(0, row.indexOf(">" + kind + "<")).lastIndexOf("data-open") : 0;
+    return row.slice(from).match(/data-open="([^"]+)"/)[1];
+  };
+  // The sections a reader sees open: one inside a folded section is not.
+  const openFolds = (html) => {
+    const out = [], stack = [];
+    for (const m of html.matchAll(/<details([^>]*)>(?:<summary[^>]*data-fold="([^"]+)")?|<\/details>/g)) {
+      if (m[0] === "</details>") { stack.pop(); continue; }
+      stack.push(/ open$/.test(m[1]));
+      // The species level is open unless folded, so it is left to its own test.
+      if (m[2] && stack.every(Boolean) && !/_(Homo_sapiens|Rattus_norvegicus)$/.test(m[2])) out.push(m[2]);
+    }
+    return out;
+  };
+  const pair = (v) => v.showEdge(v.lookupMolecule(1), v.lookupTarget(v.getSelection().extra), null);
+
+  test("under an action, that action opens with the row's kinds of claim, on both panels", () => {
+    for (const panel of ["target", "molecule"]) {
+      const v = viewer("mechanism");
+      const html = panel === "target" ? v.showTarget(v.lookupTarget("TR"))
+                                      : v.showMolecule(v.lookupMolecule(1));
+      v.openRow("edge", "1", "TR", opens(html, "TR"));
+      assert.deepEqual(plain(openFolds(pair(v))), ["edge_group_mech_ANTAGONIST",
+        "edge_group_mech_ANTAGONIST_curated", "edge_group_mech_ANTAGONIST_binding"]);
+    }
+  });
+
+  test("a measurement with a direction is under that action on the pair panel too", () => {
+    const v = viewer("mechanism");
+    v.openRow("edge", "1", "TH", opens(v.showTarget(v.lookupTarget("TH")), "TH"));
+    assert.deepEqual(plain(openFolds(pair(v))), ["edge_group_mech_ANTAGONIST",
+      "edge_group_mech_ANTAGONIST_functional"]);
+  });
+
+  test("a click on one claim's line opens that claim's section", () => {
+    const v = viewer("tier");
+    const html = v.showTarget(v.lookupTarget("TR"));
+    const line = { getAttribute: () => opens(html, "TR", "Binding") };
+    const attrs = { "data-select": "edge", "data-id": "1", "data-other": "TR" };
+    const row = { getAttribute: (k) => attrs[k] };
+    v.onAppClick({ preventDefault() {}, target: { closest: (sel) =>
+      sel === "[data-select]" ? row : sel === "[data-open]" ? line : null } });
+    assert.deepEqual(plain(openFolds(pair(v))), ["edge_group_supported",
+      "edge_group_supported_binding"], "Binding, and not Curated beside it");
+    // Switched to the other grouping, the same claim is still the open one.
+    v.setClaimGrouping("mechanism");
+    assert.deepEqual(plain(openFolds(pair(v))), ["edge_group_mech_ANTAGONIST",
+      "edge_group_mech_ANTAGONIST_binding"]);
+  });
+
+  test("a species the reader folded is opened by a click on one of its claims", () => {
+    const v = viewer("mechanism");
+    const rat = "edge_group_mech_ANTAGONIST_Rattus_norvegicus";
+    v.setSectionOpen(rat, false);
+    const row = opens(v.showMolecule(v.lookupMolecule(1)), "TR", "Binding");
+    assert.ok(row.split("|").includes(rat), row);
+    v.openRow("edge", "1", "TR", row);
+    assert.match(pair(v), new RegExp('" open><summary class="subsection-toggle" data-fold="' + rat + '"'));
+  });
+
+  test("the pair panel files every claim where the molecule panel does, GtoPdb's direction included", () => {
+    // Caffeine's functional claim at rat ADORA1 was under Antagonist on the
+    // molecule panel and under Functional alone on the panel it opened.
+    const v = loadViewer(withGtopdbFile(orthologueCatalogue({ claims: [
+      claim({ id: 1, molecule: 1, target: "TR" }),
+      claim({ id: 2, molecule: 1, target: "TR", role: "functional" }),
+    ] }), buildGtopdb({ actions: [
+      { molecule: 1, target: "TR", action_type: "ANTAGONIST", gtp_type: "Antagonist",
+        gtp_action: "Antagonist", primary_target: 0, endogenous: 0, gtp_ligand_id: 1,
+        gtp_target_id: 18 },
+    ], claims: [], status: {}, release: "2026.3" })));
+    v.setClaimGrouping("mechanism");
+    const html = v.showMolecule(v.lookupMolecule(1));
+    const line = opens(html, "TR", "Functional");
+    v.openRow("edge", "1", "TR", line);
+    const edge = pair(v);
+    assert.deepEqual(plain(openFolds(edge)), ["edge_group_mech_ANTAGONIST",
+      "edge_group_mech_ANTAGONIST_functional"], "Functional, and not Binding beside it");
+    assert.ok(!edge.includes("edge_group_no_direction"));
+    assert.match(edge.slice(edge.indexOf('data-fold="edge_group_mech_ANTAGONIST_functional"')),
+                 /Antagonist<[^\n]*?, per GtoPdb/);
+  });
+
+  test("a target's name opens the pair with nothing unfolded, and does not fold its entry", () => {
+    // 2026-12-24, at the user's request.
+    const v = viewer("mechanism");
+    const html = v.showMolecule(v.lookupMolecule(1));
+    const links = [...html.matchAll(/<a href="#" class="pair-link" data-select="edge" data-id="1" data-other="([^"]+)" data-open="">([^<]+)</g)];
+    assert.deepEqual(plain(links.map((m) => [m[1], m[2]])), [["TH", "Mu-type opioid receptor"]]);
+    // It sits in the heading of an entry with two species, so the click has to
+    // reach the link and leave the fold alone.
+    const fold = "claims_mech_ANTAGONIST_tTH";
+    assert.match(html, new RegExp('data-fold="' + fold + '"><a href="#" class="pair-link"'));
+    const attrs = { "data-select": "edge", "data-id": "1", "data-other": "TH", "data-open": "" };
+    const link = { getAttribute: (k) => attrs[k] };
+    const summary = { getAttribute: () => fold, parentNode: { open: true } };
+    v.onAppClick({ preventDefault() {}, target: { closest: (sel) =>
+      sel === "summary[data-fold]" ? summary
+        : ["a[data-select]", "[data-select]", "[data-open]"].includes(sel) ? link : null } });
+    assert.equal(v.sectionOpen(fold, true), true, "the entry is not folded by it");
+    assert.equal(v.getSelection().kind + ":" + v.getSelection().extra, "edge:TH");
+    assert.deepEqual(plain(openFolds(pair(v))), []);
+  });
+
+  test("it is this visit's alone, Back restores it, and a fold the reader closes stays closed", () => {
+    const v = viewer("mechanism");
+    const key = "edge_group_mech_ANTAGONIST", kind = key + "_curated";
+    v.openRow("edge", "1", "TR", key + "|" + kind);
+    v.select("edge", 1, "TH");
+    assert.deepEqual(plain(openFolds(pair(v))), [], "the next pair opens folded");
+    v.goBack();
+    assert.deepEqual(plain(openFolds(pair(v))), [key, kind]);
+    v.setSectionOpen(key, false);
+    assert.deepEqual(plain(openFolds(pair(v))), []);
   });
 });

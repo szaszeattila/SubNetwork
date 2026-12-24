@@ -423,7 +423,7 @@ export function study(over = {}) {
 }
 
 export function buildData({ molecules = [], targets = [], claims = [],
-                            indications = {}, trial_status = {}, classes = null,
+                            indications = {}, us_labels = null, trial_status = {}, classes = null,
                             meta = {} } = {}) {
   const strings = new Interner();
   const encodedMolecules = molecules.map((m) => {
@@ -476,6 +476,17 @@ export function buildData({ molecules = [], targets = [], claims = [],
                    // D24: the ATC classes ('|'-joined) and an unread label's reason
                    opt(r[8]), opt(r[9])];
       while (row.length > 5 && row[row.length - 1] === null) row.pop();
+      return row;
+    });
+  }
+  // D29: [mesh_id, heading, names it?, words, set id, application, '|'-joined
+  // other ingredients], trailing nulls dropped. A key the export leaves out
+  // where the database has none, so a fixture without it has none either.
+  const encodedLabels = {};
+  for (const [key, rows] of Object.entries(us_labels || {})) {
+    encodedLabels[key] = rows.map((r) => {
+      const row = [r[0], strings.intern(r[1]), r[2] ? 1 : 0, opt(r[3]), r[4], r[5] || null, opt(r[6])];
+      while (row[row.length - 1] === null) row.pop();
       return row;
     });
   }
@@ -541,6 +552,7 @@ export function buildData({ molecules = [], targets = [], claims = [],
     targets: encodedTargets,
     claims: encodedClaims,
     indications: encodedIndications,
+    ...(us_labels ? { us_labels: encodedLabels } : {}),
     trial_status: encodedTrials,
     exclusions: [],
     source_coverage: [],

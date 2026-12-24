@@ -49,9 +49,9 @@ describe("a measured claim names the pair's direction and its source", () => {
     const functional = v.allClaims().find((c) => c.id === 2);
     for (const c of [binding, functional]) {
       assert.match(v.claimDetail(c),
-        /direction<span class="help-text">[^<]+<\/span><\/span>: ANTAGONIST per ChEMBL&#39;s functional-assay label \(2 studies\)/);
+        /Antagonist<span class="help-text">[^<]+<\/span><\/span>, per 2 functional studies$/);
     }
-    assert.match(v.claimDetail(v.allClaims().find((c) => c.id === 3)), /AGONIST per ChEMBL&#39;s functional-assay label \(1 study\)/);
+    assert.match(v.claimDetail(v.allClaims().find((c) => c.id === 3)), /Agonist<span class="help-text">[^<]+<\/span><\/span>, per 1 functional study$/);
   });
 
   test("GtoPdb's action at the pair is named as GtoPdb's", () => {
@@ -62,7 +62,7 @@ describe("a measured claim names the pair's direction and its source", () => {
     ], claims: [], status: {}, release: "2026.3" }));
     const v = loadViewer(data);
     const detail = v.claimDetail(v.allClaims().find((c) => c.id === 1));
-    assert.match(detail, /: ANTAGONIST per GtoPdb and ChEMBL&#39;s functional-assay label \(2 studies\)$/);
+    assert.match(detail, /Antagonist<span class="help-text">[^<]+<\/span><\/span>, per GtoPdb and 2 functional studies$/);
   });
 
   test("ChEMBL's own curated direction at the pair is named too, once per action", () => {
@@ -79,14 +79,14 @@ describe("a measured claim names the pair's direction and its source", () => {
       ],
     }));
     const detail = v.claimDetail(v.allClaims().find((c) => c.id === 1));
-    assert.match(detail, /: ANTAGONIST per ChEMBL&#39;s curators and ChEMBL&#39;s functional-assay label \(1 study\); INVERSE AGONIST per ChEMBL&#39;s functional-assay label \(1 study\)$/);
+    assert.match(detail, /Antagonist<span class="help-text">[^<]+<\/span><\/span>, per ChEMBL and 1 functional study; .*Inverse agonist<span class="help-text">[^<]+<\/span><\/span>, per 1 functional study$/);
   });
 
   test("the headings no longer say a measured group has no direction", () => {
     const v = loadViewer(labelled());
     v.setClaimGrouping("mechanism");
     const html = v.showMolecule(v.lookupMolecule(1));
-    assert.match(html, /· measured affinity<\/span>/);
+    assert.match(html, /class="claim-kind"[^\n]*?>Binding</);
     assert.doesNotMatch(html, /measured (affinity|activity), no direction/);
   });
 
@@ -114,18 +114,16 @@ describe("a functional claim sits under the action its assay label gives", () =>
   test("it is grouped under that action, and its row says it was functional", () => {
     const v = loadViewer(labelled());
     const groups = v.claimGroups(v.moleculeClaims(1), "mechanism");
-    assert.deepEqual(plain(groups.map((g) => [g.heading, g.subgroups.map((s) =>
-      [s.heading, s.rows.map((c) => c.id)])])),
-      [["Antagonist", [["Functional", [2]]]], ["No direction", [["Binding", [1]]]]]);
+    assert.deepEqual(plain(groups.map((g) => [g.heading, g.rows.map((c) => [c.role, c.id])])),
+      [["Antagonist", [["functional", 2]]], ["Effect not recorded", [["binding", 1]]]]);
     const byId = (id) => v.allClaims().find((c) => c.id === id);
-    // The subheading says the kind of claim, and the row does not say the
-    // action again, only whose it is (2026-11-11, at the user's request).
+    // The line's own label says the kind of claim; the action is named with
+    // whose it is, one phrase for every heading (2026-12-24).
     const under = v.claimDetail(byId(2), true, "ANTAGONIST");
     assert.doesNotMatch(under, /^functional · /);
-    assert.match(under, /<\/span><\/span> from ChEMBL&#39;s functional-assay label \(2 studies\)$/);
-    assert.doesNotMatch(under, /ANTAGONIST/);
-    // Under No direction, a direction from elsewhere at the pair is still named.
-    assert.match(v.claimDetail(byId(1), true, null), /: ANTAGONIST per ChEMBL&#39;s functional-assay label/);
+    assert.match(under, /Antagonist<span class="help-text">[^<]+<\/span><\/span>, per 2 functional studies$/);
+    // Under Effect not recorded, a direction from elsewhere at the pair is still named.
+    assert.match(v.claimDetail(byId(1), true, null), /Antagonist<span class="help-text">[^<]+<\/span><\/span>, per 2 functional studies/);
   });
 
   test("a claim with two labels is under both, as the filter keeps it for either", () => {
@@ -137,9 +135,11 @@ describe("a functional claim sits under the action its assay label gives", () =>
     }));
     const headings = v.claimGroups(v.moleculeClaims(1), "mechanism").map((g) => g.heading);
     assert.deepEqual(plain(headings), ["Antagonist", "Inverse agonist"]);
-    // Under one, the row names the other as "also".
+    // Under one, the row names that one first and the other after it.
     assert.match(v.claimDetail(v.allClaims()[0], true, "ANTAGONIST"),
-      /from ChEMBL&#39;s functional-assay label \(2 studies\); also INVERSE AGONIST per ChEMBL&#39;s functional-assay label \(1 study\)$/);
+      /Antagonist<span class="help-text">[^<]+<\/span><\/span>, per 2 functional studies; .*Inverse agonist<span class="help-text">[^<]+<\/span><\/span>, per 1 functional study$/);
+    assert.match(v.claimDetail(v.allClaims()[0], true, "INVERSE AGONIST"),
+      /Inverse agonist<span class="help-text">[^<]+<\/span><\/span>, per 1 functional study; .*Antagonist<span class="help-text">[^<]+<\/span><\/span>, per 2 functional studies$/);
     for (const token of ["ANTAGONIST", "INVERSE AGONIST"]) {
       v.resetFilters();
       v.toggleMechanism(token);
@@ -168,9 +168,50 @@ describe("a functional claim sits under the action its assay label gives", () =>
     ], claims: [], status: {}, release: "2026.3" }));
     const v = loadViewer(data);
     const groups = v.claimGroups(v.moleculeClaims(1), "mechanism");
-    assert.deepEqual(plain(groups.map((g) => [g.heading, g.subgroups.map((s) =>
-      [s.heading, s.rows.map((c) => c.id)])])),
-      [["Antagonist", [["Binding", [1]], ["Functional", [2]]]]]);
+    assert.deepEqual(plain(groups.map((g) => [g.heading, g.rows.map((c) => [c.role, c.id])])),
+      [["Antagonist", [["binding", 1], ["functional", 2]]]]);
+  });
+});
+
+describe("ChEMBL's curated action reaches the measurements beside it, as GtoPdb's does", () => {
+  // 2026-12-23, the user's call. Display and the Action filter only.
+  const curated = (over) => claim(Object.assign({ role: "curated", tier_reason: "curated_support",
+    curated_support: 1, multiple_study_support: 0, endpoints: [], supporting_endpoint_class: null }, over));
+  const viewer = (over = {}) => loadViewer(buildData({
+    molecules: [molecule({ id: 1, chembl_id: "CHEMBL1", name: "X" })],
+    targets: [target({ chembl_id: "T_D2", components: [D2] })],
+    claims: [claim({ id: 1, molecule: 1, target: "T_D2" }),
+             curated(Object.assign({ id: 2, molecule: 1, target: "T_D2", action_type: "ANTAGONIST" }, over))],
+  }));
+  const measured = (v) => v.allClaims().find((c) => c.id === 1);
+
+  test("it is under that action, the filter keeps it, and its row names the curators", () => {
+    const v = viewer();
+    assert.deepEqual(plain(v.claimDirections(measured(v))), ["ANTAGONIST"]);
+    v.setFilter("mechanism", ["ANTAGONIST"]);
+    assert.equal(v.claimVisible(measured(v)), true);
+    v.setFilter("mechanism", ["uncurated"]);
+    assert.equal(v.claimVisible(measured(v)), false);
+    assert.match(v.claimDetail(measured(v), true, "ANTAGONIST"), /Antagonist<span class="help-text">[^<]+<\/span><\/span>, per ChEMBL$/);
+    // No tier moves, and it is still a measured claim.
+    assert.equal(v.isCuratedRole(measured(v)), false);
+    assert.ok(!measured(v).curated_support);
+  });
+
+  test("an action withheld as an error, or never named, gives none", () => {
+    for (const over of [{ action_type: null },
+                        { action_type: null, action_exclusion: "contradicted by its own reference" }]) {
+      const v = viewer(over);
+      assert.equal(v.claimDirections(measured(v)).length, 0);
+    }
+  });
+
+  test("one in a layer the basis filter hides gives none, as its row says", () => {
+    const v = viewer({ basis: "broader" });
+    v.setFilter("basis", "human_direct");
+    assert.equal(v.claimDirections(measured(v)).length, 0);
+    v.setFilter("basis", "all");
+    assert.equal(v.claimDirections(measured(v)).length, 1);
   });
 });
 
