@@ -2425,6 +2425,16 @@ now the action or the tier, then the species, then the kind of claim: *Antagonis
   only one under its whole heading. Opening the only kind of every species put two
   screens of rat and guinea-pig measurements under a folded human row.
 
+**A claim's block gives each value once** (2026-12-24, at the user's request). Its
+top line was the summary written for the molecule and target panels, where a claim
+has one line: "binding:Ki median 100 µM from 4 measurements in 4 publications",
+over an *Endpoint classes* list giving the same median and counts, on all 27,770
+measured claims. The block leaves them to the list, where *supported here* marks
+the class that earned the tier, and keeps the line for what the list cannot say: a
+direction and its source, or bounds with no exact value. *Measurements (exact)* is
+a total across endpoint classes, so it is shown only where there are several;
+21,672 claims have one. The two claim lists keep their summary line.
+
 **A non-human record links its human protein's article, and says so**
 (2026-10-18, at the user's request: the human analogue "is what makes them
 interesting targets"). Wikidata holds human proteins, so a rat or dog record's

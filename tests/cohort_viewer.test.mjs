@@ -1722,7 +1722,32 @@ describe("the panel says what it is counting", () => {
     assert.match(html, /binding:Ki<\/b> <span class="help" tabindex="0"><span class="pill supported">supported here/);
     assert.ok(!/binding:IC50<\/b> <span class="help" tabindex="0"><span class="pill supported">/.test(html));
     // And the stronger value is still shown, named as the endpoint it is.
-    assert.match(html, /strongest value[\s\S]*binding:IC50/);
+    assert.match(html, /<b>binding:IC50<\/b> <div class="small">median 10\.7 µM/);
+  });
+
+  test("a claim's block gives each value once, in its endpoint list", () => {
+    // 2026-12-24, at the user's request: the claim lists' one-line summary stood
+    // over the list it summarises, and a total over one endpoint class too.
+    const v = loadViewer(buildData({
+      molecules: [molecule({ id: 1 })], targets: [target({ chembl_id: "T" })],
+      claims: [claim({ id: 1, molecule: 1, target: "T", n_measurements: 4,
+                       endpoints: [endpoint({ endpoint_class: "binding:Ki", n_measurements: 4,
+                                              median_nm: 100000, supported: 1 })] })],
+    }));
+    const c = v.allClaims()[0];
+    const one = v.claimBlockHTML(c, null, null, false, true);
+    assert.equal(one.split("median 100 µM").length - 1, 1);
+    assert.equal(one.split("4 measurements").length - 1, 1);
+    assert.ok(!/across all endpoint classes/.test(one));
+    assert.match(one, /class="help"[^>]*>Distinct studies/);
+    // The lists have only the line, so there it still says the value.
+    assert.match(v.claimDetail(c, true, null, true), /^Ki median 100 µM from 4 measurements/);
+    assert.match(v.showMolecule(v.lookupMolecule(1)), /Ki median 100 µM from 4 measurements/);
+    // Several classes: the total is a number of its own, and stays.
+    const w = loadViewer(catalogue());
+    const several = w.claimBlockHTML(w.allClaims().find((x) => x.id === 1), null, null, false, true);
+    assert.match(several, /12 across all endpoint classes/);
+    assert.ok(!/median[^<]*from \d+ measurement/.test(several));
   });
 
   test("a Supported pill is not repeated as a reason underneath itself", () => {

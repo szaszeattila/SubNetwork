@@ -4784,7 +4784,9 @@ function detailSaysMechanism(claim) {
 // `ownLine` is true on the target panel's molecule rows, where the claim's kind
 // stands at the head of its line and the row says the pair's directions once
 // for all its claims: "Binding ... Ki median", not "binding:Ki median".
-function claimDetail(claim, headed, underAction, ownLine) {
+// `valuesBelow` is true in a claim's block, which lists every endpoint class
+// under this line: the median and its counts are said there, once.
+function claimDetail(claim, headed, underAction, ownLine, valuesBelow) {
   const parts = [];
   const pillSaysCurated = claim.tier === "supported" && !!claim.curated_support;
   const curatedRow = isCuratedRole(claim) && pillSaysCurated;
@@ -4813,7 +4815,9 @@ function claimDetail(claim, headed, underAction, ownLine) {
     const name = String(e.endpoint_class), prefix = claim.role + ":";
     return esc(ownLine && name.indexOf(prefix) === 0 ? name.slice(prefix.length) : name);
   };
-  if (shown) {
+  if (shown && valuesBelow) {
+    // Nothing to add to the list below.
+  } else if (shown) {
     parts.push(endpointName(shown) + " median " + esc(fmtNM(shown.median_nm)) +
       " from " + plural(shown.n_measurements, "measurement") + " in " +
       plural(shown.n_publications, "publication"));
@@ -6477,7 +6481,7 @@ function observationRowHTML(o, studies) {
 function claimBlockHTML(claim, ev, note, open, headed, underAction) {
   let h = '<div class="claim-block">';
   h += "<div>" + tierPill(claim) + basisPill(claim) + conflictPills(claim) + "</div>";
-  const detail = claimDetail(claim, headed, underAction);
+  const detail = claimDetail(claim, headed, underAction, false, true);
   if (detail) h += '<div class="small">' + detail + "</div>";
   if (note) h += '<div class="small muted">' + note + "</div>";
   // The rule this claim was tiered under, only where the pill has not already
@@ -6516,10 +6520,18 @@ function claimBlockHTML(claim, ev, note, open, headed, underAction) {
   // them says "0 measurements, 0 studies" about something that was never
   // measured, which reads as a finding rather than as the wrong question.
   if (!isCuratedRole(claim)) {
+  // A total across endpoint classes is one only where there are several: with
+  // one, its own row below gives the same number (2026-12-24, at the user's
+  // request; 21,672 of 27,770 measured claims).
+  const total = (claim.endpoints || []).length !== 1 ||
+                claim.endpoints[0].n_measurements !== claim.n_measurements;
   h += '<table class="kv">';
-  h += "<tr><td>" + helpLabel("Measurements (exact)", "counts") + "</td><td>" +
-       esc(String(claim.n_measurements || 0)) + " across all endpoint classes</td></tr>";
-  h += "<tr><td>Distinct studies</td><td>" + esc(String(claim.n_studies || 0)) +
+  if (total) {
+    h += "<tr><td>" + helpLabel("Measurements (exact)", "counts") + "</td><td>" +
+         esc(String(claim.n_measurements || 0)) + " across all endpoint classes</td></tr>";
+  }
+  h += "<tr><td>" + (total ? "Distinct studies" : helpLabel("Distinct studies", "counts")) +
+       "</td><td>" + esc(String(claim.n_studies || 0)) +
        " behind any retained row, of which " + esc(String(claim.n_publications || 0)) +
        ((claim.n_publications || 0) === 1 ? " is" : " are") +
        " publication-class</td></tr>";

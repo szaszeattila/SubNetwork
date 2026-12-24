@@ -668,7 +668,7 @@ MeSH structure classes, **663** link one too, in the `class_wikipedia` table:
 no article through the main article its English category declares (Xanthines
 to *Xanthine*).
 
-The pipeline suite is 614 tests and the node suites are 833 (604 cohort
+The pipeline suite is 614 tests and the node suites are 834 (605 cohort
 viewer, 222 legacy viewer, 7 similarity harness).
 
 The similarity ranking is graded by `analysis/similarity_harness/evaluate.mjs`
@@ -927,7 +927,8 @@ behaviour a rule here describes.
   species, the record it was opened at first, then kind of claim, with "Group
   claims by" one state for all three panels. `edgeClaimGroups` takes its
   headings from `claimGroups`, so a claim is under the same heading wherever it
-  is read; by tier, *Retained claims* is a third heading.
+  is read; by tier, *Retained claims* is a third heading. A claim's block gives
+  each value once, in its endpoint list, never in a summary line above it too.
 - **A claim row opens the pair at the section it came from** (2026-12-23, the
   user's call): `data-open` names the edge panel's sections (`opensAttr`), a
   claim's own line its own section, and that line alone is highlighted under
