@@ -692,7 +692,7 @@ FDA drug labels stand beside ChEMBL's approvals in `molecule_us_labels` (D29):
 **263** conditions a US label names as an approved use, and 25 that ChEMBL
 calls approved by WHO class alone and the drug's US label does not list.
 
-The pipeline suite is 625 tests and the node suites are 871 (642 cohort
+The pipeline suite is 625 tests and the node suites are 874 (645 cohort
 viewer, 222 legacy viewer, 7 similarity harness).
 
 The similarity ranking is graded by `analysis/similarity_harness/evaluate.mjs`
@@ -926,9 +926,10 @@ behaviour a rule here describes.
   a target beyond the class ChEMBL files it under, labelled *Protein class
   (ChEMBL)* (`proteinClasses`), no main action beside a drug on a condition. The
   one summary is what a molecule is **approved for** (`approvalSummaryHTML`): one
-  list, conditions outside the page's scope included; nothing at all where
-  nothing is approved, never "not approved"; and an approval read off a WHO
-  class said apart from the rest (D24).
+  list, conditions outside the page's scope included; a general condition named
+  once with its kinds beside it, never MeSH's "Arthritis, Gouty" in a sentence
+  (`conditionGroups`); nothing at all where nothing is approved, never "not
+  approved"; and an approval read off a WHO class said apart from the rest (D24).
 - **The tiers read *Confirmed by curators*, *Replicated*, *Not replicated* and
   *Inconclusive*** (2026-12-24, the user's call); *Supported* names the first two
   together, in the filter, the tier heading and the legend. *Not directly human*

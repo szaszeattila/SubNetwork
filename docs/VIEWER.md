@@ -2556,6 +2556,16 @@ What moved:
   carries no source for them, so one resting on a WHO class cannot be told from
   the rest, and the help text says so. The formula, ATC codes and MeSH record are
   folded under *Identifiers*.
+  A general condition is named once, with its kinds beside it
+  (`conditionGroups`, later the same day, reported by the user). MeSH writes a
+  kind back to front, "Arthritis, Gouty", so in a sentence its comma read as the
+  list's: naproxen was approved for "Arthritis, Arthritis, Gouty, Arthritis,
+  Juvenile and 12 more", and 133 summaries repeated a condition that way. It reads
+  "Arthritis (including Gouty, Juvenile and Rheumatoid)". *Including* is said only
+  where the general condition is itself approved; "Arthritis (Gouty and
+  Rheumatoid)" is those two alone. A kind on its own is turned round ("Social
+  Phobia"). "N more" counts conditions, not names. Only this sentence does it: a
+  list or a heading has no comma to confuse, and keeps MeSH's own words.
 - **Target.** *Components* shows only where there are several; for one protein it
   was a row saying "1" over a section listing the target itself. *Protein class
   (ChEMBL)* gives the category ChEMBL files the protein under, named as ChEMBL's

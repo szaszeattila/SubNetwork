@@ -5724,28 +5724,77 @@ function hasApprovedCondition(mol) {
   return approvedIndications(mol).length > 0 || approvedElsewhere(mol).length > 0;
 }
 
+// Conditions named in a sentence, each general one once with its kinds beside
+// it. MeSH writes a kind back to front, "Arthritis, Gouty", so its comma read as
+// the list's own and naproxen was approved for "Arthritis, Arthritis, Gouty,
+// Arthritis, Juvenile" (2026-12-24, reported by the user). A kind alone is turned
+// round ("Rheumatoid Arthritis"). "Including" is said only where the general
+// condition is itself approved: "Arthritis (Gouty and Rheumatoid)" is those two.
+// An approval beside another drug names that drug, so it is never folded in.
+// Each group carries its items, for a caller to count, and its text without links.
+function conditionGroups(items) {
+  const groups = new Map();
+  items.forEach(function (item, n) {
+    const parts = item.heading.split(", ");
+    const key = item.note ? n : parts[0];
+    let g = groups.get(key);
+    if (!g) groups.set(key, g = { base: parts[0], items: [], general: null, kinds: [] });
+    g.items.push(item);
+    if (parts.length === 1) g.general = item;
+    else g.kinds.push({ item: item, qualifier: parts.slice(1).reverse().join(" ") });
+  });
+  return Array.from(groups.values()).map(function (g) {
+    const say = function (show) {
+      if (!g.kinds.length) return show(g.general, g.base);
+      if (!g.general && g.kinds.length === 1) {
+        return show(g.kinds[0].item, g.kinds[0].qualifier + " " + g.base);
+      }
+      const kinds = listOf(g.kinds.map(function (k) { return show(k.item, k.qualifier); }));
+      return g.general ? show(g.general, g.base) + " (including " + kinds + ")"
+                       : esc(g.base) + " (" + kinds + ")";
+    };
+    return {
+      items: g.items,
+      text: say(function (item, words) { return esc(words); }),
+      html: say(function (item, words) {
+        return (item.mesh_id ? '<a href="#" data-select="condition" data-id="' +
+                               esc(item.mesh_id) + '">' + esc(words) + "</a>" : esc(words)) +
+               (item.note ? " (" + esc(item.note) + ")" : "");
+      }),
+    };
+  });
+}
+
 function approvalSummaryHTML(mol) {
   if (!hasApprovedCondition(mol)) return "";
   const rows = approvedIndications(mol);
   const byClass = rows.filter(byWhoClassOnly);
   const cited = rows.filter(function (i) { return byClass.indexOf(i) < 0; });
-  const names = function (list) {
-    return list.map(function (i) {
-      return '<a href="#" data-select="condition" data-id="' + esc(i.mesh_id) + '">' +
-             esc(i.heading) + "</a>" + (withOthers(i) ? " (" + esc(withOthers(i)) + ")" : "");
-    });
+  const item = function (i) {
+    return { heading: i.heading, mesh_id: i.mesh_id, note: withOthers(i) };
   };
-  const elsewhere = approvedElsewhere(mol);
-  const more = elsewhere.length - APPROVED_ELSEWHERE_SHOWN;
-  const others = elsewhere.slice(0, APPROVED_ELSEWHERE_SHOWN).map(esc);
-  if (more > 0) others.push('<span title="' + esc(elsewhere.join(", ")) + '">' + more + " more</span>");
+  const html = function (g) { return g.html; };
+  const groups = conditionGroups(cited.map(item).concat(approvedElsewhere(mol).map(function (h) {
+    return { heading: h };
+  })));
+  const linked = groups.filter(function (g) { return g.items[0].mesh_id; });
+  const elsewhere = groups.filter(function (g) { return !g.items[0].mesh_id; });
+  const others = elsewhere.slice(0, APPROVED_ELSEWHERE_SHOWN).map(html);
+  const more = elsewhere.slice(APPROVED_ELSEWHERE_SHOWN).reduce(function (n, g) {
+    return n + g.items.length;
+  }, 0);
+  if (more) {
+    others.push('<span title="' + elsewhere.map(function (g) { return g.text; }).join(", ") +
+                '">' + more + " more</span>");
+  }
   const lead = helpLabel("Approved for", "approved_for") + " ";
   const parts = [];
-  const approvedFor = names(cited).concat(others);
+  const approvedFor = linked.map(html).concat(others);
   if (approvedFor.length) parts.push(lead + listOf(approvedFor) + ".");
   if (byClass.length) {
-    parts.push(approvedFor.length ? "By WHO drug class only: " + listOf(names(byClass)) + "."
-                                  : lead + listOf(names(byClass)) + ", by WHO drug class only.");
+    const classed = listOf(conditionGroups(byClass.map(item)).map(html));
+    parts.push(approvedFor.length ? "By WHO drug class only: " + classed + "."
+                                  : lead + classed + ", by WHO drug class only.");
   }
   const w = withdrawalNote(mol);
   if (w) {
