@@ -82,7 +82,8 @@ function text(node) {
   return (node.childNodes || []).map(text).join("");
 }
 function claimRows(root) {
-  return [...elements(root)].filter((e) => e.getAttribute("data-select") === "edge");
+  // A target's name is a link to the same pair, inside the row it names.
+  return [...elements(root)].filter((e) => e.getAttribute("data-select") === "edge" && e.tagName !== "A");
 }
 function visibleClaimNames(root) {
   return claimRows(root).filter((e) => shown(root, e))

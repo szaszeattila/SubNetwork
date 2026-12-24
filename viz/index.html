@@ -227,7 +227,12 @@
      the row keeps its outline and gives up its fill, or the highlight says the
      click is for the whole row (2026-12-23, at the user's request). */
   .claim-line[data-open]:hover { background: #2a3342; box-shadow: inset 2px 0 0 var(--accent); }
-  .row-item:has(.claim-line[data-open]:hover) { background: none; }
+  .row-item:has(.claim-line[data-open]:hover), .row-item:has(.pair-link:hover) { background: none; }
+  /* A target's name in a molecule's claims: the pair, with nothing unfolded.
+     Underlined to look pressable beside the arrow that folds the entry. */
+  .pair-link { color: inherit; text-decoration: underline; text-decoration-color: var(--text-dim);
+               text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .pair-link:hover { color: var(--accent); text-decoration-color: currentColor; }
   .claim-line .claim-kind { color: var(--text); margin-right: 4px; }
   /* The kinds of claim inside an action on the interaction panel. */
   .claim-kind-group { margin: 4px 0 4px 8px; }
@@ -5912,9 +5917,11 @@ function moleculeClaimSectionsHTML(visible, ctx, mode) {
       const most = function (field) {
         return Math.max.apply(null, claims.map(function (c) { return c[field] || 0; }));
       };
+      // The protein's name where it holds several species, else the record's own.
+      const several = claims.some(function (c) { return c.target !== claims[0].target; });
       return { claims: claims, rank: moleculeEvidenceRank(claims),
                pubs: most("n_publications"), meas: most("n_measurements"),
-               name: t ? nodeTarget(t).name : claims[0].target };
+               name: !t ? claims[0].target : several ? nodeTarget(t).name : t.name };
     });
     // The kind of evidence first, as on the target panel, then how much of it.
     entries.sort(function (a, b) {
@@ -5936,8 +5943,17 @@ function claimTargetHTML(entry, sec, ctx) {
       opensAttr(claims, sec) + ">" + title +
       claimLinesHTML(claims, sec) + note + "</div>";
   };
+  // The name alone opens the pair with nothing unfolded (2026-12-24, at the
+  // user's request): in an entry with several species a click on the heading
+  // only folded it, and every other way in unfolded a section. Its empty
+  // data-open is what keeps a row's own sections out of it.
+  const pairLink = function (id) {
+    return '<a href="#" class="pair-link" data-select="edge" data-id="' +
+      esc(String(entry.claims[0].molecule)) + '" data-other="' + esc(id) +
+      '" data-open="">' + esc(entry.name) + "</a>";
+  };
   const first = lookupTarget(entry.claims[0].target);
-  if (!first) return row(entry.claims[0].target, esc(entry.name), entry.claims, "");
+  if (!first) return row(entry.claims[0].target, pairLink(entry.claims[0].target), entry.claims, "");
   const all = proteinRecords(first);
   const records = all.filter(function (r) {
     return entry.claims.some(function (c) { return c.target === r.chembl_id; });
@@ -5945,7 +5961,7 @@ function claimTargetHTML(entry, sec, ctx) {
   if (records.length < 2) {
     // The kind of target is said where it is not one protein: a claim at a
     // family is about the set (D06).
-    return row(first.chembl_id, esc(first.name) + ' <span class="muted">(' +
+    return row(first.chembl_id, pairLink(first.chembl_id) + ' <span class="muted">(' +
       esc(speciesName(first)) + ")" + (first.target_type === "SINGLE PROTEIN" ? ""
         : " · " + esc(first.target_type)) + "</span>", entry.claims,
       containmentNoteHTML(first, ctx));
@@ -5960,8 +5976,8 @@ function claimTargetHTML(entry, sec, ctx) {
   }
   const fold = "claims_" + sec.key + "_" + targetNodeKey(first);
   return '<details class="subsection target-entry"' + (sectionOpen(fold, true) ? " open" : "") +
-    '><summary class="subsection-toggle" data-fold="' + esc(fold) + '">' + esc(entry.name) +
-    ' <span class="muted">· ' + esc(records.map(speciesName).join(", ")) + "</span></summary>" +
+    '><summary class="subsection-toggle" data-fold="' + esc(fold) + '">' +
+    pairLink(records[0].chembl_id) + ' <span class="muted">· ' + esc(records.map(speciesName).join(", ")) + "</span></summary>" +
     body + "</details>";
 }
 
@@ -11249,7 +11265,8 @@ function onAppClick(event) {
   }
   const fold = event.target && event.target.closest
     ? event.target.closest("summary[data-fold]") : null;
-  if (fold) {
+  // A link inside a heading goes where it says; the rest of the heading folds.
+  if (fold && !event.target.closest("a[data-select]")) {
     const details = fold.parentNode;
     setSectionOpen(fold.getAttribute("data-fold"), !(details && details.open));
     return;

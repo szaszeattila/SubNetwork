@@ -765,6 +765,27 @@ describe("a claim row opens the pair at the section it came from (2026-12-23)", 
                  /direction<[^\n]*? from GtoPdb/);
   });
 
+  test("a target's name opens the pair with nothing unfolded, and does not fold its entry", () => {
+    // 2026-12-24, at the user's request.
+    const v = viewer("mechanism");
+    const html = v.showMolecule(v.lookupMolecule(1));
+    const links = [...html.matchAll(/<a href="#" class="pair-link" data-select="edge" data-id="1" data-other="([^"]+)" data-open="">([^<]+)</g)];
+    assert.deepEqual(plain(links.map((m) => [m[1], m[2]])), [["TH", "Mu-type opioid receptor"]]);
+    // It sits in the heading of an entry with two species, so the click has to
+    // reach the link and leave the fold alone.
+    const fold = "claims_mech_ANTAGONIST_tTH";
+    assert.match(html, new RegExp('data-fold="' + fold + '"><a href="#" class="pair-link"'));
+    const attrs = { "data-select": "edge", "data-id": "1", "data-other": "TH", "data-open": "" };
+    const link = { getAttribute: (k) => attrs[k] };
+    const summary = { getAttribute: () => fold, parentNode: { open: true } };
+    v.onAppClick({ preventDefault() {}, target: { closest: (sel) =>
+      sel === "summary[data-fold]" ? summary
+        : ["a[data-select]", "[data-select]", "[data-open]"].includes(sel) ? link : null } });
+    assert.equal(v.sectionOpen(fold, true), true, "the entry is not folded by it");
+    assert.equal(v.getSelection().kind + ":" + v.getSelection().extra, "edge:TH");
+    assert.deepEqual(plain(openFolds(pair(v))), []);
+  });
+
   test("it is this visit's alone, Back restores it, and a fold the reader closes stays closed", () => {
     const v = viewer("mechanism");
     const key = "edge_group_mech_ANTAGONIST", kind = key + "_curated";

@@ -2359,6 +2359,15 @@ selection and restored by Back, and never written to `sectionFolds`: following a
 link is not asking for that section on every later panel. An address
 (`#m=…&t=…`) does not carry it.
 
+**A target's name in the molecule panel opens the pair with nothing unfolded**
+(2026-12-24, at the user's request). In an entry with several species a click on
+the name only folded the entry, and a species or a line opened the pair at its own
+section, so there was no way to the pair as a whole. The name is now a link
+(`.pair-link`, with an empty `data-open`), in every entry, one species or several;
+the arrow and the rest of the heading still fold. It opens at the first species
+listed. A section the reader has opened by hand before is still open, as on any
+panel (`sectionFolds`).
+
 **ChEMBL's curated action reaches the measurements beside it, as GtoPdb's does**
 (2026-12-23, the user's call: "it should count the same"). A measured claim was
 sorted under GtoPdb's action at its pair and not under ChEMBL's, so it could sit

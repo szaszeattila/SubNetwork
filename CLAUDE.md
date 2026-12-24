@@ -668,7 +668,7 @@ MeSH structure classes, **663** link one too, in the `class_wikipedia` table:
 no article through the main article its English category declares (Xanthines
 to *Xanthine*).
 
-The pipeline suite is 614 tests and the node suites are 829 (600 cohort
+The pipeline suite is 614 tests and the node suites are 830 (601 cohort
 viewer, 222 legacy viewer, 7 similarity harness).
 
 The similarity ranking is graded by `analysis/similarity_harness/evaluate.mjs`
@@ -930,7 +930,8 @@ behaviour a rule here describes.
 - **A claim row opens the pair at the section it came from** (2026-12-23, the
   user's call): `data-open` names the edge panel's sections (`opensAttr`), a
   claim's own line its own section, and that line alone is highlighted under
-  the pointer. It holds for that selection and its Back
+  the pointer. A target's name in the molecule panel opens the pair with
+  nothing unfolded (2026-12-24). It holds for that selection and its Back
   step (`linkOpens`), never in `sectionFolds`, and is not in the address.
 - **"Find in this panel" hides rows, never claims** (2026-11-14, the user's
   request): it narrows the rendered panel letter by letter (`applyPanelFilter`),
