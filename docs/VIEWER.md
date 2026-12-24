@@ -2237,7 +2237,8 @@ leaves `shared` in contribution order.
   claim at, with this one first and each of the others opening its own
   panel. The drawn, hidden and retained counts are listed separately,
   never summed. It appears only where there is more than one record.
-  *Superseded on the edge panel by the next item:* the records are now
+  *Superseded on the edge panel by the next item, and again on 2026-12-24
+  below:* the records are now
   sections of the panel itself rather than rows that open other panels.
 
 **One protein, one node** (2026-10-10, at the user's request: "it's confusing
@@ -2288,6 +2289,9 @@ other two diamonds were the same protein.
 - **Search** lists a protein once, at the record that matched best — a rat
   record's ChEMBL id opens the protein at the rat claims — and says how many
   species it was recorded in.
+
+*The edge panel's sections are superseded below (2026-12-24):* the action or the
+tier is outermost there too, with the species inside it.
 
 Nothing counted changes: the score, the ranking and the pair panel read
 `proteinKey` as before (top-1 38.7%, MRR 0.5119). What moves is the picture:
@@ -2392,9 +2396,34 @@ each the kinds of claim (*Curated · ChEMBL*, *Curated · GtoPdb*, *Binding*,
 under both, as it is there. It is a heading and not evidence: no tier, colour or
 opposition reads it (D28), and each block still names whose the direction is.
 
-A target recorded in one species has no species level on its own panel, as before. The edge panel
-keeps its species outermost, because it is opened *at* a record: the claim that
-was clicked has to be in the first section.
+A target recorded in one species has no species level on its own panel, as before.
+
+**The interaction panel has the molecule panel's hierarchy and its toggle**
+(2026-12-24, at the user's request). It kept the species outermost, because it is
+opened *at* a record and the clicked claim had to be in the first section, so a
+reader going from caffeine to ADORA1 met the same claims in another order. It is
+now the action or the tier, then the species, then the kind of claim: *Antagonist*
+→ *Human* → *Curated · GtoPdb*, *Binding*, *Functional*. What that kept and moved:
+
+- **The clicked claim is still at the top.** The record the panel was opened at
+  comes first inside every heading, and the row that was clicked unfolds its own
+  heading, species and kinds (`opensAttr`).
+- **"Group claims by" is on this panel too**, one state for all three
+  (`getClaimGrouping`). A row names its claims' sections under both groupings, so
+  switching keeps what was clicked open.
+- **By tier there is a third heading, *Retained claims***, which the other two
+  panels never need: a retained claim is in neither tier, and only this panel lists
+  them beside the drawn ones. A claim the filters hide stays under its own tier and
+  says it is hidden. With no action in the heading, each claim says its own.
+- **Every heading is a section of its own**, with no *Claims* section around them,
+  as on the molecule panel. Each counts its claims, and drawn, hidden and retained
+  apart where they are not all drawn.
+- **A *Species* section holds each record's links, counts and GtoPdb action**, as
+  on the target panel, and names a record with no claim. It is there only where the
+  pair spans species, and so is the species level.
+- **A species is open until folded; a kind of claim is folded** unless it is the
+  only one under its whole heading. Opening the only kind of every species put two
+  screens of rat and guinea-pig measurements under a folded human row.
 
 **A non-human record links its human protein's article, and says so**
 (2026-10-18, at the user's request: the human analogue "is what makes them

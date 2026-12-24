@@ -599,22 +599,36 @@ describe("D20 in the panels: one panel per protein, its species kept apart", () 
     assert.match(h, /data-fold="target_claims_supported_Rattus_norvegicus_TB">Rat · TB <span/);
   });
 
-  test("the interaction panel puts the clicked species first and keeps the rest", () => {
+  test("the interaction panel puts the species inside the action or tier, the clicked one first", () => {
+    // The order of the panels that open it (2026-12-24, at the user's request).
+    const v = loadViewer(orthologueCatalogue({ withOrthologue: true }));
+    for (const [mode, key] of [["mechanism", "no_direction"], ["tier", "supported"]]) {
+      v.setClaimGrouping(mode);
+      const at = (h, k) => h.indexOf('data-fold="edge_group_' + key + k + '"');
+      const h = v.showEdge(v.lookupMolecule(1), v.lookupTarget("TH"), null);
+      assert.ok(h.startsWith("<h3>ALPHA → OPRM1 · Mu-type opioid receptor</h3>"), h.slice(0, 80));
+      assert.ok(h.includes("2 claims drawn as this line and counted as <b>one</b> shared target"));
+      const human = at(h, "_Homo_sapiens"), rat = at(h, "_Rattus_norvegicus");
+      assert.ok(at(h, "") > 0 && human > at(h, ""), "the species is inside the heading");
+      assert.ok(rat > human, "the record it was opened at first");
+      assert.match(h.slice(human, rat), /^[^>]*>Human <span class="muted">· 1 claim<\/span>/);
+      assert.match(h.slice(rat), /^[^>]*>Rat <span class="muted">· 1 claim<\/span>/);
+      // Two species to choose between, so neither's one kind of claim is thrown open.
+      assert.ok(!/claim-kind-group" open/.test(h));
+      // Opened at the rat record, the rat claims lead.
+      const r = v.showEdge(v.lookupMolecule(1), v.lookupTarget("TR"), null);
+      assert.ok(at(r, "_Rattus_norvegicus") > 0 && at(r, "_Homo_sapiens") > at(r, "_Rattus_norvegicus"));
+    }
+  });
+
+  test("a Species section holds each record's links and counts on the interaction panel", () => {
     const v = loadViewer(orthologueCatalogue({ withOrthologue: true }));
     const h = v.showEdge(v.lookupMolecule(1), v.lookupTarget("TH"), null);
-    assert.ok(h.startsWith("<h3>ALPHA → OPRM1 · Mu-type opioid receptor</h3>"), h.slice(0, 80));
-    assert.ok(h.includes("2 claims drawn as this line and counted as <b>one</b> shared target"));
-    const human = h.indexOf('data-fold="edge_claims"');
-    const rat = h.indexOf('data-fold="edge_claims_Rattus_norvegicus"');
-    assert.ok(human > 0 && rat > human, "the record it was opened at first");
-    assert.match(h.slice(human, rat), /Human \(1\)/);
-    assert.match(h.slice(rat), /Rat \(1\)/);
-    // Opened at the rat record, the rat claims lead.
-    const r = v.showEdge(v.lookupMolecule(1), v.lookupTarget("TR"), null);
-    const lead = r.indexOf('data-fold="edge_claims"');
-    const next = r.indexOf('data-fold="edge_claims_Homo_sapiens"');
-    assert.ok(lead > 0 && next > lead);
-    assert.match(r.slice(lead, next), /Rat \(1\)/);
+    const from = h.indexOf('data-fold="edge_species"');
+    const species = h.slice(from, h.indexOf("</details>", from));
+    assert.ok(from > 0 && from < h.indexOf("data-claim-group"));
+    assert.match(species, /Human <span class="muted">· 1 claim<[^]*target_report_card\/TH\//);
+    assert.match(species, /Rat <span class="muted">· 1 claim<[^]*target_report_card\/TR\//);
   });
 
   test("a retained claim in the evidence shard is counted in its own record's section", () => {
@@ -628,15 +642,16 @@ describe("D20 in the panels: one panel per protein, its species kept apart", () 
     const h = v.showEdge(v.lookupMolecule(1), v.lookupTarget("TH"), v.evidenceFor(1));
     assert.ok(h.includes("2 claims drawn as this line and counted as <b>one</b> shared target · " +
                          "1 retained, backing no line"));
-    const rat = h.slice(h.indexOf('data-fold="edge_claims_Rattus_norvegicus"'));
-    assert.match(rat, /Rat \(2\) <span class="muted">· 1 drawn · 1 retained<\/span>/);
+    assert.match(h, /data-fold="edge_group_no_direction_Rattus_norvegicus">Rat <span class="muted">· 2 claims · 1 drawn · 1 retained<\/span>/);
+    assert.match(h, /data-fold="edge_group_no_direction_Homo_sapiens">Human <span class="muted">· 1 claim<\/span>/);
   });
 
-  test("where the molecule meets the protein in one species, one Claims section as before", () => {
+  test("where the molecule meets the protein in one species, there is no species level", () => {
     const v = loadViewer(orthologueCatalogue({ withOrthologue: false }));
     const h = v.showEdge(v.lookupMolecule(1), v.lookupTarget("TH"), null);
-    assert.ok(h.includes('data-fold="edge_claims"'));
-    assert.ok(!h.includes('data-fold="edge_claims_'));
+    assert.ok(h.includes('data-fold="edge_group_no_direction"'));
+    assert.ok(!h.includes('data-fold="edge_species"') && !h.includes("_Homo_sapiens"));
+    assert.match(h, /claim-kind-group" open/);
     assert.ok(h.startsWith("<h3>ALPHA → OPRM1 · Mu-type opioid receptor</h3>"));
   });
 });
@@ -703,7 +718,8 @@ describe("a claim row opens the pair at the section it came from (2026-12-23)", 
     for (const m of html.matchAll(/<details([^>]*)>(?:<summary[^>]*data-fold="([^"]+)")?|<\/details>/g)) {
       if (m[0] === "</details>") { stack.pop(); continue; }
       stack.push(/ open$/.test(m[1]));
-      if (m[2] && stack.every(Boolean)) out.push(m[2]);
+      // The species level is open unless folded, so it is left to its own test.
+      if (m[2] && stack.every(Boolean) && !/_(Homo_sapiens|Rattus_norvegicus)$/.test(m[2])) out.push(m[2]);
     }
     return out;
   };
@@ -715,7 +731,7 @@ describe("a claim row opens the pair at the section it came from (2026-12-23)", 
       const html = panel === "target" ? v.showTarget(v.lookupTarget("TR"))
                                       : v.showMolecule(v.lookupMolecule(1));
       v.openRow("edge", "1", "TR", opens(html, "TR"));
-      assert.deepEqual(plain(openFolds(pair(v))), ["edge_claims", "edge_group_mech_ANTAGONIST",
+      assert.deepEqual(plain(openFolds(pair(v))), ["edge_group_mech_ANTAGONIST",
         "edge_group_mech_ANTAGONIST_curated", "edge_group_mech_ANTAGONIST_binding"]);
     }
   });
@@ -723,23 +739,34 @@ describe("a claim row opens the pair at the section it came from (2026-12-23)", 
   test("a measurement with a direction is under that action on the pair panel too", () => {
     const v = viewer("mechanism");
     v.openRow("edge", "1", "TH", opens(v.showTarget(v.lookupTarget("TH")), "TH"));
-    assert.deepEqual(plain(openFolds(pair(v))), ["edge_claims", "edge_group_mech_ANTAGONIST",
+    assert.deepEqual(plain(openFolds(pair(v))), ["edge_group_mech_ANTAGONIST",
       "edge_group_mech_ANTAGONIST_functional"]);
   });
 
   test("a click on one claim's line opens that claim's section", () => {
     const v = viewer("tier");
     const html = v.showTarget(v.lookupTarget("TR"));
-    // The row itself is about every claim it lists under a tier.
-    assert.equal(opens(html, "TR"), "edge_claims|edge_group_mech_ANTAGONIST|" +
-      "edge_group_mech_ANTAGONIST_curated|edge_group_mech_ANTAGONIST_binding");
     const line = { getAttribute: () => opens(html, "TR", "Binding") };
     const attrs = { "data-select": "edge", "data-id": "1", "data-other": "TR" };
     const row = { getAttribute: (k) => attrs[k] };
     v.onAppClick({ preventDefault() {}, target: { closest: (sel) =>
       sel === "[data-select]" ? row : sel === "[data-open]" ? line : null } });
-    assert.deepEqual(plain(openFolds(pair(v))), ["edge_claims", "edge_group_mech_ANTAGONIST",
-      "edge_group_mech_ANTAGONIST_binding"], "Binding, and not Curated beside it");
+    assert.deepEqual(plain(openFolds(pair(v))), ["edge_group_supported",
+      "edge_group_supported_binding"], "Binding, and not Curated beside it");
+    // Switched to the other grouping, the same claim is still the open one.
+    v.setClaimGrouping("mechanism");
+    assert.deepEqual(plain(openFolds(pair(v))), ["edge_group_mech_ANTAGONIST",
+      "edge_group_mech_ANTAGONIST_binding"]);
+  });
+
+  test("a species the reader folded is opened by a click on one of its claims", () => {
+    const v = viewer("mechanism");
+    const rat = "edge_group_mech_ANTAGONIST_Rattus_norvegicus";
+    v.setSectionOpen(rat, false);
+    const row = opens(v.showMolecule(v.lookupMolecule(1)), "TR", "Binding");
+    assert.ok(row.split("|").includes(rat), row);
+    v.openRow("edge", "1", "TR", row);
+    assert.match(pair(v), new RegExp('" open><summary class="subsection-toggle" data-fold="' + rat + '"'));
   });
 
   test("the pair panel files every claim where the molecule panel does, GtoPdb's direction included", () => {
@@ -756,10 +783,10 @@ describe("a claim row opens the pair at the section it came from (2026-12-23)", 
     v.setClaimGrouping("mechanism");
     const html = v.showMolecule(v.lookupMolecule(1));
     const line = opens(html, "TR", "Functional");
-    assert.equal(line, "edge_claims|edge_group_mech_ANTAGONIST|edge_group_mech_ANTAGONIST_functional");
     v.openRow("edge", "1", "TR", line);
     const edge = pair(v);
-    assert.deepEqual(plain(openFolds(edge)), line.split("|"), "Functional, and not Binding beside it");
+    assert.deepEqual(plain(openFolds(edge)), ["edge_group_mech_ANTAGONIST",
+      "edge_group_mech_ANTAGONIST_functional"], "Functional, and not Binding beside it");
     assert.ok(!edge.includes("edge_group_no_direction"));
     assert.match(edge.slice(edge.indexOf('data-fold="edge_group_mech_ANTAGONIST_functional"')),
                  /direction<[^\n]*? from GtoPdb/);
@@ -789,12 +816,12 @@ describe("a claim row opens the pair at the section it came from (2026-12-23)", 
   test("it is this visit's alone, Back restores it, and a fold the reader closes stays closed", () => {
     const v = viewer("mechanism");
     const key = "edge_group_mech_ANTAGONIST", kind = key + "_curated";
-    v.openRow("edge", "1", "TR", "edge_claims|" + key + "|" + kind);
+    v.openRow("edge", "1", "TR", key + "|" + kind);
     v.select("edge", 1, "TH");
     assert.deepEqual(plain(openFolds(pair(v))), [], "the next pair opens folded");
     v.goBack();
-    assert.deepEqual(plain(openFolds(pair(v))), ["edge_claims", key, kind]);
+    assert.deepEqual(plain(openFolds(pair(v))), [key, kind]);
     v.setSectionOpen(key, false);
-    assert.deepEqual(plain(openFolds(pair(v))), ["edge_claims"]);
+    assert.deepEqual(plain(openFolds(pair(v))), []);
   });
 });

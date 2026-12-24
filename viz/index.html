@@ -206,7 +206,8 @@
                     align-items: center; gap: 5px; margin: 14px 0 -4px; }
   .claim-grouping button { padding: 2px 7px; font-size: 12px; }
   .target-molecules { margin: 12px 0 2px; }
-  /* A group inside a folding section: the edge panel's mechanism subtitles.
+  .edge-note { margin-top: 10px; }
+  /* A group inside a folding section, such as a species under an action.
      Smaller than the section heading it sits under, and positioned for
      helpLabel for the same reason .section-toggle is. */
   .subsection { margin: 8px 0 4px; }
@@ -3628,8 +3629,6 @@ const HELP = {
   tier_reason: "The rule that decided this claim's evidence level.",
   supported_at: "The kind of measurement that was replicated. The strongest value " +
                 "may be another kind, labelled as such.",
-  edge_claims: "Everything recorded between this molecule and this target, listed " +
-               "side by side, never added together.",
   claim_grouping: "Sort claims by evidence tier, or by what each says: the action " +
                   "recorded for it where there is one, else binding or functional " +
                   "measurement.",
@@ -3714,8 +3713,9 @@ const HELP = {
   edge_pair: "How many claims this line stands for. Together they count as one " +
              "shared target.",
   edge_species: "The species this molecule's claims at this protein come from, matched " +
-                "to the human protein by sequence. Each species is its own section, " +
-                "never added; in similarity the protein counts once.",
+                "to the human protein by sequence. Each keeps its own claims, listed " +
+                "by species inside each group below and never added; in similarity " +
+                "the protein counts once.",
   target_species: "The species ChEMBL recorded this protein in, matched to the human " +
                   "protein by sequence and drawn as one node. Each keeps its own " +
                   "claims, listed by species inside each group below; in " +
@@ -4777,11 +4777,10 @@ function detailSaysMechanism(claim) {
   return isCuratedRole(claim) && pillSaysCurated && !claim.action_type;
 }
 
-// `headed` is true where a heading above the claim already names its role and
-// its curated action - the edge panel's mechanism groups, and the claim
-// lists' action and kind-of-claim headings - so the line does not say them a
-// second time underneath (invariant 13). `underAction` is the action heading
-// the row sits under, if any: the row names only the other actions.
+// `headed` is true where a heading or label by the claim already names its role,
+// so the line does not say it a second time (invariant 13). `underAction` is the
+// action heading the row sits under, if any: the row names only the other
+// actions there, and all of them under a tier, where nothing else has.
 // `ownLine` is true on the target panel's molecule rows, where the claim's kind
 // stands at the head of its line and the row says the pair's directions once
 // for all its claims: "Binding ... Ki median", not "binding:Ki median".
@@ -4793,8 +4792,8 @@ function claimDetail(claim, headed, underAction, ownLine) {
   // A claim with several curated actions sits under each, so under one heading
   // its row names the others.
   if (claim.action_type) {
-    if (!headed) parts.push(esc(claim.action_type));
-    else if (underAction) {
+    if (!headed || !underAction) parts.push(esc(claim.action_type));
+    else {
       const others = curatedActions(claim).filter(function (a) { return a !== underAction; });
       if (others.length) parts.push("also " + esc(others.join(" / ")));
     }
@@ -4951,17 +4950,22 @@ function setSectionOpen(key, open) {
 }
 
 // The attribute a row carries for that: the edge panel's sections holding these
-// claims, by the fold keys it gives the record it is opened at. A row under an
-// action (or No direction) names that heading and its own kinds of claim there;
-// one under a tier, every heading its claims are under. With no claims, the
-// claim list alone.
+// claims, by the fold keys it gives the record it is opened at. A row under a
+// heading names that heading, its species and its own kinds of claim there. It
+// names the claims' sections under the other grouping too, so switching "Group
+// claims by" on the pair does not fold away what was clicked.
 function opensAttr(claims, sec) {
-  const keys = ["edge_claims"];
-  const groups = edgeClaimGroups(claims.map(function (c) { return { claim: c }; }));
-  for (const g of groups) {
-    if (sec && sec.headed && g.key !== sec.key) continue;
-    keys.push("edge_group_" + g.key);
-    for (const k of g.kinds) keys.push("edge_group_" + k.key);
+  const keys = [];
+  const entries = claims.map(function (c) { return { claim: c }; });
+  const t = claims.length ? lookupTarget(claims[0].target) : null;
+  for (const mode of ["mechanism", "tier"]) {
+    const own = sec && !!sec.headed === (mode === "mechanism");
+    for (const g of edgeClaimGroups(entries, mode)) {
+      if (own && g.key !== sec.key) continue;
+      keys.push("edge_group_" + g.key);
+      if (t) keys.push("edge_group_" + g.key + "_" + recordFoldKey(t, proteinRecords(t)));
+      for (const k of g.kinds) keys.push("edge_group_" + k.key);
+    }
   }
   return ' data-open="' + esc(keys.join("|")) + '"';
 }
@@ -5775,17 +5779,21 @@ function claimGroupingHTML() {
 }
 
 // The sections a list of claims is split into, in order, under either
-// grouping. Shared by the molecule panel and the target panel (2026-09-26, at
-// the user's request), so the two lists cannot group one claim two ways. Keys
+// grouping. Shared by the molecule, target and interaction panels (2026-09-26,
+// at the user's request), so no two lists can group one claim two ways. Keys
 // carry no prefix; each panel adds its own, so folding a section on a molecule
 // does not fold its namesake on a target. Rows keep the order they came in.
+// Retained claims, which are in neither tier, reach only the interaction panel.
 function claimGroups(claims, mode) {
   if (mode !== "mechanism") {
-    return ["supported", "preliminary"].map(function (tier) {
-      return { key: tier, heading: tier === "supported" ? "Supported claims"
-                                                        : "Preliminary claims",
-               help: "tier", headed: false,
-               rows: claims.filter(function (c) { return c.tier === tier; }) };
+    const tierOf = function (c) {
+      return c.tier === "supported" || c.tier === "preliminary" ? c.tier : "retained";
+    };
+    return [["supported", "Supported claims", "tier"],
+            ["preliminary", "Preliminary claims", "tier"],
+            ["retained", "Retained claims", "retained"]].map(function (g) {
+      return { key: g[0], heading: g[1], help: g[2], headed: false,
+               rows: claims.filter(function (c) { return tierOf(c) === g[0]; }) };
     }).filter(function (g) { return g.rows.length; });
   }
   const groups = new Map();
@@ -5879,9 +5887,7 @@ function claimLinesHTML(claims, sec) {
   });
   let h = "";
   for (const c of ordered) {
-    // Under an action the heading has said it; under a tier nothing has.
-    const said = [sec.headed || !c.action_type ? "" : esc(c.action_type),
-                  claimDetail(c, true, sec.action, true)].filter(Boolean).join(" · ");
+    const said = claimDetail(c, true, sec.action, true);
     // A click on one line opens that claim's section rather than the row's.
     h += '<div class="claim-line"' + opensAttr([c], sec) + '><span class="claim-kind">' +
       claimKindHTML(c) + "</span> " +
@@ -6772,12 +6778,13 @@ function eitherEndHTML(mol, target, extra) {
 //
 // A protein recorded in several species is one node and so one line
 // (2026-10-10, at the user's request), and this is that line's panel: headed
-// by the molecule and the protein, with no species, and the claims in one
-// section per species' record. The record it was opened at comes first - a
-// claim row opens its own record, so preladenant's human A2A claim opens with
-// the human claims at the top and the rat ones still below. The sections list
-// the records and never add them: the rat record's evidence is not the human
-// one's, and the drawn, hidden and retained counts stay apart in each.
+// by the molecule and the protein, with no species. Its claims are laid out as
+// on the panels that open it (2026-12-24, at the user's request): the action or
+// the tier, then the species, then the kind of claim. The species was outermost
+// before. Inside each heading the record the panel was opened at comes first, so
+// the claim that was clicked is still the one at the top. The records are listed
+// and never added: the rat record's evidence is not the human one's, and drawn,
+// hidden and retained are counted apart.
 function showEdge(mol, target, ev) {
   const edge = catalogueGraph().byPair.get("m" + mol.id + "|" + targetNodeKey(target));
   const pairRecords = edgeRecords(mol, target, ev);
@@ -6833,46 +6840,18 @@ function showEdge(mol, target, ev) {
          "</div>";
   }
 
-  if (!folded) {
-    const p = pairRecords[0] || { drawn: [], held: [], retained: [] };
-    const total = p.drawn.length + p.held.length + p.retained.length;
-    if (total) {
-      // Folded like every other section: the heading carries the count, so the
-      // panel never reads as empty. A reader who opens it keeps it open.
-      h += foldedSection("edge_claims",
-        helpLabel("Claims", "edge_claims") + " (" + total + ")",
-        edgeClaimsBody(p, ev, "edge_group_"));
-    } else if (settled) {
-      h += '<div class="small muted">No claim between these two, retained or ' +
-           "otherwise.</div>";
+  if (folded) h += edgeSpeciesHTML(mol, pairRecords);
+  const entries = edgeEntries(pairRecords);
+  if (entries.length) {
+    h += claimGroupingHTML();
+    if (entries.length > 1) {
+      h += '<div class="small muted edge-note">Listed, never added: curated and measured ' +
+           "are different kinds of evidence.</div>";
     }
-  } else {
-    for (const p of pairRecords) {
-      const r = p.target;
-      const lead = r === target;
-      const name = speciesName(r);
-      const total = p.drawn.length + p.held.length + p.retained.length;
-      // Drawn, hidden and retained apart, said only where they are not all drawn.
-      const counts = [];
-      if (p.drawn.length !== total) {
-        if (p.drawn.length) counts.push(p.drawn.length + " drawn");
-        if (p.held.length) counts.push(p.held.length + " hidden");
-        if (p.retained.length) counts.push(p.retained.length + " retained");
-      }
-      let body = '<div class="small muted">' + externalLinks("target", r).join(" · ") + "</div>";
-      const gtp = gtopdbHTMLFor(mol.id, r.chembl_id);
-      if (gtp) {
-        body += '<div class="small muted">' + helpLabel("GtoPdb action", "gtopdb") + ": " +
-                gtp + "</div>";
-      }
-      // The record it was opened at keeps the keys the one-record panel uses,
-      // so a reader who keeps Claims open finds the claims they clicked open.
-      h += foldedSection(lead ? "edge_claims" : "edge_claims_" + speciesKey(r),
-        helpLabel("Claims", "edge_claims") + " · " +
-        esc(name.charAt(0).toUpperCase() + name.slice(1)) + " (" + total + ")" +
-        (counts.length ? ' <span class="muted">· ' + esc(counts.join(" · ")) + "</span>" : ""),
-        body + edgeClaimsBody(p, ev, lead ? "edge_group_" : "edge_group_" + speciesKey(r) + "_"));
-    }
+    h += edgeClaimSectionsHTML(target, pairRecords, entries, ev);
+  } else if (settled) {
+    h += '<div class="small muted">No claim between these two, retained or ' +
+         "otherwise.</div>";
   }
 
   h += relatedTargetsHTML(mol, target);
@@ -6915,77 +6894,136 @@ function edgeRecords(mol, target, ev) {
   });
 }
 
-// One record's claims on the edge panel, grouped as the molecule and target
-// panels group them - by action, then by kind of claim (edgeClaimGroups).
-// Inside each kind the drawn claims come first, then the
-// ones the filters hide, then the retained ones, each block still saying which
-// it is. The summary row above counts those three apart, so regrouping moves no
-// count.
-//
-// Each claim's rows start folded, however few there are. The block itself
-// already says what the claim is and how much stands behind it; the rows are
-// for the reader who wants to check, and every disclosure states its count, so
-// nothing folded is folded silently.
-function edgeClaimsBody(p, ev, keyPrefix) {
+// Every claim the pair holds, record by record: the drawn ones first, then the
+// ones the filters hide, then the retained ones, each saying which it is.
+function edgeEntries(pairRecords) {
   const entries = [];
-  for (const c of p.drawn) entries.push({ claim: c, note: null });
-  for (const c of p.held) {
-    entries.push({ claim: c, note: "Hidden by the current filters, so not part of " +
-                                   "this line." });
+  for (const p of pairRecords) {
+    const add = function (claims, state, note) {
+      for (const c of claims) {
+        entries.push({ claim: c, record: p.target, state: state, note: note });
+      }
+    };
+    add(p.drawn, "drawn", null);
+    add(p.held, "hidden", "Hidden by the current filters, so not part of this line.");
+    add(p.retained, "retained", "Retained: meets neither the Supported nor the " +
+                                "Preliminary rule; not drawn or counted.");
   }
-  for (const c of p.retained) {
-    entries.push({ claim: c, note: "Retained: meets neither the Supported nor the " +
-                                   "Preliminary rule; not drawn or counted." });
-  }
-  if (!entries.length) {
-    return '<div class="small muted">No claim at this record, retained or ' +
-           "otherwise.</div>";
-  }
-  let body = '<div class="small muted">Listed, never added: curated and measured ' +
-             "are different kinds of evidence.</div>";
-  const fold = function (key, open, heading, inner) {
-    return '<details class="subsection' + (inner.kind ? " claim-kind-group" : "") + '"' +
-      (sectionOpen(keyPrefix + key, open) ? " open" : "") +
-      '><summary class="subsection-toggle" data-fold="' + esc(keyPrefix + key) + '">' +
-      heading + "</summary>" + inner.html + "</details>";
-  };
-  for (const g of edgeClaimGroups(entries)) {
-    let gb = "";
-    for (const k of g.kinds) {
-      let kb = "";
-      for (const e of k.entries) kb += claimBlockHTML(e.claim, ev, e.note, false, true, g.action);
-      // The only kind under a heading has nothing to be chosen from.
-      gb += fold(k.key, g.kinds.length === 1,
-                 claimKindHTML(k.entries[0].claim) + " (" + k.entries.length + ")",
-                 { kind: true, html: kb });
+  return entries;
+}
+
+// "· 3 claims", and drawn, hidden and retained apart where they are not all
+// drawn: three different absences and presences, never one number.
+function edgeCountsHTML(entries) {
+  const parts = [plural(entries.length, "claim")];
+  if (entries.some(function (e) { return e.state !== "drawn"; })) {
+    for (const state of ["drawn", "hidden", "retained"]) {
+      const n = entries.filter(function (e) { return e.state === state; }).length;
+      if (n) parts.push(n + " " + state);
     }
-    body += fold(g.key, false, helpLabel(g.heading, g.help) + " (" + g.entries.length + ")",
-                 { html: gb });
   }
-  return body;
+  return ' <span class="muted">· ' + parts.join(" · ") + "</span>";
+}
+
+// Each species' record of the protein with its own links and GtoPdb's action
+// there, as on the target panel. A record with no claim is in no group below,
+// so this is where the panel says so.
+function edgeSpeciesHTML(mol, pairRecords) {
+  let body = "";
+  for (const p of pairRecords) {
+    const own = edgeEntries([p]);
+    const gtp = gtopdbHTMLFor(mol.id, p.target.chembl_id);
+    body += '<div class="row-item static">' +
+      esc(recordHeading(p.target, proteinRecords(p.target))) +
+      (own.length ? edgeCountsHTML(own) : ' <span class="muted">· no claim</span>') +
+      '<div class="small muted">' + externalLinks("target", p.target).join(" · ") + "</div>" +
+      (gtp ? '<div class="small muted">' + helpLabel("GtoPdb action", "gtopdb") + ": " +
+             gtp + "</div>" : "") + "</div>";
+  }
+  return foldedSection("edge_species",
+    helpLabel("Species", "edge_species") + " (" + pairRecords.length + ")", body);
+}
+
+// The pair's claims under the headings the molecule and target panels give them
+// and the same "Group claims by" choice, then by species where the protein has
+// several here, then by kind of claim. A species is open until folded, as in the
+// molecule panel's entries; its heading is there even where it is the only one
+// under an action, because whose protein was measured is part of the claim.
+//
+// Each claim's own rows start folded, however few there are: the block already
+// says what the claim is and how much stands behind it, and every disclosure
+// states its count.
+function edgeClaimSectionsHTML(target, pairRecords, entries, ev) {
+  const all = proteinRecords(target);
+  const fold = function (key, cls, open, heading, inner) {
+    return '<details class="subsection' + cls + '"' + (sectionOpen(key, open) ? " open" : "") +
+      '><summary class="subsection-toggle" data-fold="' + esc(key) + '">' +
+      heading + "</summary>" + inner + "</details>";
+  };
+  let h = "";
+  for (const g of edgeClaimGroups(entries, getClaimGrouping())) {
+    const kindsHTML = function (kinds, prefix, alone) {
+      let kh = "";
+      for (const k of kinds) {
+        let kb = "";
+        for (const e of k.entries) kb += claimBlockHTML(e.claim, ev, e.note, false, true, g.action);
+        // The only kind under a heading has nothing to be chosen from. One of
+        // several species' only kinds has: open, it buried the species below it.
+        kh += fold(prefix + k.key, " claim-kind-group", alone && kinds.length === 1,
+                   claimKindHTML(k.entries[0].claim) + " (" + k.entries.length + ")", kb);
+      }
+      return kh;
+    };
+    let body = "";
+    if (pairRecords.length < 2) {
+      body = kindsHTML(g.kinds, "edge_group_", true);
+    } else {
+      for (const p of pairRecords) {
+        const r = p.target;
+        const own = g.entries.filter(function (e) { return e.record === r; });
+        if (!own.length) continue;
+        const rk = recordFoldKey(r, all);
+        // The record it was opened at keeps the keys the one-record panel uses,
+        // so a kind of claim a reader keeps open is open at the next pair too.
+        body += fold("edge_group_" + g.key + "_" + rk, "", true,
+                     esc(recordHeading(r, all)) + edgeCountsHTML(own),
+                     kindsHTML(edgeClaimKinds(g.key, own),
+                               r === target ? "edge_group_" : "edge_group_" + rk + "_",
+                               own.length === g.entries.length));
+      }
+    }
+    h += foldedSection("edge_group_" + g.key,
+                       helpLabel(g.heading, g.help) + edgeCountsHTML(g.entries), body);
+  }
+  return h;
+}
+
+// One group's claims by kind, in the order a claim list's lines take.
+function edgeClaimKinds(groupKey, entries) {
+  const kinds = new Map();
+  for (const e of entries) {
+    const role = String(e.claim.role || "other");
+    if (!kinds.has(role)) kinds.set(role, { key: groupKey + "_" + role, entries: [] });
+    kinds.get(role).entries.push(e);
+  }
+  return Array.from(kinds.values()).sort(function (a, b) {
+    return claimKindRank(a.entries[0].claim) - claimKindRank(b.entries[0].claim);
+  });
 }
 
 // The edge panel's claims under the headings the molecule and target panels
-// give them (claimGroups): each action a claim carries, whoever says it, then No
-// direction, and inside each one group per kind of claim. It used to file every
-// measured claim under Binding or Functional whatever its direction, so
-// caffeine's functional claim at rat ADORA1 sat under Antagonist, GtoPdb's word
-// for the pair, on one panel and not on the one it opened (2026-12-23, at the
-// user's request). A claim naming two actions is under both, as it is there.
-function edgeClaimGroups(entries) {
+// give them (claimGroups), and inside each one group per kind of claim. It used
+// to file every measured claim under Binding or Functional whatever its
+// direction, so caffeine's functional claim at rat ADORA1 sat under Antagonist,
+// GtoPdb's word for the pair, on one panel and not on the one it opened
+// (2026-12-23, at the user's request). A claim naming two actions is under
+// both, as it is there.
+function edgeClaimGroups(entries, mode) {
   const entryOf = new Map(entries.map(function (e) { return [e.claim, e]; }));
-  return claimGroups(entries.map(function (e) { return e.claim; }), "mechanism").map(function (g) {
+  return claimGroups(entries.map(function (e) { return e.claim; }), mode).map(function (g) {
     const own = g.rows.map(function (c) { return entryOf.get(c); });
-    const kinds = new Map();
-    for (const e of own) {
-      const role = String(e.claim.role || "other");
-      if (!kinds.has(role)) kinds.set(role, { key: g.key + "_" + role, entries: [] });
-      kinds.get(role).entries.push(e);
-    }
     return { key: g.key, heading: g.heading, help: g.help, action: g.action, entries: own,
-             kinds: Array.from(kinds.values()).sort(function (a, b) {
-               return claimKindRank(a.entries[0].claim) - claimKindRank(b.entries[0].claim);
-             }) };
+             kinds: edgeClaimKinds(g.key, own) };
   });
 }
 

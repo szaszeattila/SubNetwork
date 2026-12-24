@@ -668,7 +668,7 @@ MeSH structure classes, **663** link one too, in the `class_wikipedia` table:
 no article through the main article its English category declares (Xanthines
 to *Xanthine*).
 
-The pipeline suite is 614 tests and the node suites are 830 (601 cohort
+The pipeline suite is 614 tests and the node suites are 833 (604 cohort
 viewer, 222 legacy viewer, 7 similarity harness).
 
 The similarity ranking is graded by `analysis/similarity_harness/evaluate.mjs`
@@ -901,14 +901,13 @@ behaviour a rule here describes.
   `proteinRecords` record (`targetNodeKey`: human, else lowest id) so
   layout survives filters; the target and edge panels are headed by the
   protein with no species, and keep each record's claims in a list of its
-  own, the record they were opened at first — a claim row opens its own
-  record, a line its strongest. Complexes and families stay one node per
+  own inside each heading, the record they were opened at first — a claim row
+  opens its own record, a line its strongest. Complexes and families stay one node per
   species, and `proteinKey` is the only grouping key.
 - **The target panel groups by action (or tier), then species, then
   molecule, one row each** (2026-12-23, the user's call): a molecule's claims
   are lines on its row, each with its kind and tier, and the directions at its
-  pair are said once. Headings count molecules. The edge panel keeps species
-  outermost, because it is opened at a record. A *Species* section holds each
+  pair are said once. Headings count molecules. A *Species* section holds each
   record's links and counts, and is where one with nothing drawn is named.
 - **A non-human record with no article of its own links its human
   protein's, and says so** (2026-10-18, the user's call): the link reads
@@ -923,10 +922,12 @@ behaviour a rule here describes.
   claims as lines on the row, never merged. Headings count targets, a protein
   once, with the claims beside them. Both panels draw the lines with
   `claimLinesHTML`, and no line repeats its heading's action.
-- **The edge panel groups a pair's claims as the molecule panel does**
-  (2026-12-23, the user's call): `edgeClaimGroups` takes its headings from
-  `claimGroups`, by action (`claimDirections`) then kind of claim, so a claim
-  is under the same heading wherever it is read.
+- **The edge panel has the molecule panel's hierarchy and its toggle**
+  (2026-12-23 and 2026-12-24, the user's calls): action (or tier), then
+  species, the record it was opened at first, then kind of claim, with "Group
+  claims by" one state for all three panels. `edgeClaimGroups` takes its
+  headings from `claimGroups`, so a claim is under the same heading wherever it
+  is read; by tier, *Retained claims* is a third heading.
 - **A claim row opens the pair at the section it came from** (2026-12-23, the
   user's call): `data-open` names the edge panel's sections (`opensAttr`), a
   claim's own line its own section, and that line alone is highlighted under

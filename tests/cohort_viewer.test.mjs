@@ -1030,8 +1030,9 @@ describe("an edge on the canvas opens the pair behind it", () => {
                        endpoints: [] })],
     }));
     const h = v.showEdge(v.lookupMolecule(1), v.lookupTarget("T"), null);
-    // The section starts folded like every other, its count on the heading.
-    assert.match(h, /<details class="section"><summary class="section-toggle" data-fold="edge_claims">/);
+    // Each heading is a section of its own, as on the molecule panel, and starts
+    // folded like every other, its count on it (2026-12-24).
+    assert.match(h, /<details class="section"><summary class="section-toggle" data-fold="edge_group_mech_ANTAGONIST">/);
     const at = (k) => h.indexOf('data-fold="edge_group_' + k + '"');
     assert.ok(at("mech_ANTAGONIST") > 0);
     assert.ok(at("mech_ANTAGONIST") < at("mech_ANTAGONIST_curated"));
@@ -1039,7 +1040,7 @@ describe("an edge on the canvas opens the pair behind it", () => {
     assert.ok(at("mech_ANTAGONIST_curated") < at("mech_ANTAGONIST_binding"));
     assert.ok(at("mech_ANTAGONIST_binding") < at("mech_ANTAGONIST_functional"));
     assert.equal(at("no_direction"), -1);
-    assert.match(h, /tabindex="0">Antagonist<[^]*?\(3\)<\/summary>/);
+    assert.match(h, /tabindex="0">Antagonist<[^]*?· 3 claims<\/span><\/summary>/);
     // Several kinds are for choosing; one alone is open once its heading is.
     assert.match(h, /claim-kind-group"><summary class="subsection-toggle" data-fold="edge_group_mech_ANTAGONIST_binding"/);
     const alone = loadViewer(buildData({ molecules: [molecule({ id: 1 })],
@@ -1050,10 +1051,49 @@ describe("an edge on the canvas opens the pair behind it", () => {
     assert.equal((h.match(/class="claim-block"/g) || []).length, 3);
     assert.match(h, /3 claims drawn as this line/);
     // A group folded by the reader stays folded on the next render.
-    v.setSectionOpen("edge_group_mech_ANTAGONIST", false);
-    const again = v.showEdge(v.lookupMolecule(1), v.lookupTarget("T"), null);
-    assert.match(again, /<details class="subsection"><summary class="subsection-toggle" data-fold="edge_group_mech_ANTAGONIST">/);
     v.setSectionOpen("edge_group_mech_ANTAGONIST", true);
+    const again = v.showEdge(v.lookupMolecule(1), v.lookupTarget("T"), null);
+    assert.match(again, /<details class="section" open><summary class="section-toggle" data-fold="edge_group_mech_ANTAGONIST">/);
+    v.setSectionOpen("edge_group_mech_ANTAGONIST", false);
+  });
+
+  test("the pair groups by evidence tier too, under the molecule panel's own toggle", () => {
+    // 2026-12-24, at the user's request.
+    const v = loadViewer(buildData({
+      molecules: [molecule({ id: 1, n_claims_limited: 1 })],
+      targets: [target({ chembl_id: "T" })],
+      claims: [claim({ id: 1, molecule: 1, target: "T", role: "binding", tier: "preliminary",
+                       tier_reason: "single_publication", multiple_study_support: 0 }),
+               claim({ id: 3, molecule: 1, target: "T", role: "curated",
+                       tier_reason: "curated_support", curated_support: 1,
+                       multiple_study_support: 0, action_type: "ANTAGONIST",
+                       n_measurements: 0, n_studies: 0, supporting_endpoint_class: null,
+                       endpoints: [] })],
+    }));
+    v.registerEvidence(buildShard({ molecule: 1, claims: [
+      claim({ id: 9, molecule: 1, target: "T", role: "functional", tier: "limited_or_unresolved",
+              tier_reason: "censored_only", multiple_study_support: 0, n_measurements: 0,
+              supporting_endpoint_class: null, endpoints: [] })] }));
+    const show = () => v.showEdge(v.lookupMolecule(1), v.lookupTarget("T"), v.evidenceFor(1));
+    const byAction = show();
+    assert.match(byAction, /data-claim-group="mechanism" aria-pressed="true"/);
+    assert.ok(!byAction.includes('data-fold="edge_group_supported"'));
+    v.setClaimGrouping("tier");
+    const h = show();
+    assert.match(h, /data-claim-group="tier" aria-pressed="true"/);
+    const at = (k) => h.indexOf('data-fold="edge_group_' + k + '"');
+    assert.ok(at("supported") > 0 && at("supported") < at("preliminary"));
+    // A retained claim is in neither tier, and is not dropped for it.
+    assert.ok(at("preliminary") < at("retained"));
+    assert.ok(at("retained_functional") > at("retained"));
+    assert.equal(at("mech_ANTAGONIST"), -1);
+    for (const html of [byAction, h]) {
+      assert.equal((html.match(/class="claim-block"/g) || []).length, 3);
+    }
+    // No heading says the action here, so the claim does.
+    assert.match(h.slice(at("supported"), at("preliminary")), /<div class="small">ANTAGONIST/);
+    // The one toggle: the molecule panel is in the same grouping.
+    assert.match(v.showMolecule(v.lookupMolecule(1)), /data-claim-group="tier" aria-pressed="true"/);
   });
 
   test("a block under a mechanism heading does not name the mechanism again", () => {
@@ -1064,7 +1104,9 @@ describe("an edge on the canvas opens the pair behind it", () => {
     assert.match(v.claimDetail(c, true), /^binding:Ki median/);
     const cur = v.allClaims().find((x) => x.id === 2);  // curated ANTAGONIST
     assert.match(v.claimDetail(cur), /ANTAGONIST/);
-    assert.ok(!/ANTAGONIST/.test(v.claimDetail(cur, true)));
+    assert.ok(!/ANTAGONIST/.test(v.claimDetail(cur, true, "ANTAGONIST")));
+    // Under a tier no heading names it, so the line does.
+    assert.match(v.claimDetail(cur, true), /ANTAGONIST/);
   });
 
   test("a row that is a fact does not offer itself as a door", () => {
@@ -2903,8 +2945,8 @@ describe("every heading that offers an explanation has one", () => {
   test("the edge panel explains what a line stands for", () => {
     const v = loadViewer(catalogue());
     const html = v.showEdge(v.lookupMolecule(1), v.lookupTarget("CHEMBLT2"));
-    assert.match(html, /class="help"[^>]*>Claims/);
-    assert.match(html, /listed side by side, never added together/);
+    assert.match(html, /class="help"[^>]*>Claims on this pair/);
+    assert.match(html, /Together they count as one shared target/);
   });
 });
 

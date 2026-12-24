@@ -276,7 +276,7 @@ describe("GtoPdb directions", () => {
     assert.match(block, /pubmed\.ncbi\.nlm\.nih\.gov\/9686407/);
     assert.match(block, /pubmed\.ncbi\.nlm\.nih\.gov\/24973897/);
     assert.doesNotMatch(block, /Measurements \(exact\)/);  // never measured, never "0 measurements"
-    const groups = v.edgeClaimGroups([{ claim: c, note: null }]);
+    const groups = v.edgeClaimGroups([{ claim: c, note: null }], "mechanism");
     assert.equal(groups[0].key, "mech_ANTAGONIST");
     assert.equal(groups[0].kinds[0].key, "mech_ANTAGONIST_gtopdb");
     const edge = v.showEdge(v.lookupMolecule(1), v.lookupTarget("T_MU"), null);
