@@ -72,8 +72,7 @@ describe("GtoPdb directions", () => {
     const pair = v.showPair(v.lookupMolecule(1), v.lookupMolecule(2));
     // The curator beside the action, the species on the target.
     assert.match(pair, /MORPHINE AGONIST \(GtoPdb\) at Mu opioid receptor \(human\)/);
-    assert.match(pair, /Where the opposite direction comes from/);
-    assert.doesNotMatch(pair, /curated on two different records/);
+    assert.match(pair, /Where the opposite actions are recorded/);
   });
 
   test("never change the structure of the score, only the direction factor", () => {
@@ -173,7 +172,7 @@ describe("GtoPdb directions", () => {
     ]));
     assert.equal(v.sharedTargets(1).find((r) => r.molecule.id === 2).n_comparable, 0);
     assert.match(v.showEdge(v.lookupMolecule(1), v.lookupTarget("T_MU"), null),
-                 /Allosteric modulator \(neutral\) — no direction/);
+                 /Allosteric modulator \(neutral\) — effect not recorded/);
   });
 
   test("the mechanism filter passes a measured claim on its pair's GtoPdb action", () => {
@@ -275,13 +274,13 @@ describe("GtoPdb directions", () => {
     const block = v.claimBlockHTML(c, null, null, true, false);
     assert.match(block, /pubmed\.ncbi\.nlm\.nih\.gov\/9686407/);
     assert.match(block, /pubmed\.ncbi\.nlm\.nih\.gov\/24973897/);
-    assert.doesNotMatch(block, /Measurements \(exact\)/);  // never measured, never "0 measurements"
+    assert.doesNotMatch(block, /Exact values|>From</);  // never measured, never "0 measurements"
     const groups = v.edgeClaimGroups([{ claim: c, note: null }], "mechanism");
     assert.equal(groups[0].key, "mech_ANTAGONIST");
     assert.equal(groups[0].kinds[0].key, "mech_ANTAGONIST_gtopdb");
     const edge = v.showEdge(v.lookupMolecule(1), v.lookupTarget("T_MU"), null);
     assert.match(edge, /Curated · GtoPdb/);
-    assert.match(edge, /Supported · curated/);
+    assert.match(edge, /Confirmed by curators/);
     // The tier reason is named, not spelled, wherever a reason is shown.
     assert.equal(v.reasonLabel("gtopdb_primary_target"), "GtoPdb primary target");
   });
@@ -331,11 +330,11 @@ describe("GtoPdb directions", () => {
     const c = v.allClaims().find((x) => x.id === 1);
     assert.equal(v.claimActions(c).length, 0);           // no agonist colour, no Agonist filter
     assert.match(v.claimDetail(c), /direction withheld \(a known ChEMBL error\)/);
-    assert.doesNotMatch(v.claimDetail(c), /no direction recorded/);
+    assert.doesNotMatch(v.claimDetail(c), /effect not recorded/);
     const block = v.claimBlockHTML(c, null, null, true, false);
     assert.match(block, /<span class="pill warn">direction withheld<\/span>/);
     assert.match(block, /its cited label says antagonist/);
-    assert.match(block, /Supported · curated/);           // the claim keeps its support
+    assert.match(block, /Confirmed by curators/);           // the claim keeps its support
   });
 
   test("About credits GtoPdb and both its licences only when its file is there", () => {

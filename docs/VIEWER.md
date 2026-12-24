@@ -1997,7 +1997,8 @@ node at full opacity, every line at the resting 0.22, nothing lit and nothing
 dimmed, and the panel says so. The layout does not move, since a selection only
 ever changes what is lit. A click on empty canvas still keeps the selection —
 the same click dismisses the two popovers, and losing a selection to it would be
-the worse surprise. Reset still returns to caffeine (D13).
+the worse surprise. Reset returned to caffeine (D13) until 2026-12-24; it now
+puts the display options back and leaves the selection alone.
 
 **Back undoes a selection** (2026-09-26, at the user's request, for misclicks).
 "‹ Back" returns to whatever was selected before, and its hover names it. It
@@ -2507,6 +2508,77 @@ permitted, which was checked in Chrome before the format was chosen, because
 the whole offline workflow depends on it. A missing shard reports itself as a
 missing file, never as an absence of evidence.
 
+
+**The panels' wording and layout were gone over in one pass** (2026-12-24, at
+the user's request, from a critique of every panel). Entries above quote the
+words of their day; these are the ones in force. The rule behind all of it is the
+user's: *a panel does not say what a molecule or a target does, even from a
+recorded action, since that can come from a bad study*. It says what is recorded,
+and by whom.
+
+Three things were wrong rather than badly put:
+
+- **A class's and a condition's shared targets counted ChEMBL records, not
+  proteins.** Xanthines listed *Adenosine receptor A1* four times, at 6, 4, 3 and
+  3 of its 13 molecules, where 7 act on it. `sharedTargetsHTML` keys by
+  `targetNodeKey` as the canvas does (D20): Xanthines' 32 rows are 26, and
+  epilepsy's 208 are 185.
+- **One measurement was called a median.** 17,951 of the 27,770 measured claims
+  rest on one value and read "median 29.0 µM from 1 measurement". `valuePhrase`
+  says "(one measurement)", and says so where none of it is from a paper.
+- **About said no other error had been found in ChEMBL**, after myristicin's
+  record was found to be named ELEMICIN.
+
+What the words became, everywhere they are used:
+
+| Was | Is |
+| --- | --- |
+| Supported · curated | Confirmed by curators |
+| Supported · multiple studies | Replicated |
+| Preliminary | Not replicated |
+| Retained | Inconclusive |
+| No direction | Effect not recorded |
+| broader assignment | *not directly human*, once, beside the species; on a human record, the reason: *related protein*, *mutant protein*, *protein uncertain* |
+| direction from GtoPdb and ChEMBL's functional-assay label (1 study) | Antagonist, per GtoPdb and 1 functional study |
+| Wider targets it sits in | Part of these families (or complexes) |
+
+*Supported* stays as the name of the first two together, which is what the filter
+and the legend mean by it. "Functional study" and not "assay": the export counts
+distinct studies.
+
+What moved:
+
+- **Molecule.** A sentence under the name says what it is approved for, and there
+  is none where nothing is: never "not approved for any disease". Approvals
+  ChEMBL read off a WHO drug class are said apart, "by WHO drug class only"
+  (D24), and those outside the page's scope last. The formula, ATC codes and MeSH
+  record are folded under *Identifiers*.
+- **Target.** *Components* shows only where there are several; for one protein it
+  was a row saying "1" over a section listing the target itself.
+- **Interaction.** Both names in the title are links, in place of *Either end* at
+  the foot. GtoPdb's action was given up to three times and is given once. The
+  counts read "15 papers", where they read "15 behind any retained row, of which
+  15 are publication-class". Only a measurement that is *not* counted says so.
+- **Pair.** It opened with up to four paragraphs of counting rules, over blocks
+  that repeated SINGLE PROTEIN and did not say which molecule a claim was about.
+  It is one list now: the target, what is recorded for one molecule, what is
+  recorded for the other, with the claims folded under each row by species and
+  then by molecule. Where the score was cut for opposite actions the row is marked,
+  and always shows both, naming the record an action was found at if it is not
+  this one. The counting rules are under *Why this score*, below the list. The
+  score did not change.
+- **Inconclusive results** had a panel of their own, two clicks away, whose rows
+  said "binding · 2 rows". They are listed in the molecule's panel, and each says
+  what was found: "no effect up to 10 µM", "under 50% inhibition at 10 µM" (a
+  comment on 82,376 of the rows with no value), or ChEMBL's comment in quotes. The
+  evidence file, up to 2.2 MB, is fetched when the section is opened. An old
+  `#retained=` link opens the molecule there.
+- **Condition and class.** ChEMBL's phase −1 reads *Phase not recorded*; "0 at
+  phase 3+" is left out; a class says *Grouped by chemical structure.* and stops.
+- **Top bar.** *Reset* is **Reset filters**: it puts the display options back and
+  keeps the selection and the search, where it used to clear both and jump to
+  caffeine, and so looked like a second *Clear selection*. The search box no
+  longer offers claims, which it never found.
 
 ## Phones and touch
 

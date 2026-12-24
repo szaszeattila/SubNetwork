@@ -668,7 +668,7 @@ MeSH structure classes, **663** link one too, in the `class_wikipedia` table:
 no article through the main article its English category declares (Xanthines
 to *Xanthine*).
 
-The pipeline suite is 614 tests and the node suites are 834 (605 cohort
+The pipeline suite is 614 tests and the node suites are 853 (624 cohort
 viewer, 222 legacy viewer, 7 similarity harness).
 
 The similarity ranking is graded by `analysis/similarity_harness/evaluate.mjs`
@@ -838,8 +838,9 @@ behaviour a rule here describes.
   best ATC grade and near-neutral under MeSH. `opposedShare` is the one place
   the fraction is computed, for the score and the sentence alike.
 - **The pair panel names every opposition it demotes for, even where
-  no block shows both halves** — the two curated actions are often on
-  two different, non-shared records.
+  no shared record holds both halves** — the two curated actions are often on
+  two different, non-shared records. The protein's row shows both and names the
+  other record (`recordedEffects`); *Why this score* says where each sits.
 
 **Families, complexes and subsumption (invariant 6, decision D06)**
 
@@ -891,6 +892,20 @@ behaviour a rule here describes.
 
 **Panels and wording**
 
+- **A panel says what is recorded and by whom, never what a molecule or a
+  target does** (2026-12-24, the user's call: even a recorded action can come
+  from a bad study). No opening line about direction or binding, no function for
+  a target, no main action beside a drug on a condition. The one summary is what
+  a molecule is **approved for** (`approvalSummaryHTML`): nothing at all where
+  nothing is approved, never "not approved", and an approval read off a WHO
+  class said apart from the rest (D24).
+- **The tiers read *Confirmed by curators*, *Replicated*, *Not replicated* and
+  *Inconclusive*** (2026-12-24, the user's call); *Supported* names the first two
+  together, in the filter, the tier heading and the legend. *Not directly human*
+  is said once, beside the species (`speciesPill`); a claim at a human record
+  names its reason instead (`basisPill`: related protein, mutant, uncertain).
+- **One measurement is never called a median** (`valuePhrase`): 17,951 of the
+  27,770 measured claims rest on one value.
 - **One protein in several species is one heading, never one record**
   (D20) — the pair panel folds each species' record under a protein
   header, and the score row reads *ADORA1 · 4 species*, not the counted
@@ -909,6 +924,11 @@ behaviour a rule here describes.
   are lines on its row, each with its kind and tier, and the directions at its
   pair are said once. Headings count molecules. A *Species* section holds each
   record's links and counts, and is where one with nothing drawn is named.
+- **The pair panel is one list of shared targets, side by side** (2026-12-24,
+  the user's request): a row per protein with what is recorded for each molecule,
+  its claims folded under it by species and then by molecule. How the pair is
+  counted is under *Why this score*, below the list, never above it. A class's or
+  condition's shared targets count a protein once too.
 - **A non-human record with no article of its own links its human
   protein's, and says so** (2026-10-18, the user's call): the link reads
   *Wikipedia: human OPRM1*, and its hover says the rat protein has no
@@ -916,19 +936,23 @@ behaviour a rule here describes.
   article always wins; the two are never shown as one.
 - **The molecule panel groups by action (or tier), then has one entry per
   target** (2026-11-11 and 2026-12-23, the user's calls): one heading per
-  action a claim carries (`claimDirections`), then **No direction**; under
+  action a claim carries (`claimDirections`), then **Effect not recorded**; under
   it a protein once whatever the species, a row per species inside where it
   has several, and its Curated (ChEMBL / GtoPdb), Binding and Functional
   claims as lines on the row, never merged. Headings count targets, a protein
   once, with the claims beside them. Both panels draw the lines with
-  `claimLinesHTML`, and no line repeats its heading's action.
+  `claimLinesHTML`. A curated line does not repeat its heading's action; the
+  direction line names it with its sources, *Antagonist, per GtoPdb and 1
+  functional study* (2026-12-24).
 - **The edge panel has the molecule panel's hierarchy and its toggle**
   (2026-12-23 and 2026-12-24, the user's calls): action (or tier), then
   species, the record it was opened at first, then kind of claim, with "Group
   claims by" one state for all three panels. `edgeClaimGroups` takes its
   headings from `claimGroups`, so a claim is under the same heading wherever it
-  is read; by tier, *Retained claims* is a third heading. A claim's block gives
+  is read; by tier, *Inconclusive results* is a third heading. A claim's block gives
   each value once, in its endpoint list, never in a summary line above it too.
+  Both ends open from the names in the title; GtoPdb's action is in its claim's
+  block, and beside a species only where that record has no such claim.
 - **A claim row opens the pair at the section it came from** (2026-12-23, the
   user's call): `data-open` names the edge panel's sections (`opensAttr`), a
   claim's own line its own section, and that line alone is highlighted under
@@ -958,7 +982,13 @@ behaviour a rule here describes.
   is attributed from the selection's identity read into primitives
   before it is requested, never `getSelection()` at callback time**
   (same mutable object, so a stale check is true by construction). A
-  retained claim lives only in the molecule's shard, never on an edge.
+  retained claim lives only in the molecule's shard, never on an edge. The page
+  calls these *Inconclusive results* and lists them in the molecule's panel, each
+  with what was found (`inconclusiveFinding`: "no effect up to 10 µM"); the shard
+  is fetched when that section is opened.
+- **Clear selection only clears the selection; Reset filters only resets the
+  display options** (2026-12-24, the user's request), and each is disabled when
+  it has nothing to do.
 - **The page says when it is loading and when it cannot draw**
   (`setLoadStatus`, `loadProblem`): a missing `graph.data.js` is a failed
   download, never an empty catalogue, and progress never overwrites a stated

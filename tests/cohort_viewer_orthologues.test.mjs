@@ -306,27 +306,16 @@ describe("D20: a PROTEIN COMPLEX is never folded by species", () => {
 });
 
 describe("D20: the pair panel names the fold and shows the Species column", () => {
-  test("the pair-level note, the folded block, the counted block and ×1.41", () => {
+  test("one row for the protein, the note under the score, and ×1.41", () => {
     const v = loadViewer(orthologueCatalogue({ withOrthologue: true }));
     const h = v.showPair(v.lookupMolecule(1), v.lookupMolecule(2));
 
-    // The one-line summary before the reader meets two "Mu-type opioid
-    // receptor" blocks and counts two targets.
-    assert.ok(h.includes(
-      "1 more record is the same protein in another species, listed with it " +
-      "and counted once."),
-      "expected the pair-level fold note");
-
-    // The folded block points back at the counted one.
-    assert.ok(h.includes(
-      "the same protein as Mu-type opioid receptor (human) above, in another " +
-      "species, counted there once"),
-      "expected the folded block's own note");
-
-    // The counted block states how many species and the multiplier.
-    assert.ok(h.includes("recorded in 2 species"), "expected the species count");
-    assert.ok(h.includes("here, counted once, at the human record, where it is strongest, ×1.41"),
-      "expected the species factor and the record that counts");
+    // One row for the protein, naming how many species it was recorded in, and
+    // the rule once, under the score it explains.
+    assert.match(h, /<b>OPRM1<\/b><span class="small muted">Mu-type opioid receptor · 2 species</);
+    const why = h.slice(h.indexOf('data-fold="why_score"'));
+    assert.ok(why.includes("A protein recorded in several species counts once, at its strongest record."),
+      "expected the fold note");
 
     // The score table carries a Species column, with the same ×1.41.
     assert.match(h, /<th><span class="help" tabindex="0">Species<span class="help-text">/);
@@ -337,8 +326,7 @@ describe("D20: the pair panel names the fold and shows the Species column", () =
   test("without a match, no fold language and no Species multiplier appear", () => {
     const v = loadViewer(orthologueCatalogue({ withOrthologue: false }));
     const h = v.showPair(v.lookupMolecule(1), v.lookupMolecule(2));
-    assert.ok(!h.includes("the same protein in another species"));
-    assert.ok(!h.includes("counted once, ×"));
+    assert.ok(!h.includes("recorded in several species"));
   });
 
   test("sorting keeps a folded row directly after its counted row", () => {
@@ -360,23 +348,23 @@ describe("D20: a protein in several species is one block, one row, one link", ()
   test("one header for the protein, each species' record folded under it", () => {
     const v = loadViewer(orthologueCatalogue({ withOrthologue: true }));
     const h = v.showPair(v.lookupMolecule(1), v.lookupMolecule(2));
-    assert.ok(h.includes('<details class="section" id="blk-pair_p_P1"'),
+    assert.ok(h.includes('<details class="section pair-target" id="blk-pair_p_P1"'),
       "the group is one section, anchored by the protein");
-    assert.ok(h.includes(
-      'data-fold="pair_p_P1">OPRM1 · Mu-type opioid receptor · 2 species: human, rat</summary>'),
-      "the header names the human symbol and every species under it");
+    assert.match(h, /data-fold="pair_p_P1">.*?<b>OPRM1<\/b><span class="small muted">Mu-type opioid receptor · 2 species</,
+      "the header names the human symbol and how many species are under it");
     // Both records sit inside the group, as folded subsections of their own.
     const group = h.slice(h.indexOf('id="blk-pair_p_P1"'));
-    assert.ok(group.includes('<details class="subsection"><summary class="subsection-toggle" ' +
-      'data-fold="pair_t_TH">OPRM1 · Mu-type opioid receptor (human) ' +
-      '<span class="muted">· the one counted</span></summary>'));
-    assert.ok(group.includes('<details class="subsection"><summary class="subsection-toggle" ' +
-      'data-fold="pair_t_TR">Oprm1 · Mu-type opioid receptor (rat)</summary>'));
+    assert.ok(group.includes('data-fold="pair_t_TH">Human</summary>'));
+    assert.match(group, /data-fold="pair_t_TR">Rat .*?not directly human.*?<\/summary>/);
     assert.ok(!h.includes('id="blk-pair_t_TH"') && !h.includes('id="blk-pair_t_TR"'),
       "neither record is a top-level block of its own any more");
-    // Each record keeps its own claims: two per record, four in all.
-    assert.equal((group.match(/class="claim-row/g) || []).length,
-                 (h.match(/class="claim-row/g) || []).length);
+    // Each record keeps its own claims, each under its molecule's name.
+    const human = group.slice(group.indexOf('"pair_t_TH"'), group.indexOf('"pair_t_TR"'));
+    const rat = group.slice(group.indexOf('"pair_t_TR"'), group.indexOf('data-fold="why_score"'));
+    for (const [part, id] of [[human, "TH"], [rat, "TR"]]) {
+      assert.equal((part.match(new RegExp('data-other="' + id + '"', "g")) || []).length, 2, id);
+      assert.ok(part.indexOf("ALPHA") > 0 && part.indexOf("BETA") > 0, id);
+    }
   });
 
   test("the score row says how many species rather than one record's", () => {
@@ -535,7 +523,7 @@ describe("D20 in the panels: one panel per protein, its species kept apart", () 
     assert.ok(action > 0 && human > action && rat > human && none > rat);
     assert.match(h.slice(action, human), /<span class="muted">· 2 molecules · 3 claims<\/span>/);
     assert.match(h.slice(human, rat), />Human <span class="muted">· 1 molecule<\/span><\/summary>/);
-    assert.match(h.slice(rat, none), />Rat <span class="muted">· 2 molecules<\/span><\/summary>/);
+    assert.match(h.slice(rat, none), />Rat <span class="muted">· 2 molecules<\/span> .*?not directly human.*?<\/summary>/);
     // Each species' rows open the line at that species' record, and no other's.
     assert.ok(h.slice(human, rat).includes('data-other="TH"'));
     assert.ok(!h.slice(human, rat).includes('data-other="TR"'));
@@ -582,7 +570,7 @@ describe("D20 in the panels: one panel per protein, its species kept apart", () 
     assert.equal(rows.length, 2);
     assert.match(rows[0], /data-other="TH"[^>]*>Human</);
     assert.equal((rows[0].match(/class="claim-kind"/g) || []).length, 2);
-    assert.match(rows[1], /data-other="TR"[^>]*>Rat</);
+    assert.match(rows[1], /data-other="TR"[^>]*>Rat [^\n]*?not directly human/);
   });
 
   test("two records in one species are told apart by their ChEMBL ids", () => {
@@ -606,7 +594,7 @@ describe("D20 in the panels: one panel per protein, its species kept apart", () 
       v.setClaimGrouping(mode);
       const at = (h, k) => h.indexOf('data-fold="edge_group_' + key + k + '"');
       const h = v.showEdge(v.lookupMolecule(1), v.lookupTarget("TH"), null);
-      assert.ok(h.startsWith("<h3>ALPHA → OPRM1 · Mu-type opioid receptor</h3>"), h.slice(0, 80));
+      assert.match(h, /^<h3><a [^>]*data-select="molecule"[^>]*>ALPHA<\/a> → <a [^>]*data-select="target"[^>]*>OPRM1 · Mu-type opioid receptor<\/a><\/h3>/);
       assert.ok(h.includes("2 claims drawn as this line and counted as <b>one</b> shared target"));
       const human = at(h, "_Homo_sapiens"), rat = at(h, "_Rattus_norvegicus");
       assert.ok(at(h, "") > 0 && human > at(h, ""), "the species is inside the heading");
@@ -641,8 +629,8 @@ describe("D20 in the panels: one panel per protein, its species kept apart", () 
     }));
     const h = v.showEdge(v.lookupMolecule(1), v.lookupTarget("TH"), v.evidenceFor(1));
     assert.ok(h.includes("2 claims drawn as this line and counted as <b>one</b> shared target · " +
-                         "1 retained, backing no line"));
-    assert.match(h, /data-fold="edge_group_no_direction_Rattus_norvegicus">Rat <span class="muted">· 2 claims · 1 drawn · 1 retained<\/span>/);
+                         "1 inconclusive, not drawn"));
+    assert.match(h, /data-fold="edge_group_no_direction_Rattus_norvegicus">Rat <span class="muted">· 2 claims · 1 drawn · 1 inconclusive<\/span>/);
     assert.match(h, /data-fold="edge_group_no_direction_Homo_sapiens">Human <span class="muted">· 1 claim<\/span>/);
   });
 
@@ -652,7 +640,7 @@ describe("D20 in the panels: one panel per protein, its species kept apart", () 
     assert.ok(h.includes('data-fold="edge_group_no_direction"'));
     assert.ok(!h.includes('data-fold="edge_species"') && !h.includes("_Homo_sapiens"));
     assert.match(h, /claim-kind-group" open/);
-    assert.ok(h.startsWith("<h3>ALPHA → OPRM1 · Mu-type opioid receptor</h3>"));
+    assert.match(h, /^<h3><a [^>]*>ALPHA<\/a> → <a [^>]*>OPRM1 · Mu-type opioid receptor<\/a><\/h3>/);
   });
 });
 
@@ -789,7 +777,7 @@ describe("a claim row opens the pair at the section it came from (2026-12-23)", 
       "edge_group_mech_ANTAGONIST_functional"], "Functional, and not Binding beside it");
     assert.ok(!edge.includes("edge_group_no_direction"));
     assert.match(edge.slice(edge.indexOf('data-fold="edge_group_mech_ANTAGONIST_functional"')),
-                 /direction<[^\n]*? from GtoPdb/);
+                 /Antagonist<[^\n]*?, per GtoPdb/);
   });
 
   test("a target's name opens the pair with nothing unfolded, and does not fold its entry", () => {

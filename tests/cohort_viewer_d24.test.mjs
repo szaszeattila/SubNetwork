@@ -104,7 +104,9 @@ describe("a withdrawal ChEMBL records is said beside Approved (D24)", () => {
     assert.match(h, />Approved, withdrawn worldwide \(1983\)<\/span>/);
     assert.match(h, /Withdrawn, per ChEMBL: Sweden, 1982; worldwide, 1983 \(neurotoxicity\)/);
     assert.match(h, /<span class="muted">Phase 2<\/span>/, "only an Approved row says it");
-    assert.match(v.showMolecule(v.lookupMolecule(1)), /approved, withdrawn worldwide \(1983\)/);
+    const panel = v.showMolecule(v.lookupMolecule(1));
+    assert.match(panel, /class="summary-line">[^\n]*?Depressive Disorder<\/a>\.[^\n]*?>Withdrawn worldwide \(1983\)\.</);
+    assert.ok(!/approved[^<]*withdrawn worldwide/.test(panel), "said once, beside the condition");
   });
 
   test("withdrawn in some markets names them", () => {
