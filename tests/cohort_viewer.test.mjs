@@ -4807,6 +4807,26 @@ describe("a condition can be searched for and opened", () => {
     assert.match(v.showCondition(v.lookupCondition("D2")), /Migraine &lt;Disorders&gt;/);
   });
 
+  test("a molecule there by its WHO drug class alone has a group of its own, and is not counted approved", () => {
+    const data = (rows) => loadViewer(buildData({
+      molecules: rows.map((r, i) => molecule({ id: i + 1, chembl_id: "CHEMBL" + (i + 1), name: r[0] })),
+      indications: Object.fromEntries(rows.map((r, i) =>
+        [i + 1, [["D1", "Epilepsy", r[1], "core", 1, null, r[2]]]])),
+    }));
+    const v = data([["AAA", "Approved", "atc"], ["BBB", "Approved", "label"], ["CCC", "Phase 3", null]]);
+    const html = v.showCondition(v.lookupCondition("D1"));
+    const at = (re) => html.search(re);
+    assert.match(html, /Approved for it \(1\)/);
+    assert.match(html, /WHO drug class only<[^]*?\(1\)<\/summary>[^]*?AAA/);
+    // Sourced approvals first, though AAA sorts before BBB.
+    assert.ok(at(/>BBB</) < at(/>AAA</) && at(/>AAA</) < at(/>CCC</));
+    assert.match(v.searchResultsHTML(v.searchCatalogue("epil")), /3 molecules · 1 approved for it/);
+    const only = data([["AAA", "Approved", "atc"]]);
+    const found = only.searchResultsHTML(only.searchCatalogue("epil"));
+    assert.match(found, /1 molecule · 1 by WHO drug class only/);
+    assert.ok(!/none approved/.test(found));
+  });
+
   test("it lights its molecules and their targets, and nothing else", () => {
     const v = loadViewer(withConditions());
     const h = v.highlightFor("condition", "D1");

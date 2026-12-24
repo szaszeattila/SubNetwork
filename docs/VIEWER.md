@@ -2597,6 +2597,9 @@ What moved:
   depression, trihexyphenidyl's Parkinson disease and moclobemide's depression
   rest on their class alone. For 94 of the 203 it is the only approval of any
   kind ChEMBL gives, so leaving these rows out would drop those drugs' uses.
+  A condition's panel gives them a group of their own after *Approved for it*, and
+  a search result does not count them as approved; Tobacco Use Disorder, with no
+  other kind, reads "by WHO drug class only" and not "none approved for it".
 
 ## Phones and touch
 

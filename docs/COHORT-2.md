@@ -520,6 +520,31 @@ medicines spreadsheet names substances and diseases only as text (invariant
 15) and lists central authorisations only; openFDA labels give indications as
 free text; Health Canada's DPD and PMDA offer no identifier-keyed list.
 
+**Measured 2026-12-24, not adopted: openFDA's labels**, at the user's question
+whether approvals should rest on ChEMBL alone. The objection above stands only
+for the disease: openFDA files the drug by UNII, and a label's indications can
+be read by a person, as `config/cohort1_target_wikidata.json` was. Queried by
+substance name, for a measurement only; a real run would go by UNII.
+
+- *The 228 ATC-only diseases.* 64 are named by a current label with an NDA,
+  ANDA or BLA, the condition itself or a narrower form of it (schizophrenia for
+  Psychotic Disorders; arthritis for Arthralgia is the loosest). 12 more are in
+  labels openFDA files without an application number, of drugs Drugs@FDA lists
+  as approved (pemoline, tacrine, pergolide). 24 have such labels and none names
+  the condition: caffeine, modafinil and armodafinil for ADHD, clomipramine and
+  fluvoxamine for depression. The other 128 have no FDA label found, being
+  discontinued or never sold in the US.
+- *What ChEMBL misses.* DrugCentral has FDA approving 126 entries here for which
+  ChEMBL names no approved condition, and 64 of those have a current label. Most
+  are anaesthetics, nutrients and diagnostics, whose use is no disease. Four are
+  recent approvals in this scope that the page still puts at Phase 3 or lower:
+  suzetrigine (acute pain), nipocalimab (myasthenia gravis), sepiapterin
+  (phenylketonuria) and dordaviprone (diffuse midline glioma).
+
+Labels cover the US only, so they could stand beside ChEMBL and not replace it.
+**Proposed:** a reviewed, committed file of what the labels say for these rows,
+read by the build as D23's is.
+
 **What it did.** Membership does not move: 2,450 entries, 2,447 members. In-
 scope diseases reading Approved go from 1,101 to 1,098. No molecule loses its
 molecule-level approval.

@@ -669,7 +669,7 @@ MeSH structure classes, **663** link one too, in the `class_wikipedia` table:
 no article through the main article its English category declares (Xanthines
 to *Xanthine*).
 
-The pipeline suite is 614 tests and the node suites are 860 (631 cohort
+The pipeline suite is 614 tests and the node suites are 861 (632 cohort
 viewer, 222 legacy viewer, 7 similarity harness).
 
 The similarity ranking is graded by `analysis/similarity_harness/evaluate.mjs`
@@ -1110,6 +1110,7 @@ and touch*)
   rested on them. An Approved resting on the class alone reads *WHO drug class
   only* in the Indications list (`byWhoClassOnly`; 2026-12-24, the user's
   request), neither *Approved* nor a denial: phenelzine's depression is one.
+  A condition's panel groups them apart and search leaves them out of its count.
   An ATC hover names the class, then DrugCentral's
   regulators as a fact about the drug ("not necessarily for this disease"),
   or "no regulator's record is cited". ChEMBL's withdrawal reads "Approved,

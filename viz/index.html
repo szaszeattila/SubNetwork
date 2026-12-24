@@ -1214,12 +1214,14 @@ function conditionIndex() {
         c = { mesh_id: i.mesh_id, heading: i.heading, rows: [] };
         conditionCache.set(i.mesh_id, c);
       }
-      c.rows.push({ molecule: mol, phase_label: i.phase_label, trials: i.trials });
+      c.rows.push({ molecule: mol, phase_label: i.phase_label, trials: i.trials,
+                    who_class_only: byWhoClassOnly(i) });
     }
   }
   for (const c of conditionCache.values()) {
     c.rows.sort(function (a, b) {
       return (PHASE_RANK[b.phase_label] || 0) - (PHASE_RANK[a.phase_label] || 0) ||
+             a.who_class_only - b.who_class_only ||
              String(a.molecule.name).localeCompare(String(b.molecule.name));
     });
   }
@@ -3730,6 +3732,9 @@ const HELP = {
   indications: "Neurological and pain conditions this drug is approved or tested for, " +
                "how far each got, and its trials. No trial link usually means a drug " +
                "label stands behind the phase. Hover over Approved for its source.",
+  who_class: "ChEMBL calls these approved only because of the group the WHO files " +
+             "the drug in, not on a regulator's record for this condition. Some are " +
+             "approved for it and some are not.",
   condition_targets: "Targets two or more of these molecules act on, most shared " +
                      "first. One nearly every drug hits (see the catalogue-wide count) " +
                      "says little about this condition.",
@@ -4782,11 +4787,18 @@ function searchResultsHTML(results) {
   });
   h += group("Conditions", results.conditions || [], function (r) {
     const c = r.condition;
-    const approved = c.rows.filter(function (x) { return x.phase_label === "Approved"; }).length;
+    // One filed under the condition by the WHO's drug class alone is not counted
+    // as approved, and where there are only those, "none approved" would be a
+    // denial nothing here supports.
+    const byClass = c.rows.filter(function (x) { return x.who_class_only; }).length;
+    const approved = c.rows.filter(function (x) { return x.phase_label === "Approved"; }).length -
+                     byClass;
     return row("condition", c.mesh_id) +
       highlightMatch(c.heading, results.query) +
       '<div class="small muted">' + plural(c.rows.length, "molecule") +
-      (approved ? " · " + approved + " approved for it" : " · none approved for it") +
+      (approved ? " · " + approved + " approved for it"
+                : byClass ? " · " + byClass + " by WHO drug class only"
+                          : " · none approved for it") +
       "</div></div>";
   });
   h += group("Classes", results.classes || [], function (r) {
@@ -7647,13 +7659,12 @@ function showCondition(c) {
   let h = "<h3>" + esc(c.heading) + "</h3>";
   h += '<div class="small muted">' + link("https://meshb.nlm.nih.gov/record/ui?ui=" +
        encodeURIComponent(c.mesh_id), "MeSH " + c.mesh_id) + "</div>";
-  h += '<div class="small muted">' + plural(c.rows.length, "molecule") + " approved " +
-       "for or tested in this condition: what a drug is given for, not what it " +
-       "acts on.</div>";
+  h += '<div class="small muted">' + plural(c.rows.length, "molecule") + " recorded " +
+       "for this condition: what a drug is given for, not what it acts on.</div>";
 
   const byPhase = new Map();
   for (const r of c.rows) {
-    const k = phaseWords(r.phase_label);
+    const k = r.who_class_only ? "who_class" : phaseWords(r.phase_label);
     if (!byPhase.has(k)) byPhase.set(k, []);
     byPhase.get(k).push(r);
   }
@@ -7661,7 +7672,7 @@ function showCondition(c) {
     let body = "";
     for (const r of rows) {
       const n = visibleClaimsFor(r.molecule.id).length;
-      const w = phase === "Approved" ? withdrawalNote(r.molecule) : null;
+      const w = r.phase_label === "Approved" ? withdrawalNote(r.molecule) : null;
       body += '<div class="row-item" data-select="molecule" data-id="' +
         esc(String(r.molecule.id)) + '">' + esc(r.molecule.name) +
         '<div class="small muted">' +
@@ -7671,7 +7682,9 @@ function showCondition(c) {
         "</div></div>";
     }
     h += foldedSection("cond_phase_" + phase,
-      esc(phase === "Approved" ? "Approved for it" : phase) + " (" + rows.length + ")", body);
+      (phase === "who_class" ? helpLabel("WHO drug class only", "who_class")
+                             : esc(phase === "Approved" ? "Approved for it" : phase)) +
+      " (" + rows.length + ")", body);
   }
 
   h += sharedTargetsHTML(new Set(c.rows.map(function (r) { return r.molecule.id; })),
