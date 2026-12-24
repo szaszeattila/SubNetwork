@@ -2551,10 +2551,16 @@ What moved:
 - **Molecule.** A sentence under the name says what it is approved for, and there
   is none where nothing is: never "not approved for any disease". Approvals
   ChEMBL read off a WHO drug class are said apart, "by WHO drug class only"
-  (D24), and those outside the page's scope last. The formula, ATC codes and MeSH
-  record are folded under *Identifiers*.
+  (D24). Those outside the page's scope had a sentence of their own at first and
+  are now in the same list, after the ones inside it (the user's call); the export
+  carries no source for them, so one resting on a WHO class cannot be told from
+  the rest, and the help text says so. The formula, ATC codes and MeSH record are
+  folded under *Identifiers*.
 - **Target.** *Components* shows only where there are several; for one protein it
-  was a row saying "1" over a section listing the target itself.
+  was a row saying "1" over a section listing the target itself. *Protein class
+  (ChEMBL)* gives the category ChEMBL files the protein under, named as ChEMBL's
+  because the panel does not say what a protein does. ChEMBL files 20 proteins
+  differently by species; the human record's class is the one shown.
 - **Interaction.** Both names in the title are links, in place of *Either end* at
   the foot. GtoPdb's action was given up to three times and is given once. The
   counts read "15 papers", where they read "15 behind any retained row, of which

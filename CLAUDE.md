@@ -355,8 +355,9 @@ asserts — `SINGLE PROTEIN`, `PROTEIN COMPLEX`, `PROTEIN COMPLEX GROUP` or
 protein, a complex containing it and a family containing it are three targets
 making three claims. **`target_components`** is context that lets a complex name
 what it contains, and is **never read as a binding claim** about those proteins.
-`protein_class` (ChEMBL levels 1–2) is a drawing hint for one viewer rule, never
-a matching key or evidence.
+`protein_class` (ChEMBL levels 1–2) is a drawing hint for one viewer rule and a
+line on the target panel, named there as ChEMBL's; never a matching key or
+evidence.
 
 **`claims`** holds one row per (parent, target, role, assignment basis); the
 roles are `curated`, `binding` and `functional` from the build, and `gtopdb`
@@ -668,7 +669,7 @@ MeSH structure classes, **663** link one too, in the `class_wikipedia` table:
 no article through the main article its English category declares (Xanthines
 to *Xanthine*).
 
-The pipeline suite is 614 tests and the node suites are 853 (624 cohort
+The pipeline suite is 614 tests and the node suites are 856 (627 cohort
 viewer, 222 legacy viewer, 7 similarity harness).
 
 The similarity ranking is graded by `analysis/similarity_harness/evaluate.mjs`
@@ -895,9 +896,11 @@ behaviour a rule here describes.
 - **A panel says what is recorded and by whom, never what a molecule or a
   target does** (2026-12-24, the user's call: even a recorded action can come
   from a bad study). No opening line about direction or binding, no function for
-  a target, no main action beside a drug on a condition. The one summary is what
-  a molecule is **approved for** (`approvalSummaryHTML`): nothing at all where
-  nothing is approved, never "not approved", and an approval read off a WHO
+  a target beyond the class ChEMBL files it under, labelled *Protein class
+  (ChEMBL)* (`proteinClasses`), no main action beside a drug on a condition. The
+  one summary is what a molecule is **approved for** (`approvalSummaryHTML`): one
+  list, conditions outside the page's scope included; nothing at all where
+  nothing is approved, never "not approved"; and an approval read off a WHO
   class said apart from the rest (D24).
 - **The tiers read *Confirmed by curators*, *Replicated*, *Not replicated* and
   *Inconclusive*** (2026-12-24, the user's call); *Supported* names the first two

@@ -6363,7 +6363,7 @@ describe("an approved molecule says what it is approved for when the list cannot
     const v = approved({ approved_elsewhere: "Anxiety" },
                        [["D1", "Epilepsy", "Approved", "core", 1]]);
     const html = v.showMolecule(v.lookupMolecule(1));
-    assert.match(html, /data-select="condition" data-id="D1">Epilepsy<\/a>\. Also approved outside brain and pain conditions: Anxiety\./);
+    assert.match(html, /data-select="condition" data-id="D1">Epilepsy<\/a> and Anxiety\.<\/div>/);
     assert.ok(!/names no condition/.test(html));
   });
 

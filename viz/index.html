@@ -206,7 +206,7 @@
                     align-items: center; gap: 5px; margin: 14px 0 -4px; }
   .claim-grouping button { padding: 2px 7px; font-size: 12px; }
   .target-molecules { margin: 12px 0 2px; }
-  .summary-line { margin: 8px 0; line-height: 1.45; position: relative; }
+  .summary-line { margin: 8px 0; font-size: 12px; line-height: 1.45; position: relative; }
   /* The pair panel's list of shared targets: a table whose rows unfold. */
   .pair-cols { display: grid; gap: 2px 10px;
                grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 4fr); }
@@ -3742,13 +3742,18 @@ const HELP = {
            "targets and does not count toward similarity. SubNetwork is not " +
            "affiliated with the list.",
   mesh_record: "The National Library of Medicine's own entry for this molecule.",
-  approved_for: "The conditions ChEMBL records an approval for; its source for each is " +
-                "on hover under Indications. \"By WHO drug class only\" means ChEMBL " +
-                "read it off how the WHO files the drug, not off a regulator's approval.",
+  approved_for: "The conditions ChEMBL records an approval for, brain and pain " +
+                "conditions first. Those are links, and Indications gives the source " +
+                "of each on hover; this page does not hold the source of the others. " +
+                "\"By WHO drug class only\" means ChEMBL read it off how the WHO files " +
+                "the drug, not off a regulator's approval.",
   identifiers: "The codes other databases file this molecule under, and its formula.",
   recorded_effect: "What each source says the molecule does at this target: ChEMBL's or " +
                    "GtoPdb's curators, or functional studies as ChEMBL labels them. As " +
                    "recorded, not checked; sources can be wrong or disagree.",
+  protein_class: "The category ChEMBL files this protein under, such as receptor, " +
+                 "enzyme or ion channel. It is ChEMBL's label, not a finding about " +
+                 "any molecule here.",
   components: "The proteins this target is made of. A claim here is about the whole, " +
               "never passed on to them.",
   wider: "Complexes or families containing this protein. Their claims are about the " +
@@ -5570,12 +5575,13 @@ function developmentStatus(mol) {
 // a molecule. What it does to a target is left to the claims, whose studies can
 // be wrong, so no sentence here states an action.
 //
-// Three groups, because they are three different statements. The conditions an
-// approval was found for; the ones ChEMBL read off how the WHO files the drug,
-// which is no regulator's approval and must not read as one (D24); and the ones
-// outside this page's scope, which the Indications list does not hold (327 of
-// the 900 approved entries once read "approved" over a list with no approval in
-// it). The last are capped, with every name on hover.
+// One list, with the conditions outside this page's scope after the ones inside
+// it (2026-12-24, at the user's request: they had a sentence of their own). The
+// Indications list does not hold those, so they are not links, and they are
+// capped with every name on hover. Only the ones ChEMBL read off how the WHO
+// files the drug are said apart: that is no regulator's approval and must not
+// read as one (D24). The export carries no source for an out-of-scope approval,
+// so one of those resting on a WHO class cannot be told from the rest here.
 const APPROVED_ELSEWHERE_SHOWN = 3;
 
 function approvedIndications(mol) {
@@ -5598,10 +5604,10 @@ function approvalSummaryHTML(mol) {
   });
   const cited = rows.filter(function (i) { return byClass.indexOf(i) < 0; });
   const names = function (list) {
-    return listOf(list.map(function (i) {
+    return list.map(function (i) {
       return '<a href="#" data-select="condition" data-id="' + esc(i.mesh_id) + '">' +
              esc(i.heading) + "</a>";
-    }));
+    });
   };
   const elsewhere = approvedElsewhere(mol);
   const more = elsewhere.length - APPROVED_ELSEWHERE_SHOWN;
@@ -5609,14 +5615,11 @@ function approvalSummaryHTML(mol) {
   if (more > 0) others.push('<span title="' + esc(elsewhere.join(", ")) + '">' + more + " more</span>");
   const lead = helpLabel("Approved for", "approved_for") + " ";
   const parts = [];
-  if (cited.length) parts.push(lead + names(cited) + ".");
+  const approvedFor = names(cited).concat(others);
+  if (approvedFor.length) parts.push(lead + listOf(approvedFor) + ".");
   if (byClass.length) {
-    parts.push(cited.length ? "By WHO drug class only: " + names(byClass) + "."
-                            : lead + names(byClass) + ", by WHO drug class only.");
-  }
-  if (others.length) {
-    parts.push(rows.length ? "Also approved outside brain and pain conditions: " + listOf(others) + "."
-                           : lead + listOf(others) + ".");
+    parts.push(approvedFor.length ? "By WHO drug class only: " + listOf(names(byClass)) + "."
+                                  : lead + listOf(names(byClass)) + ", by WHO drug class only.");
   }
   const w = withdrawalNote(mol);
   if (w) {
@@ -6186,6 +6189,25 @@ function partOfLabel(list) {
                              : complexes ? "complexes" : "families");
 }
 
+// The category ChEMBL files a target's proteins under (2026-12-24, at the user's
+// request, and named as ChEMBL's: the panel says who recorded a thing, not what
+// a protein does). A protein recorded in several species gives its first
+// record's, the human one where there is one, since ChEMBL files 20 proteins
+// differently by species. A class that only repeats the start of a longer one is
+// dropped, and "Unclassified protein" is no class.
+function proteinClasses(t) {
+  const all = new Set();
+  for (const c of (nodeTarget(t).components || [])) {
+    for (const p of String(c.protein_class || "").split("|")) {
+      if (p && p !== "Unclassified protein") all.add(p);
+    }
+  }
+  const list = Array.from(all);
+  return list.filter(function (p) {
+    return !list.some(function (q) { return q.indexOf(p + " > ") === 0; });
+  });
+}
+
 // A target's panel. A protein recorded in several species is one panel, as it
 // is one node (2026-10-10, at the user's request), headed by the protein with
 // no species in the name. Its claims are grouped by what they say first - the
@@ -6210,6 +6232,12 @@ function showTarget(t) {
   } else {
     h += "<tr><td>" + helpLabel("Organism", "organism") + "</td><td>" +
          esc(t.organism || "not recorded") + speciesPill(t) + "</td></tr>";
+  }
+  const classes = proteinClasses(t);
+  if (classes.length) {
+    h += "<tr><td>" + helpLabel("Protein class (ChEMBL)", "protein_class") + "</td><td>" +
+         esc(classes.map(function (p) { return p.replace(/ > /g, " › "); }).join("; ")) +
+         "</td></tr>";
   }
   h += "</table>";
 

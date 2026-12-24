@@ -82,6 +82,17 @@ describe("the molecule panel's summary is what it is approved for, and nothing e
                  />ADHD<\/a>, by WHO drug class only\.<\/div>/);
   });
 
+  test("a condition outside the page's scope sits in the same list, before the WHO-class ones", () => {
+    const h = panel({ max_phase: 4, approved_elsewhere: "Apnea" },
+                    [["D1", "Pain", "Approved", "core", 1, null, "label"],
+                     ["D3", "ADHD", "Approved", "core", 1, null, "atc"]]);
+    assert.match(h, />Pain<\/a> and Apnea\. By WHO drug class only: <a [^>]*>ADHD<\/a>\.<\/div>/);
+    assert.ok(!/outside brain and pain/i.test(h));
+    assert.match(panel({ max_phase: 4, approved_elsewhere: "Apnea" },
+                       [["D3", "ADHD", "Approved", "core", 1, null, "atc"]]),
+                 /<\/span> Apnea\. By WHO drug class only: <a [^>]*>ADHD<\/a>\.<\/div>/);
+  });
+
   test("a molecule approved for nothing has no summary and is not told so", () => {
     for (const p of [-1, 0, 1, 2, 3, null]) {
       const h = panel({ max_phase: p }, [["D1", "Pain", "Phase 2", "core", 1]]);
@@ -116,6 +127,33 @@ describe("the target panel", () => {
       target({ chembl_id: "T2", target_type: "PROTEIN COMPLEX", components: [human, rat] })] }));
     assert.ok(!/Components/.test(v.showTarget(v.lookupTarget("T1"))));
     assert.match(v.showTarget(v.lookupTarget("T2")), /Components<[^]*?\(2\)/);
+  });
+
+  test("gives the protein class as ChEMBL's, and no row where ChEMBL has none", () => {
+    const of = (...classes) => {
+      const v = loadViewer(buildData({ targets: [target({ chembl_id: "T1",
+        target_type: classes.length > 1 ? "PROTEIN COMPLEX" : "SINGLE PROTEIN",
+        components: classes.map((c, i) => ({ accession: "P" + i, gene_symbol: "G" + i, protein_class: c })) })] }));
+      return v.showTarget(v.lookupTarget("T1"));
+    };
+    assert.match(of("Membrane receptor > Family A G protein-coupled receptor"),
+                 />Protein class \(ChEMBL\)<.*<td>Membrane receptor › Family A G protein-coupled receptor<\/td>/);
+    // A class that only repeats the start of a longer one adds nothing.
+    assert.match(of("Enzyme|Enzyme > Lyase"), /<td>Enzyme › Lyase<\/td>/);
+    assert.match(of("Enzyme > Kinase", "Other cytosolic protein"),
+                 /<td>Enzyme › Kinase; Other cytosolic protein<\/td>/);
+    for (const none of [null, "Unclassified protein"]) assert.ok(!/Protein class/.test(of(none)));
+    assert.match(of("<b>x</b>"), /&lt;b&gt;x/);
+  });
+
+  test("a protein in several species gives the human record's class", () => {
+    const v = loadViewer(buildData({ targets: [
+      target({ chembl_id: "TH", components: [{ ...human, protein_class: "Enzyme > Kinase" }] }),
+      target({ chembl_id: "TR", organism: "Rattus norvegicus", human_orthologue: human.accession,
+               components: [{ ...rat, protein_class: "Enzyme > Transferase" }] })] }));
+    const h = v.showTarget(v.lookupTarget("TR"));
+    assert.match(h, /<td>Enzyme › Kinase<\/td>/);
+    assert.ok(!/Transferase/.test(h));
   });
 });
 

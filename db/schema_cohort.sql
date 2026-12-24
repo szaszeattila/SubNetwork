@@ -343,7 +343,8 @@ CREATE TABLE IF NOT EXISTS target_components (
     gene_symbol      TEXT,          -- label only; never a matching or merging key
     -- ChEMBL protein_classification at levels 1-2, "L1 > L2", '|'-joined when a
     -- component is filed under several. A drawing hint for the viewer (which
-    -- complexes are ion-channel assemblies); never a matching key or evidence.
+    -- complexes are ion-channel assemblies) and a line on its target panel;
+    -- never a matching key or evidence.
     protein_class    TEXT,
     PRIMARY KEY (target_chembl_id, accession)
 );
