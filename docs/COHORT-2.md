@@ -872,4 +872,6 @@ Wikipedia, Wikidata, TripSit and PsychonautWiki; the sci-wiki's other eight sect
     is the case to check first. **The mechanism filter part is decided**
     (the user, 2026-11-11): it and the panels' action headings read the word
     (`claimDirections`), so the filter keeps what a heading lists. That
-    changes what a reader can pick and nothing that is scored.
+    changes what a reader can pick and nothing that is scored. Since
+    2026-12-23 a measured claim is also sorted and filtered by ChEMBL's
+    curated action at its pair, as by GtoPdb's (`claimActions`; VIEWER.md).

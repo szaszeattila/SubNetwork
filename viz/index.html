@@ -1091,6 +1091,15 @@ for (const c of claims) {
   if (!claimsByTarget.has(c.target)) claimsByTarget.set(c.target, []);
   claimsByTarget.get(c.target).push(c);
 }
+// ChEMBL's curated claims that name an action, by molecule and target record:
+// what a measured claim beside one reads its direction from (claimActions).
+const directedByPair = new Map();
+for (const c of claims) {
+  if (c.role !== "curated" || !c.action_type) continue;
+  const pair = c.molecule + "|" + c.target;
+  if (!directedByPair.has(pair)) directedByPair.set(pair, []);
+  directedByPair.get(pair).push(c);
+}
 
 function allMolecules() { return molecules; }
 function allTargets() { return targets; }
@@ -1583,12 +1592,17 @@ function potencyAllowed(claim) {
 // carry one, so "no curated mechanism" is the commonest answer here - and it is
 // an absence in ChEMBL's annotation, never a finding about the molecule.
 //
-// Since D17 there is a second curator. GtoPdb's action is a fact about the
+// Since D17 there is a second curator. A curated action is a fact about the
 // molecule-target pair, not about any one claim, so a *measured* claim - which
-// never carries a direction of its own - is read with the GtoPdb action at its
-// pair, and a ChEMBL curated claim keeps its own. That is what lets a pair only
-// GtoPdb directs pass "antagonist" and take the antagonist colour, and it never
-// relabels what ChEMBL said. Where the two curators use different words at one
+// never carries a direction of its own - is read with the actions both
+// curators give at its pair, and a curated claim keeps its own. Until
+// 2026-12-23 only GtoPdb's reached it: GtoPdb's had come without claims of
+// their own, while ChEMBL's already had a row under the action, so preladenant's
+// measured claims sat under Antagonist on GtoPdb's word and another drug's under
+// No direction while naming ChEMBL's (the user's call: they count the same).
+//
+// That is what lets a pair only GtoPdb directs pass "antagonist" and take the
+// antagonist colour, and it never relabels what ChEMBL said. Where the two curators use different words at one
 // pair, the pair carries both, and the line says so with the mixed colour.
 // D18: GtoPdb's primary-target interactions are claims of their own, in the
 // `gtopdb` role - a curator's assertion like ChEMBL's `curated`, written by
@@ -1616,6 +1630,13 @@ function curatedActions(claim) {
 function claimActions(claim) {
   if (claim.action_type) return curatedActions(claim);
   const out = [];
+  if (!isCuratedRole(claim)) {
+    // In the layers the basis filter allows, as the row's own words are.
+    for (const c of directedByPair.get(claim.molecule + "|" + claim.target) || []) {
+      if (!basisAllowed(c)) continue;
+      for (const a of curatedActions(c)) if (out.indexOf(a) < 0) out.push(a);
+    }
+  }
   for (const g of gtopdbAt(claim.molecule, claim.target)) {
     if (g.action_type && out.indexOf(g.action_type) < 0) out.push(g.action_type);
   }
@@ -3608,14 +3629,14 @@ const HELP = {
                   "recorded for it where there is one, else binding or functional " +
                   "measurement.",
   claim_mechanism: "Claims with this action: curated by ChEMBL or GtoPdb, or, for a " +
-                   "measurement, GtoPdb's action here or ChEMBL's label for a " +
+                   "measurement, either curator's action here or ChEMBL's label for a " +
                    "functional assay's result. Each row names its source; its pill " +
                    "says how well it is evidenced.",
   claim_binding: "Measured binding (Ki, Kd, binding IC50): how tightly, not which " +
-                 "way. Under an action, that action is GtoPdb's at this target, and " +
+                 "way. Under an action, that action is a curator's at this target, and " +
                  "each row says whose its direction is.",
   claim_functional: "A functional assay saw an effect. Under an action, that action is " +
-                    "ChEMBL's label for the assay's result or GtoPdb's at this target, " +
+                    "ChEMBL's label for the assay's result or a curator's at this target, " +
                     "and each row says whose its direction is.",
   measured_direction: "Which way the drug acts at this target, from ChEMBL's or " +
                       "GtoPdb's curators, or from the word ChEMBL gives a functional " +
@@ -3624,10 +3645,10 @@ const HELP = {
   assay_label: "The word ChEMBL gives this functional assay's result. It says which " +
                "way the drug acted in this experiment, not that this is how it works.",
   claim_curated_none: "Mechanisms curators recorded without naming an action.",
-  claim_no_direction: "Claims nothing gives a direction of their own: curated " +
-                      "mechanisms with no action named, and measurements GtoPdb and " +
-                      "ChEMBL's assay labels give none. A row may still name a direction " +
-                      "another source gives at the same target.",
+  claim_no_direction: "Claims nothing gives a direction: curated mechanisms with no " +
+                      "action named, and measurements neither curator nor ChEMBL's " +
+                      "assay label gives one. A row may still name the label of " +
+                      "another assay at the same target.",
   gtopdb: "How the drug acts here per the IUPHAR/BPS Guide to Pharmacology (GtoPdb), " +
           "a second curated database. At the drug's primary target it is a Supported " +
           "claim; elsewhere, a direction only. Data CC BY-SA 4.0.",
@@ -5821,7 +5842,7 @@ function claimCountsHTML(rows, rowKey, word) {
 // measured affinity are two kinds of evidence, never two strengths of one
 // (D06). A measured claim has no curated action however strong it is: an
 // affinity says how tightly, never which way (the `role` help entry). It sits
-// under an action where GtoPdb gives that action at its pair or ChEMBL labels
+// under an action where a curator gives that action at its pair or ChEMBL labels
 // its own functional-assay result with it (claimDirections, D28).
 const CLAIM_KINDS = [
   { role: "curated", label: "Curated · ChEMBL", help: "action", helpNone: "claim_curated_none" },

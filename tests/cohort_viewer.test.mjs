@@ -1035,21 +1035,25 @@ describe("an edge on the canvas opens the pair behind it", () => {
     const at = (k) => h.indexOf('data-fold="edge_group_' + k + '"');
     assert.ok(at("mech_ANTAGONIST") > 0);
     assert.ok(at("mech_ANTAGONIST") < at("mech_ANTAGONIST_curated"));
-    assert.ok(at("mech_ANTAGONIST_curated") < at("no_direction"));
-    assert.ok(at("no_direction") < at("no_direction_binding"));
-    assert.ok(at("no_direction_binding") < at("no_direction_functional"));
-    assert.match(h, /tabindex="0">Antagonist<[^]*?\(1\)<\/summary>/);
-    // The one kind under Antagonist is open once it is; two are for choosing.
-    assert.match(h, /claim-kind-group" open><summary class="subsection-toggle" data-fold="edge_group_mech_ANTAGONIST_curated"/);
-    assert.match(h, /claim-kind-group"><summary class="subsection-toggle" data-fold="edge_group_no_direction_binding"/);
+    // The measurements beside ChEMBL's curated action are under it (2026-12-23).
+    assert.ok(at("mech_ANTAGONIST_curated") < at("mech_ANTAGONIST_binding"));
+    assert.ok(at("mech_ANTAGONIST_binding") < at("mech_ANTAGONIST_functional"));
+    assert.equal(at("no_direction"), -1);
+    assert.match(h, /tabindex="0">Antagonist<[^]*?\(3\)<\/summary>/);
+    // Several kinds are for choosing; one alone is open once its heading is.
+    assert.match(h, /claim-kind-group"><summary class="subsection-toggle" data-fold="edge_group_mech_ANTAGONIST_binding"/);
+    const alone = loadViewer(buildData({ molecules: [molecule({ id: 1 })],
+      targets: [target({ chembl_id: "T" })], claims: [claim({ id: 1, molecule: 1, target: "T" })] }));
+    assert.match(alone.showEdge(alone.lookupMolecule(1), alone.lookupTarget("T"), null),
+      /claim-kind-group" open><summary class="subsection-toggle" data-fold="edge_group_no_direction_binding"/);
     // The same three claims, once each, and nothing added.
     assert.equal((h.match(/class="claim-block"/g) || []).length, 3);
     assert.match(h, /3 claims drawn as this line/);
     // A group folded by the reader stays folded on the next render.
-    v.setSectionOpen("edge_group_no_direction", false);
+    v.setSectionOpen("edge_group_mech_ANTAGONIST", false);
     const again = v.showEdge(v.lookupMolecule(1), v.lookupTarget("T"), null);
-    assert.match(again, /<details class="subsection"><summary class="subsection-toggle" data-fold="edge_group_no_direction">/);
-    v.setSectionOpen("edge_group_no_direction", true);
+    assert.match(again, /<details class="subsection"><summary class="subsection-toggle" data-fold="edge_group_mech_ANTAGONIST">/);
+    v.setSectionOpen("edge_group_mech_ANTAGONIST", true);
   });
 
   test("a block under a mechanism heading does not name the mechanism again", () => {
@@ -1564,7 +1568,7 @@ describe("the target panel counts molecules, not claims", () => {
       const html = v.showTarget(v.lookupTarget("CHEMBLT1"));
       assert.match(html, /data-claim-group="mechanism" aria-pressed="true"/);
       assert.match(html, /data-fold="target_claims_mech_ANTAGONIST">[\s\S]*?Antagonist<[\s\S]*?· 1 molecule</);
-      assert.match(html, /data-fold="target_claims_no_direction">[\s\S]*?No direction<[\s\S]*?· 2 molecules</);
+      assert.match(html, /data-fold="target_claims_no_direction">[\s\S]*?No direction<[\s\S]*?· 1 molecule</);
       assert.ok(!html.includes('data-fold="target_claims_no_direction_binding"'), "kinds are lines now");
       assert.ok(html.indexOf("target_claims_mech_ANTAGONIST") <
                 html.indexOf("target_claims_no_direction"));
@@ -1833,15 +1837,17 @@ describe("the panel says what it is counting", () => {
           .map((m) => m[1])]);
     };
     assert.deepEqual(plain(parts(h.slice(inhibitor, none)).sort()),
-      [["DAT", ["Curated · ChEMBL"]], ["NET", ["Functional"]]]);
-    // The curated line leads, and one target's two claims are one row.
+      [["DAT", ["Curated · ChEMBL", "Binding"]], ["NET", ["Functional"]]]);
+    // DAT's measured Ki is under Inhibitor on ChEMBL's word (2026-12-23). NET's
+    // curated claim names no action, so it gives none, and one target's two
+    // claims are one row with the curated line leading.
     const noDirection = h.slice(none, h.indexOf('data-fold="similar"'));
     assert.deepEqual(plain(parts(noDirection).sort()),
-      [["DAT", ["Binding"]], ["NET", ["Curated · ChEMBL", "Functional"]]]);
-    assert.match(noDirection, /No direction<[^]*?· 2 targets · 3 claims<\/span><\/summary>/);
+      [["NET", ["Curated · ChEMBL", "Functional"]]]);
+    assert.match(noDirection, /No direction<[^]*?· 1 target · 2 claims<\/span><\/summary>/);
     assert.ok(!/No curated mechanism/.test(h));
     // The line names its kind once: "Ki median", not "binding:Ki median".
-    const dat = noDirection.split('class="row-item"').find((r) => r.includes('data-other="DAT"'));
+    const dat = h.slice(inhibitor, none).split('class="row-item"').find((r) => r.includes('data-other="DAT"'));
     assert.match(dat, /Ki median/);
     assert.doesNotMatch(dat, /binding:Ki/);
   });

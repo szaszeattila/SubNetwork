@@ -172,6 +172,48 @@ describe("a functional claim sits under the action its assay label gives", () =>
   });
 });
 
+describe("ChEMBL's curated action reaches the measurements beside it, as GtoPdb's does", () => {
+  // 2026-12-23, the user's call. Display and the Action filter only.
+  const curated = (over) => claim(Object.assign({ role: "curated", tier_reason: "curated_support",
+    curated_support: 1, multiple_study_support: 0, endpoints: [], supporting_endpoint_class: null }, over));
+  const viewer = (over = {}) => loadViewer(buildData({
+    molecules: [molecule({ id: 1, chembl_id: "CHEMBL1", name: "X" })],
+    targets: [target({ chembl_id: "T_D2", components: [D2] })],
+    claims: [claim({ id: 1, molecule: 1, target: "T_D2" }),
+             curated(Object.assign({ id: 2, molecule: 1, target: "T_D2", action_type: "ANTAGONIST" }, over))],
+  }));
+  const measured = (v) => v.allClaims().find((c) => c.id === 1);
+
+  test("it is under that action, the filter keeps it, and its row names the curators", () => {
+    const v = viewer();
+    assert.deepEqual(plain(v.claimDirections(measured(v))), ["ANTAGONIST"]);
+    v.setFilter("mechanism", ["ANTAGONIST"]);
+    assert.equal(v.claimVisible(measured(v)), true);
+    v.setFilter("mechanism", ["uncurated"]);
+    assert.equal(v.claimVisible(measured(v)), false);
+    assert.match(v.claimDetail(measured(v), true, "ANTAGONIST"), /from ChEMBL&#39;s curators$/);
+    // No tier moves, and it is still a measured claim.
+    assert.equal(v.isCuratedRole(measured(v)), false);
+    assert.ok(!measured(v).curated_support);
+  });
+
+  test("an action withheld as an error, or never named, gives none", () => {
+    for (const over of [{ action_type: null },
+                        { action_type: null, action_exclusion: "contradicted by its own reference" }]) {
+      const v = viewer(over);
+      assert.equal(v.claimDirections(measured(v)).length, 0);
+    }
+  });
+
+  test("one in a layer the basis filter hides gives none, as its row says", () => {
+    const v = viewer({ basis: "broader" });
+    v.setFilter("basis", "human_direct");
+    assert.equal(v.claimDirections(measured(v)).length, 0);
+    v.setFilter("basis", "all");
+    assert.equal(v.claimDirections(measured(v)).length, 1);
+  });
+});
+
 describe("a functional-assay label is shown and sorted, never counted", () => {
   test("it moves no tier, no line colour and no opposition", () => {
     const plain = loadViewer(labelled());

@@ -208,9 +208,10 @@ describe("GtoPdb directions", () => {
       gtp({ molecule: 1, target: "T_MU", action_type: "PARTIAL AGONIST", gtp_type: "Agonist", gtp_action: "Partial agonist" }),
       gtp({ molecule: 1, target: "T_K", action_type: "PARTIAL AGONIST", gtp_type: "Agonist", gtp_action: "Partial agonist" }),
     ]));
-    // The curated claim keeps ChEMBL's word; the measured one beside it takes GtoPdb's.
+    // The curated claim keeps ChEMBL's word; the measured one beside it takes
+    // both curators' (2026-12-23: ChEMBL's counts the same as GtoPdb's).
     assert.deepEqual([...v.claimActions(v.allClaims().find((c) => c.id === 2))], ["AGONIST"]);
-    assert.deepEqual([...v.claimActions(v.allClaims().find((c) => c.id === 1))], ["PARTIAL AGONIST"]);
+    assert.deepEqual([...v.claimActions(v.allClaims().find((c) => c.id === 1))], ["AGONIST", "PARTIAL AGONIST"]);
     const edges = v.catalogueGraph().edges;
     const mu = edges.find((e) => e.claims.some((c) => c.target === "T_MU"));
     const kappa = edges.find((e) => e.claims.some((c) => c.target === "T_K"));

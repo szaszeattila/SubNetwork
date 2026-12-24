@@ -668,7 +668,7 @@ MeSH structure classes, **663** link one too, in the `class_wikipedia` table:
 no article through the main article its English category declares (Xanthines
 to *Xanthine*).
 
-The pipeline suite is 614 tests and the node suites are 826 (597 cohort
+The pipeline suite is 614 tests and the node suites are 829 (600 cohort
 viewer, 222 legacy viewer, 7 similarity harness).
 
 The similarity ranking is graded by `analysis/similarity_harness/evaluate.mjs`
@@ -811,7 +811,8 @@ behaviour a rule here describes.
   `gtopdb`-role claim (D18) is curated like a `curated` one — ask
   `isCuratedRole`, name the curator with `curatorOf`, never test the role
   string. The line colour reads `claimActions`: a curated claim's own action,
-  a measured claim the GtoPdb action at its pair — never relabelling ChEMBL.
+  a measured claim the actions both curators give at its pair (ChEMBL's too
+  since 2026-12-23, the user's call) — never relabelling a curated claim.
   The mechanism filter and the panels' action headings read
   `claimDirections`, which is `claimActions` plus a functional claim's own
   assay words (D28), so a heading lists exactly what choosing its action

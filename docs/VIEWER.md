@@ -2359,6 +2359,19 @@ selection and restored by Back, and never written to `sectionFolds`: following a
 link is not asking for that section on every later panel. An address
 (`#m=…&t=…`) does not carry it.
 
+**ChEMBL's curated action reaches the measurements beside it, as GtoPdb's does**
+(2026-12-23, the user's call: "it should count the same"). A measured claim was
+sorted under GtoPdb's action at its pair and not under ChEMBL's, so it could sit
+under *No direction* while its own line said *ANTAGONIST per ChEMBL's curators*.
+That was never argued for: GtoPdb's actions arrived (D17) with no claim of their
+own and had to be read on the measurements there, while ChEMBL's already had a row
+under the action. `claimActions` now reads both, in the layers the basis filter
+allows. 593 of 30,421 claims left *No direction* under the default filters (23,279
+to 22,686), and *Antagonist* keeps 2,076 where it kept 1,852. No line changed
+colour, because the curated claim was already on it. Not touched: tiers, D15's
+oppositions and the ranking, which read `directionIndex`. A functional-assay label
+still sorts only its own claim (D28), and a withheld action gives none.
+
 **The interaction panel groups as the panels that open it** (2026-12-23, at the
 user's request). It filed curated claims by action and every measured one under
 *Binding* or *Functional*, so caffeine's functional claim at rat ADORA1 was under

@@ -716,7 +716,7 @@ describe("a claim row opens the pair at the section it came from (2026-12-23)", 
                                       : v.showMolecule(v.lookupMolecule(1));
       v.openRow("edge", "1", "TR", opens(html, "TR"));
       assert.deepEqual(plain(openFolds(pair(v))), ["edge_claims", "edge_group_mech_ANTAGONIST",
-        "edge_group_mech_ANTAGONIST_curated"]);
+        "edge_group_mech_ANTAGONIST_curated", "edge_group_mech_ANTAGONIST_binding"]);
     }
   });
 
@@ -732,14 +732,14 @@ describe("a claim row opens the pair at the section it came from (2026-12-23)", 
     const html = v.showTarget(v.lookupTarget("TR"));
     // The row itself is about every claim it lists under a tier.
     assert.equal(opens(html, "TR"), "edge_claims|edge_group_mech_ANTAGONIST|" +
-      "edge_group_mech_ANTAGONIST_curated|edge_group_no_direction|edge_group_no_direction_binding");
+      "edge_group_mech_ANTAGONIST_curated|edge_group_mech_ANTAGONIST_binding");
     const line = { getAttribute: () => opens(html, "TR", "Binding") };
     const attrs = { "data-select": "edge", "data-id": "1", "data-other": "TR" };
     const row = { getAttribute: (k) => attrs[k] };
     v.onAppClick({ preventDefault() {}, target: { closest: (sel) =>
       sel === "[data-select]" ? row : sel === "[data-open]" ? line : null } });
-    assert.deepEqual(plain(openFolds(pair(v))), ["edge_claims", "edge_group_no_direction",
-      "edge_group_no_direction_binding"]);
+    assert.deepEqual(plain(openFolds(pair(v))), ["edge_claims", "edge_group_mech_ANTAGONIST",
+      "edge_group_mech_ANTAGONIST_binding"], "Binding, and not Curated beside it");
   });
 
   test("the pair panel files every claim where the molecule panel does, GtoPdb's direction included", () => {
