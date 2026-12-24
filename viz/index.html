@@ -4106,6 +4106,12 @@ function loadEvidence(moleculeId, callback) {
 
 /* ------------------------------------------------------------- controls */
 
+// How many actions the Action control shows before folding the rest, and
+// whether they are unfolded. Which buttons are on show is not a filter: it is
+// in no link, moves no count, and Reset filters leaves it alone.
+const ACTIONS_SHOWN = 7;
+let rareActionsShown = false;
+
 function filtersHTML() {
   const f = getFilters();
   // Each control's own cost, printed under the buttons that caused it. Read
@@ -4158,9 +4164,23 @@ function filtersHTML() {
            picked.indexOf("uncurated") >= 0);
   h += "</div>";
   h += '<div class="row" style="margin-top:5px">';
+  // The rarer ones are folded (2026-12-24, at the user's request, from a
+  // mock-up): two dozen buttons, eight of them keeping six claims or fewer,
+  // pushed every control below this one out of sight. A picked one is never
+  // folded away, or the control would be filtering with nothing showing it.
+  const rare = actions.rows.slice(ACTIONS_SHOWN).filter(function (r) {
+    return picked.indexOf(r.action) < 0;
+  });
+  const foldable = rare.length > 1;
   for (const r of actions.rows) {
+    if (foldable && !rareActionsShown && rare.indexOf(r) >= 0) continue;
     h += btn("mechanism", r.action, r.action.toLowerCase() + " (" + r.n + ")",
              picked.indexOf(r.action) >= 0);
+  }
+  if (foldable) {
+    h += '<button type="button" data-rare-actions aria-expanded="' +
+         (rareActionsShown ? "true" : "false") + '">' +
+         (rareActionsShown ? "Fewer ▴" : rare.length + " more ▸") + "</button>";
   }
   // A picked action the other controls have emptied would otherwise vanish from
   // the control while still filtering - the one way this could narrow the
@@ -5134,9 +5154,18 @@ function approvalBasisWords(basis, d, mol) {
   return APPROVAL_BASIS_WORDS[basis] || basis;
 }
 
+// Whether ChEMBL's Approved for a disease rests on how the WHO files the drug
+// and on nothing else.
+function byWhoClassOnly(i) {
+  return i.phase_label === "Approved" && i.bases.length > 0 &&
+    i.bases.every(function (b) { return b === "atc"; });
+}
+
 function approvalBasisTitle(bases, d, mol) {
   const words = (bases || []).map(function (b) { return approvalBasisWords(b, d, mol); });
-  return words.length ? "ChEMBL's source: " + words.join("; and ") : "";
+  if (!words.length) return "";
+  return (d && byWhoClassOnly(d) ? "ChEMBL's only source for calling it approved: "
+                                 : "ChEMBL's source: ") + words.join("; and ");
 }
 
 // Where ChEMBL records an approval withdrawn (D24, drug_warning): "withdrawn
@@ -5187,10 +5216,14 @@ function withdrawalNote(mol) {
 
 // "Approved, withdrawn worldwide (1984)" or "Approved; withdrawn in France,
 // 1990": the phase as a reader sees it on an Approved row of a withdrawn drug.
-function approvedLabelText(mol) {
+// One resting on the WHO's drug class alone reads "WHO drug class only" in that
+// place (2026-12-24, at the user's request): caffeine's ADHD, which no regulator
+// cited approves, had read the same as its migraine, on US labels. It is not
+// "not approved" either - phenelzine's depression rests on its class alone.
+function approvedLabelText(mol, i) {
   const w = withdrawalNote(mol);
-  if (!w) return "Approved";
-  return "Approved" + (w.worldwide ? ", " : "; ") + w.text;
+  const label = byWhoClassOnly(i) ? "WHO drug class only" : "Approved";
+  return label + (w ? (w.worldwide ? ", " : "; ") + w.text : "");
 }
 
 // A ChEMBL Approved this page does not state (D24), said in ChEMBL's terms and
@@ -5241,7 +5274,7 @@ function indicationRowsHTML(rows, mol) {
     let h = '<div class="ind"><a href="#" data-select="condition" data-id="' +
       esc(i.mesh_id) + '">' + esc(i.heading) + "</a>" +
       (i.phase_label ? ' <span class="muted"' + (title ? ' title="' + esc(title) + '"' : "") +
-                       ">" + esc(approved ? approvedLabelText(mol) : phaseWords(i.phase_label)) +
+                       ">" + esc(approved ? approvedLabelText(mol, i) : phaseWords(i.phase_label)) +
                        "</span>" : "");
     h += unapprovedLabelsHTML(i.unapproved_labels || []);
     if (!approved) h += fallenApprovalHTML(i.bases || []);
@@ -5599,9 +5632,7 @@ function hasApprovedCondition(mol) {
 function approvalSummaryHTML(mol) {
   if (!hasApprovedCondition(mol)) return "";
   const rows = approvedIndications(mol);
-  const byClass = rows.filter(function (i) {
-    return i.bases.length && i.bases.every(function (b) { return b === "atc"; });
-  });
+  const byClass = rows.filter(byWhoClassOnly);
   const cited = rows.filter(function (i) { return byClass.indexOf(i) < 0; });
   const names = function (list) {
     return list.map(function (i) {
@@ -11541,6 +11572,12 @@ function jumpToBlock(key) {
 }
 
 function onFilterClick(event) {
+  if (event.target && event.target.closest && event.target.closest("[data-rare-actions]")) {
+    // Only the buttons on show change, so nothing is filtered again.
+    rareActionsShown = !rareActionsShown;
+    renderControls();
+    return;
+  }
   const el = event.target && event.target.closest ? event.target.closest("[data-filter]") : null;
   if (!el) return;
   const group = el.getAttribute("data-filter");

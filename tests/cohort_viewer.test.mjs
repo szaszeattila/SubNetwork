@@ -6441,7 +6441,7 @@ describe("an Approved resting only on unapproved US labels is not one (D23)", ()
                           ["D2", "Pain", "Approved", "core", 1, null, "atc"]]);
     const h = v.indicationsHTML(v.lookupMolecule(1));
     assert.match(h, /ChEMBL&#39;s source: a trial the registry calls Phase 4 \(post-marketing\)/);
-    assert.match(h, /ChEMBL&#39;s source: the WHO ATC class the drug is filed in; no regulator&#39;s record is cited/);
+    assert.match(h, /ChEMBL&#39;s only source for calling it approved: the WHO ATC class the drug is filed in; no regulator&#39;s record is cited/);
   });
 
   test("a molecule whose only approval was such labels is not called approved", () => {

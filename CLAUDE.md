@@ -669,7 +669,7 @@ MeSH structure classes, **663** link one too, in the `class_wikipedia` table:
 no article through the main article its English category declares (Xanthines
 to *Xanthine*).
 
-The pipeline suite is 614 tests and the node suites are 856 (627 cohort
+The pipeline suite is 614 tests and the node suites are 860 (631 cohort
 viewer, 222 legacy viewer, 7 similarity harness).
 
 The similarity ranking is graded by `analysis/similarity_harness/evaluate.mjs`
@@ -868,6 +868,10 @@ behaviour a rule here describes.
   families, and an emptied action stays visible as "(0)."** A cost and
   an inclusion are counted apart (invariant 13): a different action vs.
   no action are two banners, never one number.
+- **The Action control shows the seven commonest actions and folds the rest**
+  behind "17 more" (`ACTIONS_SHOWN`, `rareActionsShown`; 2026-12-24, the user's
+  request, from a mock-up). A picked action is never folded away. Which buttons
+  show is no filter: not in the address, not counted, not reset.
 - **Line colour and protein-group linking move no claim or score, but
   only protein-group linking is in the graph signature** (its lines
   are springs; a repaint must never cost a rebuild), and the legend
@@ -1103,7 +1107,10 @@ and touch*)
   ATC-backed one names the class and never reads as a regulator's; a
   withdrawal is said beside Approved** (D24). Trials none of which is Phase 4
   give their furthest registry phase, and the row says ChEMBL's Approved
-  rested on them. An ATC hover names the class, then DrugCentral's
+  rested on them. An Approved resting on the class alone reads *WHO drug class
+  only* in the Indications list (`byWhoClassOnly`; 2026-12-24, the user's
+  request), neither *Approved* nor a denial: phenelzine's depression is one.
+  An ATC hover names the class, then DrugCentral's
   regulators as a fact about the drug ("not necessarily for this disease"),
   or "no regulator's record is cited". ChEMBL's withdrawal reads "Approved,
   withdrawn worldwide (1984)" where any record says Worldwide (the user's

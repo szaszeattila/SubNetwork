@@ -23,7 +23,22 @@ describe("an ATC-backed Approved names the class, not a regulator (D24)", () => 
   test("with no regulator on record it says none is cited", () => {
     const v = viewer({}, [["D1", "Anxiety", "Approved", "core", 1, null, "atc", null, N05BA]]);
     assert.match(v.indicationsHTML(v.lookupMolecule(1)),
-                 /title="ChEMBL&#39;s source: WHO ATC class N05BA \(anxiolytics: benzodiazepine derivatives\); no regulator&#39;s record is cited">Approved/);
+                 /title="ChEMBL&#39;s only source for calling it approved: WHO ATC class N05BA \(anxiolytics: benzodiazepine derivatives\); no regulator&#39;s record is cited">WHO drug class only</);
+  });
+
+  test("the row says so only where the class is the only source, withdrawal and all", () => {
+    const rows = [["D1", "Anxiety", "Approved", "core", 1, null, "atc", null, N05BA],
+                  ["D2", "Pain", "Approved", "core", 1, null, "label"],
+                  ["D3", "Seizures", "Approved", "core", 1, null, "atc", null, N05BA],
+                  ["D3", "Seizures", "Approved", "core", 1, null, "label"]];
+    const v = viewer({}, rows);
+    const h = v.indicationsHTML(v.lookupMolecule(1));
+    assert.match(h, /Anxiety<\/a> <span[^>]*>WHO drug class only<\/span>/);
+    assert.match(h, /Pain<\/a> <span[^>]*>Approved<\/span>/);
+    assert.match(h, /Seizures<\/a> <span[^>]*>Approved<\/span>/);
+    const w = viewer({ withdrawals: [["Worldwide", 1984, null]] }, rows.slice(0, 1));
+    assert.match(w.indicationsHTML(w.lookupMolecule(1)),
+                 />WHO drug class only, withdrawn worldwide \(1984\)<\/span>/);
   });
 
   test("DrugCentral's regulators are named, as a fact about the drug", () => {

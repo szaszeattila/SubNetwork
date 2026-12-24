@@ -2585,6 +2585,18 @@ What moved:
   keeps the selection and the search, where it used to clear both and jump to
   caffeine, and so looked like a second *Clear selection*. The search box no
   longer offers claims, which it never found.
+- **Display options.** The Action control had 24 buttons, eight of them keeping
+  six claims or fewer, and took 477 of the popover's 1,248 pixels, so on a
+  900-pixel window every control after it was out of sight. It shows the seven
+  commonest and folds the rest behind "17 more"; a picked one always shows.
+- **Indications.** An Approved resting on the WHO's drug class alone reads *WHO
+  drug class only*; it read *Approved*, with the difference only on hover.
+  Caffeine's ADHD is one, which no regulator cited approves. There are 228, on
+  203 molecules, and they cannot be read as unapproved either: DrugCentral has
+  FDA approving the drug, for something, behind 132 of them, and phenelzine's
+  depression, trihexyphenidyl's Parkinson disease and moclobemide's depression
+  rest on their class alone. For 94 of the 203 it is the only approval of any
+  kind ChEMBL gives, so leaving these rows out would drop those drugs' uses.
 
 ## Phones and touch
 

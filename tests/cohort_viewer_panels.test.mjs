@@ -324,3 +324,51 @@ describe("the two buttons do two things", () => {
     assert.ok(!("claims" in v.searchCatalogue("protein")));
   });
 });
+
+describe("the Action control folds the rarer actions", () => {
+  const NAMES = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
+  // A has ten claims, B nine, and so on down to J with one.
+  const view = (names = NAMES) => {
+    const claims = [], molecules = [];
+    names.forEach((a, i) => {
+      for (let n = 0; n < names.length - i; n++) {
+        const id = claims.length + 1;
+        molecules.push(molecule({ id, chembl_id: "CHEMBL" + id, name: "M" + id }));
+        claims.push(claim({ id, molecule: id, target: "T", role: "curated", curated_support: 1,
+                            multiple_study_support: 0, action_type: a, endpoints: [],
+                            supporting_endpoint_class: null }));
+      }
+    });
+    return loadViewer(buildData({ molecules, targets: [target({ chembl_id: "T" })], claims }));
+  };
+  const shown = (v) => [...v.filtersHTML().matchAll(/data-filter="mechanism" data-value="([A-J])"/g)]
+    .map((m) => m[1]).join("");
+  const toggle = { target: { closest: (s) => (s === "[data-rare-actions]" ? {} : null) } };
+
+  test("the seven commonest show, the rest behind one button that filters nothing", () => {
+    const v = view();
+    assert.equal(shown(v), "ABCDEFG");
+    assert.match(v.filtersHTML(), /data-rare-actions aria-expanded="false">3 more ▸</);
+    const before = JSON.stringify(v.getFilters());
+    v.onFilterClick(toggle);
+    assert.equal(shown(v), "ABCDEFGHIJ");
+    assert.match(v.filtersHTML(), /data-rare-actions aria-expanded="true">Fewer ▴</);
+    assert.equal(JSON.stringify(v.getFilters()), before);
+    assert.equal(v.getBusy(), "");
+    v.onFilterClick(toggle);
+    assert.equal(shown(v), "ABCDEFG");
+  });
+
+  test("a picked action is never folded away", () => {
+    const v = view();
+    v.toggleMechanism("J");
+    assert.equal(shown(v), "ABCDEFGJ");
+    assert.match(v.filtersHTML(), />2 more ▸</);
+  });
+
+  test("a single leftover is shown rather than folded", () => {
+    const v = view(NAMES.slice(0, 8));
+    assert.equal(shown(v), "ABCDEFGH");
+    assert.ok(!/data-rare-actions/.test(v.filtersHTML()));
+  });
+});
