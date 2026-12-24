@@ -26,7 +26,8 @@ viewer is hosted on Cloudflare; its claude.ai artifact was deleted 2026-10-10.
 
 The catalogue is built from ChEMBL 37, with GtoPdb laid on it as
 directions (D17) and, at primary targets, curated claims (D18), DrugCentral
-naming the regulators behind an approval (D24, display only), and the
+naming the regulators behind an approval (D24, display only), FDA's labels as a
+second source for one (D29, display only), and the
 molecules entered because a public list names them — Wikipedia, Wikidata,
 TripSit or PsychonautWiki, and the sci-wiki where none of them does (D25–D27);
 its size is stated once, in **Status**, generated from the
@@ -130,6 +131,11 @@ python3 scripts/check_dailymed_labels.py fetch
 python3 scripts/check_dailymed_labels.py reparse # after a parser change; reads the cache only
 python3 scripts/check_dailymed_labels.py write   # --dry-run prints the counts only
 
+# D29, not part of a build: FDA's label files, and what in them is still to be
+# read one by one into config/cohort1_fda_indications.json
+python3 scripts/check_fda_indications.py fetch    # 1.8 GB, cached; --refresh for a newer export
+python3 scripts/check_fda_indications.py extract  # then `review` lists the undecided, `check` the quotations
+
 # backfills: run after a build (a rebuild wipes them), before the export
 python3 scripts/resolve_cohort_trials.py       # trial_status from ClinicalTrials.gov (~20 s)
 python3 scripts/resolve_cohort_protein_class.py  # target_components.protein_class (offline)
@@ -142,6 +148,7 @@ python3 scripts/resolve_cohort_gtopdb_actions.py # GtoPdb curated actions (pinne
 python3 scripts/resolve_cohort_orthologues.py   # target_orthologues by sequence (~2 min cold, needs parasail)
 python3 scripts/resolve_cohort_wikipedia.py    # Wikipedia links via Wikidata and infoboxes; after the MeSH classes and the orthologues
 python3 scripts/resolve_cohort_drugcentral.py   # molecule_approvals from DrugCentral's pinned dump (needs pg_restore)
+python3 scripts/resolve_cohort_fda_indications.py # molecule_us_labels from the reviewed config file, D29 (offline)
 
 python3 scripts/export_cohort.py           # db/cohort1.db -> viz/*.data.js + viz/evidence/
 node scripts/build_layout.mjs              # solve the opening picture -> viz/layout.data.js (~30 s, Chrome)
@@ -250,6 +257,8 @@ config/cohort1_selection.json  versioned membership policy: scope, routes, phase
 config/cohort1_evidence.json   versioned trust policy: bases, endpoints, tiers, conversions
 config/cohort1_label_status.json  each label-backed Approved in ChEMBL 37, checked
                           against DailyMed (D23); generated, committed, pinned
+config/cohort1_fda_indications.json  what US drug labels say about a condition,
+                          read one by one (D29); used by its backfill, never by the build
 config/cohort1_target_wikidata.json  the Wikidata item each multi-component
                           target is, reviewed by hand; read by the Wikipedia
                           backfill, never by the build
@@ -258,6 +267,8 @@ db/cache/                 pinned upstream files for the backfills, and the
                           compound lists the analysis compares (gitignored)
 scripts/build_cohort.py   CLI: stage, validate, activate db/cohort1.db
 scripts/check_dailymed_labels.py  CLI: writes config/cohort1_label_status.json
+scripts/check_fda_indications.py  CLI: what the labels name that is undecided, and
+                          whether each quotation still stands (D29)
 scripts/resolve_cohort_*.py  the backfills listed under Running it
 scripts/export_cohort.py  CLI: db/cohort1.db -> viz/*.data.js + viz/evidence/
 scripts/cohort_report.py  CLI: the active build's results; --write/--check-status
@@ -343,7 +354,11 @@ nothing else stands behind it. **`molecule_withdrawals`** is ChEMBL's own
 `drug_warning` record of where and when a form was withdrawn, and
 **`molecule_approvals`** which regulators approved it, from DrugCentral by
 ChEMBL ID (D24): both display only, and the second a fact about the drug,
-never about a disease.
+never about a disease. **`molecule_us_labels`** is what a US drug label says
+about one condition (D29), from the reviewed
+`config/cohort1_fda_indications.json`: `names_it` with the label's words, or
+`does_not_name_it`. It sits beside `molecule_indications`, which keeps ChEMBL's
+phase, and is display only: never an admission route.
 `n_indications_chembl` counts every disease ChEMBL has, so the in-scope list can
 say how much of the record it shows. `approved_elsewhere` names phase-4
 diseases outside the scope — display text only, never a membership input.
@@ -478,6 +493,10 @@ a label DailyMed no longer serves (D24).
 FDA, EMA, PMDA and a few others - approved a molecule, matched by the ChEMBL
 IDs it files, and named beside an Approved ChEMBL read off a WHO ATC class
 (D24). It is exported to its own `viz/drugcentral.data.js`, as GtoPdb's is.
+**openFDA**'s drug labels (CC0, export 2026-12-24) are a second approval source
+beside ChEMBL, for the US only (D29): the drug is matched by FDA UNII, and the
+condition is read off the label one at a time, by Claude so far and checked by no
+pharmacologist, never matched by a program.
 **GtoPdb** (IUPHAR/BPS Guide to Pharmacology, release 2026.3.1) supplies a curated
 action on pairs ChEMBL already has (D17); its database is ODbL and its contents
 CC BY-SA 4.0, credited on the page. Everything it contributes is exported to
@@ -646,7 +665,7 @@ organism-format rows and 5 documented known-bad records are excluded with
 their reasons, and the exclusion accounting reconciles exactly to the
 1,255,388 activity rows scanned. All 15 build checks pass.
 
-What the page loads is 9.86 MB of startup payload in `viz/graph.data.js`, 0.21
+What the page loads is 9.90 MB of startup payload in `viz/graph.data.js`, 0.21
 MB in `viz/gtopdb.data.js`, GtoPdb's part, and 0.03 MB in
 `viz/drugcentral.data.js`, DrugCentral's, each kept apart for its licence; and
 119.3 MB of per-molecule evidence shards across 2,625 files under
@@ -669,7 +688,11 @@ MeSH structure classes, **663** link one too, in the `class_wikipedia` table:
 no article through the main article its English category declares (Xanthines
 to *Xanthine*).
 
-The pipeline suite is 614 tests and the node suites are 861 (632 cohort
+FDA drug labels stand beside ChEMBL's approvals in `molecule_us_labels` (D29):
+**263** conditions a US label names as an approved use, and 25 that ChEMBL
+calls approved by WHO class alone and the drug's US label does not list.
+
+The pipeline suite is 625 tests and the node suites are 871 (642 cohort
 viewer, 222 legacy viewer, 7 similarity harness).
 
 The similarity ranking is graded by `analysis/similarity_harness/evaluate.mjs`
@@ -1103,6 +1126,14 @@ and touch*)
   cites, and another product could be approved. A Phase 4 trial alone stays
   Approved: read as no approval, it demoted desipramine's depression and
   Lidoderm's neuralgia. Every Approved names its source on hover.
+- **A US label is a second source for Approved, read beside ChEMBL and never
+  over it** (D29; 2026-12-24, the user's call). A condition a label names reads
+  *Approved (US label)*, *with* the other drug where the product is a
+  combination, with the label linked and quoted; ChEMBL's own phase stays on the
+  hover. Where the drug's label leaves out a WHO-class-only condition the row says
+  *The FDA label doesn't list this condition*, never "not approved": the FDA is
+  one regulator. `indicationsByDisease` is the one place the two meet, so the
+  summary, the list, a condition's panel and search cannot disagree.
 - **A trial-only Approved needs a trial the registry calls Phase 4; an
   ATC-backed one names the class and never reads as a regulator's; a
   withdrawal is said beside Approved** (D24). Trials none of which is Phase 4
@@ -1234,6 +1265,10 @@ molecules) are in [docs/COHORT-2.md](docs/COHORT-2.md) and come first.
   ([DATA-QUALITY-LOG](docs/DATA-QUALITY-LOG.md), 2026-10-10). Of the 176
   activities ChEMBL itself flags "Potential transcription error", 156 are
   counted, in 43 Supported claims - unexamined.
+- **FDA's labels were read for three kinds of condition only** (D29): a molecule
+  ChEMBL already gives an approved condition was not searched for further ones
+  ChEMBL has no row for, and an approval newer than the export of 2026-12-24 is
+  missing until the file is reviewed again.
 - **What D23 and D24 still cannot see.** 89 in-scope Approved diseases rest
   on a WHO ATC class with no regulator DrugCentral names, mostly national
   European and Japanese authorisations no identifier-keyed source lists;

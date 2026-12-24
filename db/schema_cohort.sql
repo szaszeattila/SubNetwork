@@ -165,6 +165,23 @@ CREATE TABLE IF NOT EXISTS molecule_approvals (
     PRIMARY KEY (parent_molregno, agency)
 );
 
+-- D29: what FDA's own drug labels say about a condition, beside ChEMBL's record
+-- and never in place of it (scripts/resolve_cohort_fda_indications.py, a
+-- backfill of the reviewed config/cohort1_fda_indications.json). `names_it`
+-- carries the label's words; `does_not_name_it` is a disease ChEMBL calls
+-- approved by WHO class alone that no US label of the drug lists. Display only.
+CREATE TABLE IF NOT EXISTS molecule_us_labels (
+    parent_molregno INTEGER NOT NULL REFERENCES molecules(parent_molregno),
+    mesh_id         TEXT NOT NULL,
+    mesh_heading    TEXT NOT NULL,
+    verdict         TEXT NOT NULL CHECK (verdict IN ('names_it', 'does_not_name_it')),
+    words           TEXT,               -- verbatim, from the label's indications
+    set_id          TEXT NOT NULL,      -- DailyMed's id for the label
+    application     TEXT,               -- NDA, ANDA or BLA; NULL where openFDA files none
+    combined_with   TEXT,               -- '|'-joined other ingredients of the product
+    PRIMARY KEY (parent_molregno, mesh_id)
+);
+
 CREATE TABLE IF NOT EXISTS molecule_synonyms (
     parent_molregno  INTEGER NOT NULL REFERENCES molecules(parent_molregno),
     molregno         INTEGER NOT NULL,

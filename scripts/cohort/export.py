@@ -709,6 +709,21 @@ def export(db_path=None, out_dir=None, backup=True) -> dict:
             row.pop()
         indications[str(r["parent_molregno"])].append(row)
 
+    # What US labels say about a condition (D29), beside ChEMBL's rows and never
+    # merged into them: [mesh_id, heading, 1 where the label names it else 0,
+    # its words, set id, application, '|'-joined other ingredients]. A database
+    # the backfill has not reached has no table, and the page says nothing.
+    us_labels = collections.defaultdict(list)
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'molecule_us_labels'").fetchone():
+        for r in db.execute("SELECT * FROM molecule_us_labels"
+                            " ORDER BY parent_molregno, mesh_heading, mesh_id"):
+            row = [r["mesh_id"], cat_s.intern(r["mesh_heading"]),
+                   int(r["verdict"] == "names_it"), cat_s.intern(r["words"]), r["set_id"],
+                   r["application"], cat_s.intern(r["combined_with"])]
+            while row[-1] is None:
+                row.pop()
+            us_labels[str(r["parent_molregno"])].append(row)
+
     # Registry status per trial, from scripts/resolve_cohort_trials.py. That is
     # a backfill run after a build rather than part of one, so a database that
     # has not had it run (or predates the table) exports an empty map and the
@@ -949,6 +964,7 @@ def export(db_path=None, out_dir=None, backup=True) -> dict:
         "targets": targets,
         "claims": drawable,
         "indications": dict(indications),
+        "us_labels": dict(us_labels),
         "classes": classes,
         "trial_status": trial_status,
         "trials_fetched": trials_fetched,

@@ -1171,6 +1171,17 @@ function exclusionSummary() {
     return { reason: r[0], n_rows: r[1], retained: r[2], note: STR[r[3]] };
   });
 }
+// What FDA's drug labels say about a condition (D29), read off them one by one
+// (config/cohort1_fda_indications.json): `names` where the label gives it as an
+// approved use, in `words`; false for a disease ChEMBL calls approved by WHO
+// class alone that no US label of the drug lists.
+function usLabels(id) {
+  return ((DATA.us_labels || {})[String(id)] || []).map(function (r) {
+    const s = function (i) { return (i === null || i === undefined) ? "" : (STR[i] || ""); };
+    return { mesh_id: r[0], heading: s(r[1]), names: !!r[2], words: s(r[3]), set_id: r[4],
+             application: r[5] || null, with: s(r[6]) ? s(r[6]).split("|") : [] };
+  });
+}
 function moleculeIndications(id) {
   const rows = (DATA.indications || {})[String(id)] || [];
   return rows.map(function (r) {
@@ -1205,7 +1216,8 @@ let conditionCache = null;
 function conditionIndex() {
   if (conditionCache) return conditionCache;
   conditionCache = new Map();
-  for (const key of Object.keys(DATA.indications || {})) {
+  for (const key of new Set(Object.keys(DATA.indications || {})
+    .concat(Object.keys(DATA.us_labels || {})))) {
     const mol = lookupMolecule(Number(key));
     if (!mol) continue;
     for (const i of indicationsByDisease(mol.id)) {
@@ -1215,7 +1227,7 @@ function conditionIndex() {
         conditionCache.set(i.mesh_id, c);
       }
       c.rows.push({ molecule: mol, phase_label: i.phase_label, trials: i.trials,
-                    who_class_only: byWhoClassOnly(i) });
+                    us_label: i.us_label, who_class_only: byWhoClassOnly(i) });
     }
   }
   for (const c of conditionCache.values()) {
@@ -1456,6 +1468,32 @@ function indicationsByDisease(id) {
       }
     }
     delete d.records;
+  }
+  // FDA's labels beside ChEMBL's record (D29), which they never overwrite: a
+  // label naming the condition makes it Approved here, with ChEMBL's own phase
+  // kept in `chembl_phase` where that was lower, or null where ChEMBL has no
+  // such row. Where ChEMBL already cites a source of its own, nothing changes.
+  for (const l of usLabels(id)) {
+    let d = byMesh.get(l.mesh_id);
+    if (!l.names) {
+      if (d && byWhoClassOnly(d)) d.us_label = l;
+      continue;
+    }
+    if (d && d.phase_label === "Approved" && !byWhoClassOnly(d)) continue;
+    if (!d) {
+      d = { mesh_id: l.mesh_id, heading: l.heading, phase_label: null, qualifies: 0,
+            n_records: 0, trials: [], bases: [], unapproved_labels: [], atc_classes: [],
+            unread_reasons: [] };
+      out.push(d);
+    }
+    if (d.phase_label !== "Approved") {
+      d.chembl_phase = d.phase_label;
+      d.phase_label = "Approved";
+      d.bases = [];
+      d.unapproved_labels = [];
+    }
+    d.bases = d.bases.concat("us_label");
+    d.us_label = l;
   }
   out.sort(function (a, b) {
     return (PHASE_RANK[b.phase_label] || 0) - (PHASE_RANK[a.phase_label] || 0) ||
@@ -3731,10 +3769,12 @@ const HELP = {
             "they can be checked.",
   indications: "Neurological and pain conditions this drug is approved or tested for, " +
                "how far each got, and its trials. No trial link usually means a drug " +
-               "label stands behind the phase. Hover over Approved for its source.",
+               "label stands behind the phase. Hover over Approved for its source. " +
+               "\"US label\" means the approval was read off the FDA's label, in the " +
+               "words shown, because ChEMBL cites no approval of its own.",
   who_class: "ChEMBL calls these approved only because of the group the WHO files " +
-             "the drug in, not on a regulator's record for this condition. Some are " +
-             "approved for it and some are not.",
+             "the drug in, and no US label we found names this condition. Some may be " +
+             "approved for it in other countries.",
   condition_targets: "Targets two or more of these molecules act on, most shared " +
                      "first. One nearly every drug hits (see the catalogue-wide count) " +
                      "says little about this condition.",
@@ -3747,7 +3787,7 @@ const HELP = {
            "targets and does not count toward similarity. SubNetwork is not " +
            "affiliated with the list.",
   mesh_record: "The National Library of Medicine's own entry for this molecule.",
-  approved_for: "The conditions ChEMBL records an approval for, brain and pain " +
+  approved_for: "The conditions ChEMBL or a US drug label gives as approved, brain and pain " +
                 "conditions first. Those are links, and Indications gives the source " +
                 "of each on hover; this page does not hold the source of the others. " +
                 "\"By WHO drug class only\" means ChEMBL read it off how the WHO files " +
@@ -4266,6 +4306,8 @@ function dataDates() {
     uniprot: String(metaRecord("target_orthologues").reference_release || ""),
     gtopdb: GTOPDB.release ? String(GTOPDB.release) : "",
     drugcentral: DRUGCENTRAL.release ? String(DRUGCENTRAL.release) : "",
+    us_labels: Object.keys(DATA.us_labels || {}).length
+      ? String(metaRecord("fda_indications").export_date || "an unrecorded date") : "",
   };
 }
 
@@ -4332,6 +4374,12 @@ function aboutSourcesHTML() {
   } else if (typeof COHORT_GTOPDB !== "undefined") {
     items.push("GtoPdb's file (gtopdb.data.js) is from a different export, so its " +
       "curated actions are left out.");
+  }
+  if (d.us_labels) {
+    items.push(link("https://open.fda.gov/data/drug/", "openFDA") + "'s drug labels, export of " +
+      esc(d.us_labels) + ": conditions a US label names as an approved use. An AI model (Claude) read " +
+      "the labels, so each is quoted and linked on DailyMed to be checked. " + licenceLink("CC0 1.0") +
+      "; neither the FDA nor the NLM endorses this page.");
   }
   if (DRUGCENTRAL.release) {
     items.push(link("https://drugcentral.org/", "DrugCentral") + " " +
@@ -5157,6 +5205,7 @@ function approvalBasisWords(basis, d, mol) {
                      "not necessarily for this disease"
                    : "no regulator's record is cited");
   }
+  if (basis === "us_label") return "";
   if (basis === "unresolved") {
     const why = ((d && d.unread_reasons) || []).map(function (u) { return UNREAD_WORDS[u] || u; });
     return (why.length ? why.join(" and ") : APPROVAL_BASIS_WORDS.unresolved) +
@@ -5174,7 +5223,14 @@ function byWhoClassOnly(i) {
 }
 
 function approvalBasisTitle(bases, d, mol) {
-  const words = (bases || []).map(function (b) { return approvalBasisWords(b, d, mol); });
+  const words = (bases || []).map(function (b) { return approvalBasisWords(b, d, mol); })
+    .filter(Boolean);
+  if (d && d.us_label && d.us_label.names) {
+    return "Source: an FDA-approved drug label. " + (words.length
+      ? "ChEMBL's only source: " + words.join("; and ")
+      : d.n_records ? "ChEMBL records " + String(phaseWords(d.chembl_phase) || "no phase").toLowerCase()
+                    : "ChEMBL has no record for this condition");
+  }
   if (!words.length) return "";
   return (d && byWhoClassOnly(d) ? "ChEMBL's only source for calling it approved: "
                                  : "ChEMBL's source: ") + words.join("; and ");
@@ -5226,6 +5282,25 @@ function withdrawalNote(mol) {
                                                     ? "–" + years[years.length - 1] : "") : "") };
 }
 
+// "with bupropion", where the label approves the drug for this only in a product
+// with others in it; "" otherwise.
+function withOthers(i) {
+  const l = i.us_label;
+  return l && l.names && l.with.length ? "with " + listOf(l.with) : "";
+}
+
+// The label behind an "Approved (US label)", in its own words, or what a label
+// leaves out where ChEMBL has only the WHO's class (D29). The FDA is one
+// regulator, so a label's silence is said as that and never as "not approved".
+function usLabelHTML(i) {
+  const l = i.us_label;
+  if (!l) return "";
+  const to = function (text) { return link(DAILYMED_URL + encodeURIComponent(l.set_id), text); };
+  return '<div class="small">' + (l.names
+    ? to("FDA label") + ": “" + esc(l.words) + "”"
+    : "The " + to("FDA label") + " doesn't list this condition.") + "</div>";
+}
+
 // "Approved, withdrawn worldwide (1984)" or "Approved; withdrawn in France,
 // 1990": the phase as a reader sees it on an Approved row of a withdrawn drug.
 // One resting on the WHO's drug class alone reads "WHO drug class only" in that
@@ -5234,7 +5309,9 @@ function withdrawalNote(mol) {
 // "not approved" either - phenelzine's depression rests on its class alone.
 function approvedLabelText(mol, i) {
   const w = withdrawalNote(mol);
-  const label = byWhoClassOnly(i) ? "WHO drug class only" : "Approved";
+  const label = byWhoClassOnly(i) ? "WHO drug class only"
+    : i.us_label && i.us_label.names
+      ? "Approved " + (withOthers(i) ? withOthers(i) + " " : "") + "(US label)" : "Approved";
   return label + (w ? (w.worldwide ? ", " : "; ") + w.text : "");
 }
 
@@ -5288,6 +5365,7 @@ function indicationRowsHTML(rows, mol) {
       (i.phase_label ? ' <span class="muted"' + (title ? ' title="' + esc(title) + '"' : "") +
                        ">" + esc(approved ? approvedLabelText(mol, i) : phaseWords(i.phase_label)) +
                        "</span>" : "");
+    h += usLabelHTML(i);
     h += unapprovedLabelsHTML(i.unapproved_labels || []);
     if (!approved) h += fallenApprovalHTML(i.bases || []);
     const notes = [];
@@ -5574,6 +5652,11 @@ function trialTally(ncts) {
 // than to silence.
 function developmentStatus(mol) {
   const p = mol.max_phase;
+  // An approval FDA's label states and ChEMBL has nowhere (D29).
+  if ((p !== 4 || mol.approval_status) &&
+      approvedIndications(mol).some(function (i) { return i.us_label && i.us_label.names; })) {
+    return "approved, per its US label";
+  }
   if (p === null || p === undefined) return "not recorded by ChEMBL";
   // D23: ChEMBL's approval rests only on US labels FDA lists as marketed
   // without approval, and FDA records no approval year for any form.
@@ -5649,7 +5732,7 @@ function approvalSummaryHTML(mol) {
   const names = function (list) {
     return list.map(function (i) {
       return '<a href="#" data-select="condition" data-id="' + esc(i.mesh_id) + '">' +
-             esc(i.heading) + "</a>";
+             esc(i.heading) + "</a>" + (withOthers(i) ? " (" + esc(withOthers(i)) + ")" : "");
     });
   };
   const elsewhere = approvedElsewhere(mol);
@@ -5725,11 +5808,14 @@ function indicationsHTML(mol) {
   // condition may have no trial link is in the section's hover.
   const withTrials = rows.some(function (i) { return i.trials.length; });
   const total = mol.n_indications_chembl || rows.length;
+  const added = rows.filter(function (i) { return !i.n_records; }).length;
+  const chembl = rows.length - added;
 
-  let note = rows.length >= total
+  let note = added && !chembl ? "From US drug labels; ChEMBL has no brain or pain condition for it."
+    : chembl >= total
     ? "All of this drug's conditions."
-    : "Neurological and pain conditions only: " + rows.length + " of ChEMBL's " +
-      total + ".";
+    : "Neurological and pain conditions only: " + chembl + " of ChEMBL's " +
+      total + (added ? ", and " + added + " from US drug labels" : "") + ".";
   if (withTrials) {
     note += " Phase is the furthest reached; completed means finished, not successful.";
   }
@@ -7677,6 +7763,8 @@ function showCondition(c) {
         esc(String(r.molecule.id)) + '">' + esc(r.molecule.name) +
         '<div class="small muted">' +
         (w ? '<span title="' + esc(w.title) + '">' + esc(w.text) + "</span> · " : "") +
+        (r.us_label && r.us_label.names ? "US label" +
+          (withOthers(r) ? ", " + esc(withOthers(r)) : "") + " · " : "") +
         (r.trials.length ? esc(trialSummary(r.trials)) : "no linked trial") +
         " · " + (n ? plural(n, "visible claim") : "no claim under these filters") +
         "</div></div>";

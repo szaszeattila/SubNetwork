@@ -2600,6 +2600,16 @@ What moved:
   A condition's panel gives them a group of their own after *Approved for it*, and
   a search result does not count them as approved; Tobacco Use Disorder, with no
   other kind, reads "by WHO drug class only" and not "none approved for it".
+- **FDA's labels, later the same day** (D29, the user's call). 76 of the 228 are
+  named by a US label and read *Approved (US label)*, with the label linked and
+  its own words quoted; 25 are not named by the drug's label, and the row says so
+  under *WHO drug class only*; 127 have no label found. 187 more conditions,
+  suzetrigine's acute pain among them, are approved by label where ChEMBL has a
+  lower phase or no row. The two sources are joined in `indicationsByDisease`,
+  the one function the summary, the Indications list, a condition's panel and the
+  search counts all read, so none can disagree with another. Where ChEMBL already
+  cites a regulator or a label of its own nothing changes. The hover keeps
+  ChEMBL's phase, and an added row is not counted in "N of ChEMBL's M".
 
 ## Phones and touch
 
