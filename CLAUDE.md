@@ -668,7 +668,7 @@ MeSH structure classes, **663** link one too, in the `class_wikipedia` table:
 no article through the main article its English category declares (Xanthines
 to *Xanthine*).
 
-The pipeline suite is 614 tests and the node suites are 825 (596 cohort
+The pipeline suite is 614 tests and the node suites are 826 (597 cohort
 viewer, 222 legacy viewer, 7 similarity harness).
 
 The similarity ranking is graded by `analysis/similarity_harness/evaluate.mjs`
@@ -922,9 +922,14 @@ behaviour a rule here describes.
   claims as lines on the row, never merged. Headings count targets, a protein
   once, with the claims beside them. Both panels draw the lines with
   `claimLinesHTML`, and no line repeats its heading's action.
+- **The edge panel groups a pair's claims as the molecule panel does**
+  (2026-12-23, the user's call): `edgeClaimGroups` takes its headings from
+  `claimGroups`, by action (`claimDirections`) then kind of claim, so a claim
+  is under the same heading wherever it is read.
 - **A claim row opens the pair at the section it came from** (2026-12-23, the
   user's call): `data-open` names the edge panel's sections (`opensAttr`), a
-  claim's own line its own section. It holds for that selection and its Back
+  claim's own line its own section, and that line alone is highlighted under
+  the pointer. It holds for that selection and its Back
   step (`linkOpens`), never in `sectionFolds`, and is not in the address.
 - **"Find in this panel" hides rows, never claims** (2026-11-14, the user's
   request): it narrows the rendered panel letter by letter (`applyPanelFilter`),

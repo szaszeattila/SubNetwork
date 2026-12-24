@@ -708,6 +708,9 @@ ones, then the retained ones, each still carrying its note. The three statuses a
 counted apart on the summary row above, so regrouping moves no count. A block does
 not repeat the role or action its heading already names (`claimDetail(claim,
 headed)`), and each subtitle folds and is remembered like any other section.
+*The headings are superseded (2026-12-23):* the panel now groups as the molecule
+panel does, by action and then by kind of claim; see *The interaction panel
+groups as the panels that open it* below.
 
 Every row anywhere that used to open a claim — the molecule panel's, the target
 panel's, the two-molecule pair's, the retained list's — opens the pair that
@@ -2127,8 +2130,7 @@ and any other as *also INVERSE AGONIST per ...*; nor its role, which the
 subheading says; and the target's species stands beside its name, *Adenosine
 receptor A1 (rat)*, instead of last on the line below, since caffeine's
 Antagonist group lists one protein's human, rat and mouse records. The edge
-panel keeps its own grouping (`edgeClaimGroups`), which is one pair and
-already names each curator.
+panel kept its own grouping until 2026-12-23.
 
 The measured claims used to be one group headed **No curated mechanism**, and
 that heading read as a statement about the *pair* when it was one about the
@@ -2347,14 +2349,26 @@ target is named only where it is not a single protein.
 the user's request). Caffeine clicked under *Antagonist* on a receptor's panel
 used to open the pair with every section folded, so the reader had to find
 *Antagonist* again. A row now names the edge panel's sections in `data-open`
-(`opensAttr`, from the same `edgeClaimGroups` that draws them): under an action,
-the curated claims that say it, or the measured ones where only those put it
-there; under a tier or *No direction*, all the claims on the row. A click on one
-claim's line opens that claim's section instead. A row on the pair panel and one
+(`opensAttr`, from the same `edgeClaimGroups` that draws them): under an action or
+*No direction*, that heading and the kinds of claim on the row; under a tier,
+every heading its claims are under. A click on one claim's line opens that
+claim's section instead, so the line lights up by itself under the pointer: the
+row giving up its fill is what says the click is not for the whole row. A row on the pair panel and one
 among the retained claims do the same. This is `linkOpens`, held for the one
 selection and restored by Back, and never written to `sectionFolds`: following a
 link is not asking for that section on every later panel. An address
 (`#m=…&t=…`) does not carry it.
+
+**The interaction panel groups as the panels that open it** (2026-12-23, at the
+user's request). It filed curated claims by action and every measured one under
+*Binding* or *Functional*, so caffeine's functional claim at rat ADORA1 was under
+*Antagonist* on the molecule panel, on GtoPdb's word for the pair, and under no
+action on the panel the click opened. `edgeClaimGroups` now takes its headings
+from `claimGroups`: each action a claim carries, then **No direction**, and inside
+each the kinds of claim (*Curated · ChEMBL*, *Curated · GtoPdb*, *Binding*,
+*Functional*), folded where there is more than one. A claim naming two actions is
+under both, as it is there. It is a heading and not evidence: no tier, colour or
+opposition reads it (D28), and each block still names whose the direction is.
 
 A target recorded in one species has no species level on its own panel, as before. The edge panel
 keeps its species outermost, because it is opened *at* a record: the claim that

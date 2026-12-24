@@ -1016,8 +1016,8 @@ describe("an edge on the canvas opens the pair behind it", () => {
   });
 
   test("the claims fold, and sit under the kind of interaction they assert", () => {
-    // 2026-09-25, at the user's request: a subtitle per curated action, then
-    // measured binding, then measured functional - and the section folds.
+    // 2026-09-25, at the user's request, and since 2026-12-23 the headings the
+    // molecule panel uses: the action, or No direction, then the kind of claim.
     const v = loadViewer(buildData({
       molecules: [molecule({ id: 1 })],
       targets: [target({ chembl_id: "T" })],
@@ -1033,19 +1033,23 @@ describe("an edge on the canvas opens the pair behind it", () => {
     // The section starts folded like every other, its count on the heading.
     assert.match(h, /<details class="section"><summary class="section-toggle" data-fold="edge_claims">/);
     const at = (k) => h.indexOf('data-fold="edge_group_' + k + '"');
-    assert.ok(at("action_ANTAGONIST") > 0);
-    assert.ok(at("action_ANTAGONIST") < at("role_binding"));
-    assert.ok(at("role_binding") < at("role_functional"));
-    assert.match(h, /tabindex="0">Antagonist<[^]*?\(1\) <span class="muted">· curated by ChEMBL/);
-    assert.match(h, /measured affinity</);
+    assert.ok(at("mech_ANTAGONIST") > 0);
+    assert.ok(at("mech_ANTAGONIST") < at("mech_ANTAGONIST_curated"));
+    assert.ok(at("mech_ANTAGONIST_curated") < at("no_direction"));
+    assert.ok(at("no_direction") < at("no_direction_binding"));
+    assert.ok(at("no_direction_binding") < at("no_direction_functional"));
+    assert.match(h, /tabindex="0">Antagonist<[^]*?\(1\)<\/summary>/);
+    // The one kind under Antagonist is open once it is; two are for choosing.
+    assert.match(h, /claim-kind-group" open><summary class="subsection-toggle" data-fold="edge_group_mech_ANTAGONIST_curated"/);
+    assert.match(h, /claim-kind-group"><summary class="subsection-toggle" data-fold="edge_group_no_direction_binding"/);
     // The same three claims, once each, and nothing added.
     assert.equal((h.match(/class="claim-block"/g) || []).length, 3);
     assert.match(h, /3 claims drawn as this line/);
     // A group folded by the reader stays folded on the next render.
-    v.setSectionOpen("edge_group_role_binding", false);
+    v.setSectionOpen("edge_group_no_direction", false);
     const again = v.showEdge(v.lookupMolecule(1), v.lookupTarget("T"), null);
-    assert.match(again, /<details class="subsection"><summary class="subsection-toggle" data-fold="edge_group_role_binding">/);
-    v.setSectionOpen("edge_group_role_binding", true);
+    assert.match(again, /<details class="subsection"><summary class="subsection-toggle" data-fold="edge_group_no_direction">/);
+    v.setSectionOpen("edge_group_no_direction", true);
   });
 
   test("a block under a mechanism heading does not name the mechanism again", () => {

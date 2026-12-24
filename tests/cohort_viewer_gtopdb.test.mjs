@@ -276,10 +276,10 @@ describe("GtoPdb directions", () => {
     assert.match(block, /pubmed\.ncbi\.nlm\.nih\.gov\/24973897/);
     assert.doesNotMatch(block, /Measurements \(exact\)/);  // never measured, never "0 measurements"
     const groups = v.edgeClaimGroups([{ claim: c, note: null }]);
-    assert.equal(groups[0].sub, "curated by GtoPdb");
-    assert.equal(groups[0].key, "action_ANTAGONIST_gtopdb");
+    assert.equal(groups[0].key, "mech_ANTAGONIST");
+    assert.equal(groups[0].kinds[0].key, "mech_ANTAGONIST_gtopdb");
     const edge = v.showEdge(v.lookupMolecule(1), v.lookupTarget("T_MU"), null);
-    assert.match(edge, /curated by GtoPdb/);
+    assert.match(edge, /Curated · GtoPdb/);
     assert.match(edge, /Supported · curated/);
     // The tier reason is named, not spelled, wherever a reason is shown.
     assert.equal(v.reasonLabel("gtopdb_primary_target"), "GtoPdb primary target");

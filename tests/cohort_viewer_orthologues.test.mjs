@@ -19,7 +19,8 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
-import { loadViewer, buildData, buildShard, molecule, target, claim, plain } from "./cohort_harness.mjs";
+import { loadViewer, buildData, buildShard, buildGtopdb, withGtopdbFile, molecule, target, claim,
+         plain } from "./cohort_harness.mjs";
 
 // The shape at the centre of D20: a mu-opioid-type receptor with a human
 // record (TH, accession P1) and a rat record (TR, accession P2), the rat one
@@ -696,48 +697,82 @@ describe("a claim row opens the pair at the section it came from (2026-12-23)", 
     const from = kind ? row.slice(0, row.indexOf(">" + kind + "<")).lastIndexOf("data-open") : 0;
     return row.slice(from).match(/data-open="([^"]+)"/)[1];
   };
-  const openFolds = (html) =>
-    [...html.matchAll(/<details class="[^"]*" open><summary class="[^"]*" data-fold="([^"]+)"/g)]
-      .map((m) => m[1]);
+  // The sections a reader sees open: one inside a folded section is not.
+  const openFolds = (html) => {
+    const out = [], stack = [];
+    for (const m of html.matchAll(/<details([^>]*)>(?:<summary[^>]*data-fold="([^"]+)")?|<\/details>/g)) {
+      if (m[0] === "</details>") { stack.pop(); continue; }
+      stack.push(/ open$/.test(m[1]));
+      if (m[2] && stack.every(Boolean)) out.push(m[2]);
+    }
+    return out;
+  };
   const pair = (v) => v.showEdge(v.lookupMolecule(1), v.lookupTarget(v.getSelection().extra), null);
 
-  test("under an action the curated section opens, on both panels", () => {
+  test("under an action, that action opens with the row's kinds of claim, on both panels", () => {
     for (const panel of ["target", "molecule"]) {
       const v = viewer("mechanism");
       const html = panel === "target" ? v.showTarget(v.lookupTarget("TR"))
                                       : v.showMolecule(v.lookupMolecule(1));
       v.openRow("edge", "1", "TR", opens(html, "TR"));
-      assert.deepEqual(plain(openFolds(pair(v))), ["edge_claims", "edge_group_action_ANTAGONIST"]);
+      assert.deepEqual(plain(openFolds(pair(v))), ["edge_claims", "edge_group_mech_ANTAGONIST",
+        "edge_group_mech_ANTAGONIST_curated"]);
     }
   });
 
-  test("where only a measurement puts it there, the measurement's section opens", () => {
+  test("a measurement with a direction is under that action on the pair panel too", () => {
     const v = viewer("mechanism");
     v.openRow("edge", "1", "TH", opens(v.showTarget(v.lookupTarget("TH")), "TH"));
-    assert.deepEqual(plain(openFolds(pair(v))), ["edge_claims", "edge_group_role_functional"]);
+    assert.deepEqual(plain(openFolds(pair(v))), ["edge_claims", "edge_group_mech_ANTAGONIST",
+      "edge_group_mech_ANTAGONIST_functional"]);
   });
 
   test("a click on one claim's line opens that claim's section", () => {
     const v = viewer("tier");
     const html = v.showTarget(v.lookupTarget("TR"));
     // The row itself is about every claim it lists under a tier.
-    assert.equal(opens(html, "TR"), "edge_claims|edge_group_action_ANTAGONIST|edge_group_role_binding");
+    assert.equal(opens(html, "TR"), "edge_claims|edge_group_mech_ANTAGONIST|" +
+      "edge_group_mech_ANTAGONIST_curated|edge_group_no_direction|edge_group_no_direction_binding");
     const line = { getAttribute: () => opens(html, "TR", "Binding") };
     const attrs = { "data-select": "edge", "data-id": "1", "data-other": "TR" };
     const row = { getAttribute: (k) => attrs[k] };
     v.onAppClick({ preventDefault() {}, target: { closest: (sel) =>
       sel === "[data-select]" ? row : sel === "[data-open]" ? line : null } });
-    assert.deepEqual(plain(openFolds(pair(v))), ["edge_claims", "edge_group_role_binding"]);
+    assert.deepEqual(plain(openFolds(pair(v))), ["edge_claims", "edge_group_no_direction",
+      "edge_group_no_direction_binding"]);
+  });
+
+  test("the pair panel files every claim where the molecule panel does, GtoPdb's direction included", () => {
+    // Caffeine's functional claim at rat ADORA1 was under Antagonist on the
+    // molecule panel and under Functional alone on the panel it opened.
+    const v = loadViewer(withGtopdbFile(orthologueCatalogue({ claims: [
+      claim({ id: 1, molecule: 1, target: "TR" }),
+      claim({ id: 2, molecule: 1, target: "TR", role: "functional" }),
+    ] }), buildGtopdb({ actions: [
+      { molecule: 1, target: "TR", action_type: "ANTAGONIST", gtp_type: "Antagonist",
+        gtp_action: "Antagonist", primary_target: 0, endogenous: 0, gtp_ligand_id: 1,
+        gtp_target_id: 18 },
+    ], claims: [], status: {}, release: "2026.3" })));
+    v.setClaimGrouping("mechanism");
+    const html = v.showMolecule(v.lookupMolecule(1));
+    const line = opens(html, "TR", "Functional");
+    assert.equal(line, "edge_claims|edge_group_mech_ANTAGONIST|edge_group_mech_ANTAGONIST_functional");
+    v.openRow("edge", "1", "TR", line);
+    const edge = pair(v);
+    assert.deepEqual(plain(openFolds(edge)), line.split("|"), "Functional, and not Binding beside it");
+    assert.ok(!edge.includes("edge_group_no_direction"));
+    assert.match(edge.slice(edge.indexOf('data-fold="edge_group_mech_ANTAGONIST_functional"')),
+                 /direction<[^\n]*? from GtoPdb/);
   });
 
   test("it is this visit's alone, Back restores it, and a fold the reader closes stays closed", () => {
     const v = viewer("mechanism");
-    const key = "edge_group_action_ANTAGONIST";
-    v.openRow("edge", "1", "TR", "edge_claims|" + key);
+    const key = "edge_group_mech_ANTAGONIST", kind = key + "_curated";
+    v.openRow("edge", "1", "TR", "edge_claims|" + key + "|" + kind);
     v.select("edge", 1, "TH");
     assert.deepEqual(plain(openFolds(pair(v))), [], "the next pair opens folded");
     v.goBack();
-    assert.deepEqual(plain(openFolds(pair(v))), ["edge_claims", key]);
+    assert.deepEqual(plain(openFolds(pair(v))), ["edge_claims", key, kind]);
     v.setSectionOpen(key, false);
     assert.deepEqual(plain(openFolds(pair(v))), ["edge_claims"]);
   });

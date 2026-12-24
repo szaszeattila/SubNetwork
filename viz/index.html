@@ -221,8 +221,17 @@
   .target-entry > .row-item { margin-left: 8px; font-size: 12px; font-weight: 600; }
   .target-entry > .row-item .claim-line { font-weight: 400; }
   /* One claim on its row, in both claim lists (2026-12-23). */
-  .claim-line { margin-top: 3px; padding-left: 8px; font-size: 12px; color: var(--text-dim); }
+  .claim-line { margin-top: 1px; padding: 1px 4px 1px 8px; border-radius: 4px;
+                font-size: 12px; color: var(--text-dim); }
+  /* A line opens its own claim's section, so it lights up by itself: under it
+     the row keeps its outline and gives up its fill, or the highlight says the
+     click is for the whole row (2026-12-23, at the user's request). */
+  .claim-line[data-open]:hover { background: #2a3342; box-shadow: inset 2px 0 0 var(--accent); }
+  .row-item:has(.claim-line[data-open]:hover) { background: none; }
   .claim-line .claim-kind { color: var(--text); margin-right: 4px; }
+  /* The kinds of claim inside an action on the interaction panel. */
+  .claim-kind-group { margin: 4px 0 4px 8px; }
+  .claim-kind-group > .subsection-toggle { font-weight: 500; margin: 6px 0 2px; }
   .k { color: var(--text-dim); }
   .v { color: var(--text); }
   .pill {
@@ -4916,20 +4925,19 @@ function setSectionOpen(key, open) {
 }
 
 // The attribute a row carries for that: the edge panel's sections holding these
-// claims, by the fold keys it gives the record it is opened at. With no claims,
-// the claim list alone.
-function opensAttr(claims) {
-  const keys = ["edge_claims"].concat(edgeClaimGroups(claims.map(function (c) {
-    return { claim: c };
-  })).map(function (g) { return "edge_group_" + g.key; }));
+// claims, by the fold keys it gives the record it is opened at. A row under an
+// action (or No direction) names that heading and its own kinds of claim there;
+// one under a tier, every heading its claims are under. With no claims, the
+// claim list alone.
+function opensAttr(claims, sec) {
+  const keys = ["edge_claims"];
+  const groups = edgeClaimGroups(claims.map(function (c) { return { claim: c }; }));
+  for (const g of groups) {
+    if (sec && sec.headed && g.key !== sec.key) continue;
+    keys.push("edge_group_" + g.key);
+    for (const k of g.kinds) keys.push("edge_group_" + k.key);
+  }
   return ' data-open="' + esc(keys.join("|")) + '"';
-}
-
-// The claims a row's own click is about. Under an action, the curated ones that
-// say it; where only measurements put it there, those.
-function leadingClaims(claims, sec) {
-  const curated = sec.action ? claims.filter(isCuratedRole) : [];
-  return curated.length ? curated : claims;
 }
 
 // A foldable section: the heading becomes the summary, and the count it
@@ -5822,6 +5830,17 @@ const CLAIM_KINDS = [
   { role: "functional", label: "Functional", help: "claim_functional" },
 ];
 
+function claimKindRank(c) {
+  const k = CLAIM_KINDS.findIndex(function (g) { return g.role === c.role; });
+  return k < 0 ? CLAIM_KINDS.length : k;
+}
+
+// A role this page has never seen is named by itself rather than dropped.
+function claimKindHTML(c) {
+  const g = CLAIM_KINDS[claimKindRank(c)] || { label: String(c.role || "other"), help: "role" };
+  return helpLabel(g.label, !c.action_type && g.helpNone ? g.helpNone : g.help);
+}
+
 // One molecule's claims at one record, a line each: its kind, its own pills and
 // what stands behind it. Both claim lists draw their rows' insides with this
 // (2026-12-23, at the user's request: the same name in the Curated, the Binding
@@ -5829,23 +5848,17 @@ const CLAIM_KINDS = [
 // pooled. The direction other sources give at the pair is the same for every
 // measured claim there, so it is said once, last.
 function claimLinesHTML(claims, sec) {
-  const kindOf = function (c) {
-    const k = CLAIM_KINDS.findIndex(function (g) { return g.role === c.role; });
-    return k < 0 ? CLAIM_KINDS.length : k;
-  };
   const ordered = claims.slice().sort(function (a, b) {
-    return kindOf(a) - kindOf(b) || claimEvidenceRank(a) - claimEvidenceRank(b);
+    return claimKindRank(a) - claimKindRank(b) || claimEvidenceRank(a) - claimEvidenceRank(b);
   });
   let h = "";
   for (const c of ordered) {
-    // A role this page has never seen is named by itself rather than dropped.
-    const g = CLAIM_KINDS[kindOf(c)] || { label: String(c.role || "other"), help: "role" };
     // Under an action the heading has said it; under a tier nothing has.
     const said = [sec.headed || !c.action_type ? "" : esc(c.action_type),
                   claimDetail(c, true, sec.action, true)].filter(Boolean).join(" · ");
     // A click on one line opens that claim's section rather than the row's.
-    h += '<div class="claim-line"' + opensAttr([c]) + '><span class="claim-kind">' +
-      helpLabel(g.label, !c.action_type && g.helpNone ? g.helpNone : g.help) + "</span> " +
+    h += '<div class="claim-line"' + opensAttr([c], sec) + '><span class="claim-kind">' +
+      claimKindHTML(c) + "</span> " +
       tierPill(c) + basisPill(c) + conflictPills(c) + said + "</div>";
   }
   const measured = ordered.find(function (c) { return !isCuratedRole(c); });
@@ -5899,7 +5912,7 @@ function claimTargetHTML(entry, sec, ctx) {
   const row = function (id, title, claims, note) {
     return '<div class="row-item" data-select="edge" data-id="' +
       esc(String(claims[0].molecule)) + '" data-other="' + esc(id) + '"' +
-      opensAttr(leadingClaims(claims, sec)) + ">" + title +
+      opensAttr(claims, sec) + ">" + title +
       claimLinesHTML(claims, sec) + note + "</div>";
   };
   const first = lookupTarget(entry.claims[0].target);
@@ -6244,7 +6257,7 @@ function targetMoleculeRowsHTML(rows, sec) {
   for (const [moleculeId, own] of byMolecule) {
     const m = lookupMolecule(moleculeId);
     h += '<div class="row-item" data-select="edge" data-id="' + esc(String(moleculeId)) +
-      '" data-other="' + esc(own[0].target) + '"' + opensAttr(leadingClaims(own, sec)) +
+      '" data-other="' + esc(own[0].target) + '"' + opensAttr(own, sec) +
       ">" + esc(m ? m.name : moleculeId) +
       claimLinesHTML(own, sec) + "</div>";
   }
@@ -6418,10 +6431,10 @@ function observationRowHTML(o, studies) {
 // measured binding result is two kinds of evidence and not two strengths of
 // one (D06). Nothing here is ever added across blocks, and the pair is still
 // one shared target however many of them there are.
-function claimBlockHTML(claim, ev, note, open, headed) {
+function claimBlockHTML(claim, ev, note, open, headed, underAction) {
   let h = '<div class="claim-block">';
   h += "<div>" + tierPill(claim) + basisPill(claim) + conflictPills(claim) + "</div>";
-  const detail = claimDetail(claim, headed);
+  const detail = claimDetail(claim, headed, underAction);
   if (detail) h += '<div class="small">' + detail + "</div>";
   if (note) h += '<div class="small muted">' + note + "</div>";
   // The rule this claim was tiered under, only where the pill has not already
@@ -6865,10 +6878,9 @@ function edgeRecords(mol, target, ev) {
   });
 }
 
-// One record's claims on the edge panel, grouped under what kind of interaction
-// each asserts (2026-09-25, at the user's request): a curated action -
-// Antagonist, Inhibitor - then a measured binding affinity, then measured
-// functional activity. Inside each group the drawn claims come first, then the
+// One record's claims on the edge panel, grouped as the molecule and target
+// panels group them - by action, then by kind of claim (edgeClaimGroups).
+// Inside each kind the drawn claims come first, then the
 // ones the filters hide, then the retained ones, each block still saying which
 // it is. The summary row above counts those three apart, so regrouping moves no
 // count.
@@ -6894,59 +6906,49 @@ function edgeClaimsBody(p, ev, keyPrefix) {
   }
   let body = '<div class="small muted">Listed, never added: curated and measured ' +
              "are different kinds of evidence.</div>";
+  const fold = function (key, open, heading, inner) {
+    return '<details class="subsection' + (inner.kind ? " claim-kind-group" : "") + '"' +
+      (sectionOpen(keyPrefix + key, open) ? " open" : "") +
+      '><summary class="subsection-toggle" data-fold="' + esc(keyPrefix + key) + '">' +
+      heading + "</summary>" + inner.html + "</details>";
+  };
   for (const g of edgeClaimGroups(entries)) {
     let gb = "";
-    for (const e of g.entries) gb += claimBlockHTML(e.claim, ev, e.note, false, true);
-    body += '<details class="subsection"' +
-      (sectionOpen(keyPrefix + g.key, false) ? " open" : "") +
-      '><summary class="subsection-toggle" data-fold="' + esc(keyPrefix + g.key) + '">' +
-      helpLabel(g.label, g.help) + " (" + g.entries.length + ")" +
-      (g.sub ? ' <span class="muted">· ' + esc(g.sub) + "</span>" : "") +
-      "</summary>" + gb + "</details>";
+    for (const k of g.kinds) {
+      let kb = "";
+      for (const e of k.entries) kb += claimBlockHTML(e.claim, ev, e.note, false, true, g.action);
+      // The only kind under a heading has nothing to be chosen from.
+      gb += fold(k.key, g.kinds.length === 1,
+                 claimKindHTML(k.entries[0].claim) + " (" + k.entries.length + ")",
+                 { kind: true, html: kb });
+    }
+    body += fold(g.key, false, helpLabel(g.heading, g.help) + " (" + g.entries.length + ")",
+                 { html: gb });
   }
   return body;
 }
 
-// The edge panel's claims, sorted under the kind of interaction each asserts.
-// A curated action is ChEMBL's direction and gets its own group, at ChEMBL's
-// own granularity (an inhibitor is not an antagonist); a curated claim with no
-// action is its own group rather than being filed under a guess. Measured
-// claims are grouped by what was measured. Their heading said "no direction"
-// until 2026-11-11 (D28); a direction GtoPdb or a functional assay's label gives
-// at the pair is now named on the claim, with its source, and the heading's
-// help says the measurement itself carries none.
-const EDGE_ROLE_GROUPS = {
-  binding: { label: "Binding", sub: "measured affinity", help: "claim_binding" },
-  functional: { label: "Functional", sub: "measured activity", help: "claim_functional" },
-};
-
+// The edge panel's claims under the headings the molecule and target panels
+// give them (claimGroups): each action a claim carries, whoever says it, then No
+// direction, and inside each one group per kind of claim. It used to file every
+// measured claim under Binding or Functional whatever its direction, so
+// caffeine's functional claim at rat ADORA1 sat under Antagonist, GtoPdb's word
+// for the pair, on one panel and not on the one it opened (2026-12-23, at the
+// user's request). A claim naming two actions is under both, as it is there.
 function edgeClaimGroups(entries) {
-  const groups = new Map();
-  for (const e of entries) {
-    const c = e.claim;
-    let key, g;
-    if (isCuratedRole(c)) {
-      const who = curatorOf(c);
-      // ChEMBL's keys stay what they always were: a remembered fold is keyed
-      // by them. Only GtoPdb's are marked, so the two never share a heading.
-      key = (c.action_type ? "action_" + c.action_type : "curated_none") +
-            (who === "GtoPdb" ? "_gtopdb" : "");
-      g = c.action_type
-        ? { label: c.action_type.charAt(0) + c.action_type.slice(1).toLowerCase(),
-            sub: "curated by " + who, help: who === "GtoPdb" ? "gtopdb" : "action", rank: 0 }
-        : { label: "Curated", sub: "by " + who + ", no direction recorded",
-            help: "action", rank: 1 };
-    } else {
-      key = "role_" + c.role;
-      const r = EDGE_ROLE_GROUPS[c.role];
-      g = r ? { label: r.label, sub: r.sub, help: r.help, rank: c.role === "binding" ? 2 : 3 }
-            : { label: String(c.role || "other"), sub: "", help: "role", rank: 4 };
+  const entryOf = new Map(entries.map(function (e) { return [e.claim, e]; }));
+  return claimGroups(entries.map(function (e) { return e.claim; }), "mechanism").map(function (g) {
+    const own = g.rows.map(function (c) { return entryOf.get(c); });
+    const kinds = new Map();
+    for (const e of own) {
+      const role = String(e.claim.role || "other");
+      if (!kinds.has(role)) kinds.set(role, { key: g.key + "_" + role, entries: [] });
+      kinds.get(role).entries.push(e);
     }
-    if (!groups.has(key)) groups.set(key, Object.assign({ key: key, entries: [] }, g));
-    groups.get(key).entries.push(e);
-  }
-  return Array.from(groups.values()).sort(function (a, b) {
-    return a.rank - b.rank || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0);
+    return { key: g.key, heading: g.heading, help: g.help, action: g.action, entries: own,
+             kinds: Array.from(kinds.values()).sort(function (a, b) {
+               return claimKindRank(a.entries[0].claim) - claimKindRank(b.entries[0].claim);
+             }) };
   });
 }
 
