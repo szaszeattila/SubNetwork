@@ -3576,9 +3576,9 @@ const PILL_HELP = {
            "citing a source.",
   multiple: "ChEMBL holds the same kind of measurement from two or more separate " +
             "papers.",
-  preliminary: "Measured, but not in two separate papers that ChEMBL holds, and no " +
-               "curator (ChEMBL or GtoPdb) records it as how the drug works. Papers " +
-               "outside ChEMBL are not counted.",
+  preliminary: "Measured, but no two papers ChEMBL holds have the same kind of " +
+               "measurement, and no curator (ChEMBL or GtoPdb) records it as how " +
+               "the drug works.",
   limited: "No exact value to go on: the results recorded are only cut-offs " +
            "(e.g. no effect up to 10 µM), or values whose units could not be " +
            "read or reliably converted. Kept to inspect, not drawn on the graph.",
@@ -3666,10 +3666,9 @@ function conflictPills(claim) {
 // which nobody reads in a tooltip. A curated fact names both curators, ChEMBL
 // and GtoPdb, wherever either can supply it (D17, D18).
 const HELP = {
-  tier: "How much evidence backs a claim. Supported: replicated (measured in two " +
-        "separate papers ChEMBL holds), or confirmed by curators (ChEMBL or GtoPdb " +
-        "record it as how the drug works). Not replicated: measured, but not in two " +
-        "papers. Papers outside ChEMBL are not counted.",
+  tier: "Supported: replicated (the same kind of measurement in two or more papers " +
+        "ChEMBL holds) or confirmed by curators (ChEMBL or GtoPdb record it as how " +
+        "the drug works). Not replicated: measured, but neither of these.",
   basis: "Direct human: tested on the human protein itself. The rest was tested on " +
          "another species, a related protein or a mutant, and is kept apart from " +
          "human results.",
@@ -3720,11 +3719,9 @@ const HELP = {
           "Most claims have none, which means unknown, not absent.",
   refs: "The papers, patents and drug labels ChEMBL's curators cite for this " +
         "mechanism.",
-  mechanism_filter: "Show only claims with the actions you pick; several combine. " +
-          "Actions are ChEMBL's curated ones, or GtoPdb's where ChEMBL has none, and " +
-          "for a functional measurement the word ChEMBL gives its result. The same " +
-          "actions head the claim lists. Claims with no action are hidden too, and " +
-          "counted separately.",
+  mechanism_filter: "Show only claims with any action you pick. An action comes from " +
+          "ChEMBL's or GtoPdb's curators, or from ChEMBL's label on a functional " +
+          "result. Claims with no action are hidden and counted separately.",
   line_color: "Colour lines by what backs the claim, or by curated action " +
               "(ChEMBL's, else GtoPdb's; several colours means they disagree). " +
               "Dashed still means not replicated.",
@@ -5724,28 +5721,77 @@ function hasApprovedCondition(mol) {
   return approvedIndications(mol).length > 0 || approvedElsewhere(mol).length > 0;
 }
 
+// Conditions named in a sentence, each general one once with its kinds beside
+// it. MeSH writes a kind back to front, "Arthritis, Gouty", so its comma read as
+// the list's own and naproxen was approved for "Arthritis, Arthritis, Gouty,
+// Arthritis, Juvenile" (2026-12-24, reported by the user). A kind alone is turned
+// round ("Rheumatoid Arthritis"). "Including" is said only where the general
+// condition is itself approved: "Arthritis (Gouty and Rheumatoid)" is those two.
+// An approval beside another drug names that drug, so it is never folded in.
+// Each group carries its items, for a caller to count, and its text without links.
+function conditionGroups(items) {
+  const groups = new Map();
+  items.forEach(function (item, n) {
+    const parts = item.heading.split(", ");
+    const key = item.note ? n : parts[0];
+    let g = groups.get(key);
+    if (!g) groups.set(key, g = { base: parts[0], items: [], general: null, kinds: [] });
+    g.items.push(item);
+    if (parts.length === 1) g.general = item;
+    else g.kinds.push({ item: item, qualifier: parts.slice(1).reverse().join(" ") });
+  });
+  return Array.from(groups.values()).map(function (g) {
+    const say = function (show) {
+      if (!g.kinds.length) return show(g.general, g.base);
+      if (!g.general && g.kinds.length === 1) {
+        return show(g.kinds[0].item, g.kinds[0].qualifier + " " + g.base);
+      }
+      const kinds = listOf(g.kinds.map(function (k) { return show(k.item, k.qualifier); }));
+      return g.general ? show(g.general, g.base) + " (including " + kinds + ")"
+                       : esc(g.base) + " (" + kinds + ")";
+    };
+    return {
+      items: g.items,
+      text: say(function (item, words) { return esc(words); }),
+      html: say(function (item, words) {
+        return (item.mesh_id ? '<a href="#" data-select="condition" data-id="' +
+                               esc(item.mesh_id) + '">' + esc(words) + "</a>" : esc(words)) +
+               (item.note ? " (" + esc(item.note) + ")" : "");
+      }),
+    };
+  });
+}
+
 function approvalSummaryHTML(mol) {
   if (!hasApprovedCondition(mol)) return "";
   const rows = approvedIndications(mol);
   const byClass = rows.filter(byWhoClassOnly);
   const cited = rows.filter(function (i) { return byClass.indexOf(i) < 0; });
-  const names = function (list) {
-    return list.map(function (i) {
-      return '<a href="#" data-select="condition" data-id="' + esc(i.mesh_id) + '">' +
-             esc(i.heading) + "</a>" + (withOthers(i) ? " (" + esc(withOthers(i)) + ")" : "");
-    });
+  const item = function (i) {
+    return { heading: i.heading, mesh_id: i.mesh_id, note: withOthers(i) };
   };
-  const elsewhere = approvedElsewhere(mol);
-  const more = elsewhere.length - APPROVED_ELSEWHERE_SHOWN;
-  const others = elsewhere.slice(0, APPROVED_ELSEWHERE_SHOWN).map(esc);
-  if (more > 0) others.push('<span title="' + esc(elsewhere.join(", ")) + '">' + more + " more</span>");
+  const html = function (g) { return g.html; };
+  const groups = conditionGroups(cited.map(item).concat(approvedElsewhere(mol).map(function (h) {
+    return { heading: h };
+  })));
+  const linked = groups.filter(function (g) { return g.items[0].mesh_id; });
+  const elsewhere = groups.filter(function (g) { return !g.items[0].mesh_id; });
+  const others = elsewhere.slice(0, APPROVED_ELSEWHERE_SHOWN).map(html);
+  const more = elsewhere.slice(APPROVED_ELSEWHERE_SHOWN).reduce(function (n, g) {
+    return n + g.items.length;
+  }, 0);
+  if (more) {
+    others.push('<span title="' + elsewhere.map(function (g) { return g.text; }).join(", ") +
+                '">' + more + " more</span>");
+  }
   const lead = helpLabel("Approved for", "approved_for") + " ";
   const parts = [];
-  const approvedFor = names(cited).concat(others);
+  const approvedFor = linked.map(html).concat(others);
   if (approvedFor.length) parts.push(lead + listOf(approvedFor) + ".");
   if (byClass.length) {
-    parts.push(approvedFor.length ? "By WHO drug class only: " + listOf(names(byClass)) + "."
-                                  : lead + listOf(names(byClass)) + ", by WHO drug class only.");
+    const classed = listOf(conditionGroups(byClass.map(item)).map(html));
+    parts.push(approvedFor.length ? "By WHO drug class only: " + classed + "."
+                                  : lead + classed + ", by WHO drug class only.");
   }
   const w = withdrawalNote(mol);
   if (w) {

@@ -93,6 +93,30 @@ describe("the molecule panel's summary is what it is approved for, and nothing e
                  /<\/span> Apnea\. By WHO drug class only: <a [^>]*>ADHD<\/a>\.<\/div>/);
   });
 
+  test("a general condition is named once, with its kinds beside it", () => {
+    // MeSH writes a kind back to front, so naproxen read "Arthritis, Arthritis,
+    // Gouty, Arthritis, Juvenile and 12 more" (2026-12-24, reported by the user).
+    const h = panel({ max_phase: 4, approved_elsewhere: "Arthritis|Arthritis, Gouty|" +
+      "Arthritis, Juvenile|Arthritis, Rheumatoid|Bursitis|Fever|Spondylitis|Spondylitis, Ankylosing" });
+    assert.match(h, /<\/span> Arthritis \(including Gouty, Juvenile and Rheumatoid\), Bursitis, Fever and /);
+    // The rest are counted in conditions, not in names, and the hover reads the same way.
+    assert.match(h, /<span title="Arthritis \(including Gouty, Juvenile and Rheumatoid\), Bursitis, Fever, Spondylitis \(including Ankylosing\)">2 more<\/span>\.<\/div>/);
+  });
+
+  test("kinds never claim the general condition, and one alone reads in plain order", () => {
+    assert.match(panel({ max_phase: 4, approved_elsewhere: "Arthritis, Gouty|Arthritis, Rheumatoid" }),
+                 /<\/span> Arthritis \(Gouty and Rheumatoid\)\.<\/div>/);
+    assert.match(panel({ max_phase: 4, approved_elsewhere: "Rhinitis, Allergic, Seasonal" }),
+                 /<\/span> Seasonal Allergic Rhinitis\.<\/div>/);
+  });
+
+  test("a kind keeps its own link, and a WHO-class one is never folded into an approval", () => {
+    const h = panel({ max_phase: 4 }, [["D1", "Depressive Disorder", "Approved", "core", 1, null, "label"],
+                                       ["D2", "Depressive Disorder, Major", "Approved", "core", 1, null, "label"],
+                                       ["D3", "Depressive Disorder, Treatment-Resistant", "Approved", "core", 1, null, "atc"]]);
+    assert.match(h, /data-id="D1">Depressive Disorder<\/a> \(including <a [^>]*data-id="D2">Major<\/a>\)\. By WHO drug class only: <a [^>]*data-id="D3">Treatment-Resistant Depressive Disorder<\/a>\.<\/div>/);
+  });
+
   test("a molecule approved for nothing has no summary and is not told so", () => {
     for (const p of [-1, 0, 1, 2, 3, null]) {
       const h = panel({ max_phase: p }, [["D1", "Pain", "Phase 2", "core", 1]]);
