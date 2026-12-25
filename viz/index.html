@@ -3576,9 +3576,9 @@ const PILL_HELP = {
            "citing a source.",
   multiple: "ChEMBL holds the same kind of measurement from two or more separate " +
             "papers.",
-  preliminary: "Measured, but not in two separate papers that ChEMBL holds, and no " +
-               "curator (ChEMBL or GtoPdb) records it as how the drug works. Papers " +
-               "outside ChEMBL are not counted.",
+  preliminary: "Measured, but no two papers ChEMBL holds have the same kind of " +
+               "measurement, and no curator (ChEMBL or GtoPdb) records it as how " +
+               "the drug works.",
   limited: "No exact value to go on: the results recorded are only cut-offs " +
            "(e.g. no effect up to 10 µM), or values whose units could not be " +
            "read or reliably converted. Kept to inspect, not drawn on the graph.",
@@ -3666,10 +3666,9 @@ function conflictPills(claim) {
 // which nobody reads in a tooltip. A curated fact names both curators, ChEMBL
 // and GtoPdb, wherever either can supply it (D17, D18).
 const HELP = {
-  tier: "How much evidence backs a claim. Supported: replicated (measured in two " +
-        "separate papers ChEMBL holds), or confirmed by curators (ChEMBL or GtoPdb " +
-        "record it as how the drug works). Not replicated: measured, but not in two " +
-        "papers. Papers outside ChEMBL are not counted.",
+  tier: "Supported: replicated (the same kind of measurement in two or more papers " +
+        "ChEMBL holds) or confirmed by curators (ChEMBL or GtoPdb record it as how " +
+        "the drug works). Not replicated: measured, but neither of these.",
   basis: "Direct human: tested on the human protein itself. The rest was tested on " +
          "another species, a related protein or a mutant, and is kept apart from " +
          "human results.",
@@ -3720,11 +3719,9 @@ const HELP = {
           "Most claims have none, which means unknown, not absent.",
   refs: "The papers, patents and drug labels ChEMBL's curators cite for this " +
         "mechanism.",
-  mechanism_filter: "Show only claims with the actions you pick; several combine. " +
-          "Actions are ChEMBL's curated ones, or GtoPdb's where ChEMBL has none, and " +
-          "for a functional measurement the word ChEMBL gives its result. The same " +
-          "actions head the claim lists. Claims with no action are hidden too, and " +
-          "counted separately.",
+  mechanism_filter: "Show only claims with any action you pick. An action comes from " +
+          "ChEMBL's or GtoPdb's curators, or from ChEMBL's label on a functional " +
+          "result. Claims with no action are hidden and counted separately.",
   line_color: "Colour lines by what backs the claim, or by curated action " +
               "(ChEMBL's, else GtoPdb's; several colours means they disagree). " +
               "Dashed still means not replicated.",
