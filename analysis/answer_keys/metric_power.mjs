@@ -1,13 +1,13 @@
 // Which per-question metric lets a key see a change: first-hit reciprocal
-// rank, average precision, or AUC. Read-only.
+// rank, average precision, binary nDCG@10 or AUC. Read-only.
 //
 //   node analysis/answer_keys/metric_power.mjs
 //   node analysis/answer_keys/metric_power.mjs --skip-listed
 //
 // docs/ANSWER-KEYS-REDESIGN.md section 4. For each key and each of the six
 // SETTINGS of paired.mjs, the paired t statistic (mean change / sd * sqrt(n))
-// over the same questions under three metrics:
-//   RR   the first classmate's reciprocal rank (what adoption_rule.json v1 uses)
+// over the same questions under four metrics:
+//   RR   the first classmate's reciprocal rank (used by adoption rule v1.0.0)
 //   AP   average precision over every classmate (one not in the list adds 0)
 //   nDCG@10  binary gains, the top ten only, as the harness's nDCG@10 without half credit
 //   AUC  the share of the catalogue's other molecules each classmate outranks,

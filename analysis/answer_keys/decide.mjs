@@ -6,12 +6,9 @@
 //   node analysis/answer_keys/decide.mjs a=1 b=2 --confirm a=1  # then read the pairwise key, once
 //   node analysis/answer_keys/decide.mjs ... --json | --b 2000 | --skip-listed
 //
-// docs/ANSWER-KEYS-REVIEW.md §7, step 1. The sweep reported signs of +0.004 as
-// findings; no key can see a change that small (§2 there). The rule fixes in
-// advance what counts: a change is detected under a key when its paired
-// sign-flip test survives Holm's correction across every cell this run grades
-// and its MRR change is positive, and it qualifies when it is detected under
-// keys of at least two provenances, one of them reading no curation.
+// docs/SIMILARITY-HARNESS.md §20. Test the unfiltered nDCG@10 change
+// under the five adoption keys. Only positive changes surviving Holm count.
+// The two ATC benchmarks never enter this comparison, even as extra tests.
 //
 // Name every candidate that was considered, not only the winner: the Holm
 // family is the cells this run grades, so a candidate run alone after a wider
@@ -26,9 +23,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, HarnessError, loadPayload, loadViewer as load, loadKey, grade, patchConstant,
-  CONSTANTS, KEYS, skippingListed, memoised, catalogue, describeCatalogue, pct }
+  CONSTANTS, KEYS, METRIC, skippingListed, memoised, catalogue, describeCatalogue, pct }
   from "../similarity_harness/harness.mjs";
-import { holm, pairedCell, reciprocalRanks, signed, SETTINGS } from "../similarity_harness/paired.mjs";
+import { holm, compareGrades, signed, SETTINGS } from "../similarity_harness/paired.mjs";
 import { loadPairs, rankerFor, gradePairs } from "./pairs.mjs";
 
 export const RULE = join(ROOT, "analysis", "answer_keys", "adoption_rule.json");
@@ -47,7 +44,15 @@ export function validateRule(rule, keyNames) {
   if (!rule.changelog.some((c) => c.version === rule.version)) {
     out.push(`no changelog entry for version ${rule.version}`);
   }
-  for (const k of keyNames) if (!rule.keys[k]) out.push(`key ${k} has no provenance in the rule`);
+  if (rule.test.statistic !== METRIC) out.push(`the harness requires ${METRIC}`);
+  if (!Array.isArray(rule.report_only)) return [...out, "report_only must list the benchmark keys"];
+  for (const k of rule.report_only) {
+    if (!keyNames.includes(k)) out.push(`unknown benchmark ${k}`);
+    if (rule.keys[k]) out.push(`${k} cannot be both a benchmark and an adoption key`);
+  }
+  for (const k of keyNames) {
+    if (!rule.keys[k] && !rule.report_only.includes(k)) out.push(`key ${k} has no provenance in the rule`);
+  }
   for (const [k, v] of Object.entries(rule.keys)) {
     if (!keyNames.includes(k)) out.push(`the rule names ${k}, which the harness has no key for`);
     if (typeof v.provenance !== "string" || !v.provenance) out.push(`${k}: no provenance`);
@@ -67,8 +72,9 @@ export function validateRule(rule, keyNames) {
  * build.
  */
 export function verdict(cells, rule) {
-  const better = cells.filter((c) => c.holm && c.delta > 0).map((c) => c.key);
-  const worse = cells.filter((c) => c.holm && c.delta < 0).map((c) => c.key);
+  const eligible = cells.filter((c) => Object.hasOwn(rule.keys, c.key));
+  const better = eligible.filter((c) => c.holm && c.delta > 0).map((c) => c.key);
+  const worse = eligible.filter((c) => c.holm && c.delta < 0).map((c) => c.key);
   const provenances = [...new Set(better.map((k) => rule.keys[k].provenance))];
   const noCuration = better.filter((k) => !rule.keys[k].reads_curation);
   const a = rule.adopt_when;
@@ -138,11 +144,8 @@ async function main() {
   const keys = {};
   for (const k of keyNames) keys[k] = await loadKey(k, data);
   const base = viewerFor();
-  const baseGrades = {}, baseRR = {};
-  for (const k of keyNames) {
-    baseGrades[k] = grade(base, keys[k]);
-    baseRR[k] = reciprocalRanks(baseGrades[k]);
-  }
+  const baseGrades = {};
+  for (const k of keyNames) baseGrades[k] = grade(base, keys[k]);
 
   const resamples = B ?? rule.test.resamples;
   const cells = [];
@@ -152,10 +155,9 @@ async function main() {
     const viewer = viewerFor(patchConstant(c.name, c.value));
     for (const k of keyNames) {
       const g = grade(viewer, keys[k]);
-      const cell = pairedCell(baseRR[k], reciprocalRanks(g), keys[k],
+      const cell = compareGrades(baseGrades[k], g, keys[k],
         { B: resamples, label: `${c.label} under ${k}` });
-      cells.push({ candidate: c.label, key: k, ...cell,
-        classMrr: [baseGrades[k].classMrr, g.classMrr] });
+      cells.push({ candidate: c.label, key: k, ...cell });
     }
   }
   holm(cells, rule.test.alpha);
@@ -179,29 +181,29 @@ async function main() {
   const cat = catalogue(data);
   if (asJson) {
     process.stdout.write(JSON.stringify({
-      rule: rule.version, catalogue: cat, skip_listed: skipListed, resamples,
-      cells: cells.map(({ candidate, key, n, delta, ci, ciClass, classMrr, up, down, p, holm: h }) =>
-        ({ candidate, key, n, delta, ci, ci_class: ciClass, class_mrr: classMrr, up, down, p, holm: h })),
+      rule: rule.version, metric: METRIC, catalogue: cat, skip_listed: skipListed, resamples,
+      cells: cells.map(({ ciClass, ...cell }) => ({ ...cell, ci_class: ciClass })),
       verdicts: candidates.map((c, i) => ({ candidate: c.label, ...verdicts[i] })),
       ...(confirmed ? { confirmation: confirmed } : {}),
     }) + "\n");
     return;
   }
 
-  console.log(`Adoption rule v${rule.version} (frozen ${rule.frozen}), ${candidates.length} candidate(s) ` +
+  console.log(`Adoption rule v${rule.version}, ${METRIC} (frozen ${rule.frozen}), ${candidates.length} candidate(s) ` +
     `x ${keyNames.length} keys = ${cells.length} cells, Holm at ${rule.test.alpha}, B = ${resamples}`);
   console.log(describeCatalogue(cat, skipListed));
-  console.log("=".repeat(112));
+  console.log("=".repeat(162));
   const iv = (r) => (r ? `[${signed(r[0])}, ${signed(r[1])}]` : "-").padEnd(19);
-  const cm = (x) => (x[0] == null ? "-".padEnd(15) : `${x[0].toFixed(4)}->${x[1].toFixed(4)}`);
+  const formatPair = (x) => (x[0] == null ? "-".padEnd(15) : `${x[0].toFixed(4)}->${x[1].toFixed(4)}`);
   candidates.forEach((c, i) => {
     console.log("");
     console.log(c.label);
-    console.log("-".repeat(112));
-    console.log("  key              n    dMRR   95% (questions)     95% (classes)       MRR by class     better worse      p  Holm");
+    console.log("-".repeat(162));
+    console.log("  key              n  nDCG@10           dNDCG   95% (questions)     95% (classes)       nDCG by class     better worse      p  Holm  MRR              MRR by class");
     for (const x of cells.filter((y) => y.candidate === c.label)) {
-      console.log(`  ${x.key.padEnd(13)} ${String(x.n).padStart(4)}  ${signed(x.delta)}  ${iv(x.ci)} ${iv(x.ciClass)} ` +
-        `${cm(x.classMrr)}  ${String(x.up).padStart(6)} ${String(x.down).padStart(5)}  ${x.p.toFixed(4)}  ${x.holm ? "yes" : "no"}`);
+      console.log(`  ${x.key.padEnd(13)} ${String(x.n).padStart(4)}  ${formatPair(x.ndcg)}  ${signed(x.delta)}  ${iv(x.ci)} ${iv(x.ciClass)} ` +
+        `${formatPair(x.class_ndcg)}  ${String(x.up).padStart(6)} ${String(x.down).padStart(5)}  ${x.p.toFixed(4)}  ${x.holm ? "yes" : "no "}   ` +
+        `${formatPair(x.mrr)}  ${formatPair(x.class_mrr)}`);
     }
     const v = verdicts[i];
     console.log(`  detected better under: ${v.better.join(", ") || "none"}` +

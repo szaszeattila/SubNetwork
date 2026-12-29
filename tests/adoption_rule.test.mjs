@@ -9,10 +9,10 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mulberry32, mean, bootstrap, signFlip, holm, pairedDeltas, pairedCell,
+import { mulberry32, mean, bootstrap, signFlip, holm, pairedDeltas, pairedCell, compareGrades,
   detectable, questionsNeeded, median, SETTINGS, SMALL_SETTINGS }
   from "../analysis/similarity_harness/paired.mjs";
-import { classMrr, memoised, KEYS, CONSTANTS, HarnessError }
+import { grade, classMrr, memoised, KEYS, CONSTANTS, HarnessError }
   from "../analysis/similarity_harness/harness.mjs";
 import { loadRule, validateRule, verdict, confirmation, parseCandidate }
   from "../analysis/answer_keys/decide.mjs";
@@ -107,6 +107,54 @@ test("pairedCell: a class key gives a class interval, an empty one gives null; u
   assert.equal(label.down, 1);
 });
 
+test("paired changes use graded, unfiltered nDCG@10 even when the first hit stays first", () => {
+  const key = {
+    labelled: ["q", "unreachable"], members: new Map(),
+    peersOf: () => new Set(["a", "b"]),
+    gain: (_, peers, m) => peers.has(m) ? 1 : m === "near" ? 0.5 : 0,
+    judged: (m) => m !== "unknown",
+  };
+  const run = (ids) => grade({
+    sharedTargets: (id) => id === "q" ? ids.map((m) => ({ molecule: { id: m } })) : [],
+  }, key);
+  // The second full hit moves from rank 11 into the top ten. Half credit
+  // at rank 3 counts even though the first exact match stays at rank 1.
+  const before = run(["a", ...Array.from({ length: 9 }, (_, i) => i), "b"]);
+  const after = run(["a", "unknown", "near", "b", ...Array.from({ length: 7 }, (_, i) => i)]);
+  const ideal = 1 + 1 / Math.log2(3) + 0.5 / Math.log2(4);
+  const cell = compareGrades(before, after, key, { B: 100 });
+  assert.equal(cell.n, 1);
+  assert.equal(cell.up, 1);
+  assert.equal(cell.down, 0);
+  assert.equal(before.unanswerable, 1);
+  assert.deepEqual(cell.mrr, [1, 1]);
+  assert.deepEqual(cell.class_ndcg, [null, null]);
+  assert.equal(before.ndcg, 1 / (1 + 1 / Math.log2(3)));
+  assert.equal(after.ndcg, (1 + 0.5 / Math.log2(4) + 1 / Math.log2(5)) / ideal);
+  assert.ok(after.filtered.ndcg > after.ndcg);
+  assert.equal(cell.delta, after.ndcg - before.ndcg);
+  assert.deepEqual(cell.ci, [cell.delta, cell.delta]);
+});
+
+test("class nDCG weights classes equally and includes zero scores past rank ten", () => {
+  const key = {
+    labelled: [1, 2, 3],
+    members: new Map([["A", new Set([1, 4])], ["B", new Set([2, 3, 4])]]),
+    classesOf: new Map([[1, ["A"]], [2, ["B"]], [3, ["B"]]]),
+    peersOf: () => new Set([4]),
+  };
+  const g = grade({
+    sharedTargets(id) {
+      const ids = id === 1 ? [4] : [...Array.from({ length: 10 }, (_, i) => i + 5), 4];
+      return ids.map((m) => ({ molecule: { id: m } }));
+    },
+  }, key);
+  assert.equal(g.scoreable, 3);
+  assert.equal(g.ndcg, 1 / 3);
+  assert.equal(g.classNdcg, 0.5);
+  assert.equal(g.ranks.get(2).ndcg, 0);
+});
+
 test("detectable and questionsNeeded follow their stated formulas", () => {
   assert.equal(detectable(0.1, 400), 2.8 * 0.1 / 20);
   assert.equal(questionsNeeded(0.1, 0.004), Math.round(7.84 * 625));
@@ -177,6 +225,16 @@ test("memoised calls sharedTargets once per id, slims rows, and passes other pro
 
 test("the rule file validates against the harness's keys", () => {
   assert.deepEqual(validateRule(rule, Object.keys(KEYS)), []);
+  assert.equal(rule.version, "1.1.0");
+  assert.equal(rule.test.statistic, "nDCG@10");
+  assert.deepEqual(Object.keys(rule.keys).sort(), ["epc", "mesh", "onsides", "onsides-all", "pe"]);
+  assert.deepEqual(rule.report_only, ["atc", "atc-repaired"]);
+  const wrong = copy(rule);
+  wrong.test.statistic = "MRR";
+  wrong.report_only.push("mesh");
+  const issues = validateRule(wrong, Object.keys(KEYS));
+  assert.ok(issues.some((x) => x.includes("nDCG@10")));
+  assert.ok(issues.some((x) => x.includes("mesh")));
 });
 
 test("validateRule reports a missing key, an unknown key and a missing changelog entry", () => {
@@ -220,25 +278,34 @@ test("verdict: two keys of one provenance are one provenance", () => {
   assert.ok(v.reasons.some((r) => /1 provenance/.test(r)));
 });
 
-test("verdict: onsides with atc qualifies", () => {
-  const v = verdict(cellsWith(["onsides", "atc"]), rule);
+test("verdict: neither ATC benchmark contributes a vote or a veto", () => {
+  const v = verdict([cell("onsides", 0.01), cell("atc", 0.02), cell("atc-repaired", 0.01)], rule);
+  assert.equal(v.qualifies, false);
+  assert.deepEqual(v.better, ["onsides"]);
+  const ok = verdict([cell("onsides", 0.01), cell("mesh", 0.01), cell("atc", -0.02)], rule);
+  assert.equal(ok.qualifies, true);
+  assert.deepEqual(ok.worse, []);
+});
+
+test("verdict: onsides with MeSH qualifies", () => {
+  const v = verdict(cellsWith(["onsides", "mesh"]), rule);
   assert.equal(v.qualifies, true);
   assert.deepEqual(v.reasons, []);
   assert.deepEqual(v.noCuration, ["onsides"]);
 });
 
 test("verdict: detected but negative counts as worse, not better", () => {
-  const cells = [cell("onsides", 0.02), cell("atc", 0.02), cell("mesh", -0.03)];
+  const cells = [cell("onsides", 0.02), cell("epc", 0.02), cell("mesh", -0.03)];
   const v = verdict(cells, rule);
   assert.deepEqual(v.worse, ["mesh"]);
   assert.ok(!v.better.includes("mesh"));
-  const onlyWorse = verdict([cell("onsides", -0.02), cell("atc", -0.02)], rule);
+  const onlyWorse = verdict([cell("onsides", -0.02), cell("epc", -0.02)], rule);
   assert.deepEqual(onlyWorse.better, []);
   assert.equal(onlyWorse.qualifies, false);
 });
 
 test("verdict: a cell that did not survive Holm never counts", () => {
-  const v = verdict([cell("onsides", 0.05, false), cell("atc", 0.05, false),
+  const v = verdict([cell("onsides", 0.05, false), cell("epc", 0.05, false),
     cell("mesh", -0.05, false)], rule);
   assert.deepEqual(v.better, []);
   assert.deepEqual(v.worse, []);

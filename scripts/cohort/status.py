@@ -296,7 +296,7 @@ def node_test_count(pattern: str) -> int:
     if node is None:
         raise StatusError("node is not on PATH, so the viewer suites cannot be counted")
     proc = subprocess.run(
-        [node, "--test", pattern],
+        [node, "--test", "--test-reporter=tap", pattern],
         cwd=str(common.ROOT), capture_output=True, text=True,
     )
     totals = {k: int(v) for k, v in _NODE_TOTALS.findall(proc.stdout)}
@@ -381,17 +381,23 @@ def harness_figures() -> dict:
     pairs = run(script="analysis/answer_keys/pairs.mjs")
     # What each grade can decide, stated beside it as coverage is
     # (docs/ANSWER-KEYS-REVIEW.md §7, step 1): the smallest paired change in
-    # MRR each key can detect, from five settings of the score (~70 s).
-    res = run(script="analysis/answer_keys/resolution.mjs")["keys"]
+    # nDCG@10 each key can detect, with MRR retained for comparison.
+    resolution = run(script="analysis/answer_keys/resolution.mjs")
+    res = resolution["keys"]
     rule = json.loads(
         (common.ROOT / "analysis" / "answer_keys" / "adoption_rule.json").read_text(encoding="utf-8"))
+    if resolution["metric"] != rule["test"]["statistic"]:
+        raise StatusError("The resolution metric disagrees with the adoption rule.")
     return {
         "rule_version": rule["version"],
-        "sim_resolution": res["atc"]["detectable"],
-        "simr_resolution": res["atc-repaired"]["detectable"],
-        "simm_resolution": res["mesh"]["detectable"],
-        "sime_resolution": res["epc"]["detectable"],
-        "simo_resolution": res["onsides"]["detectable"],
+        "simm_ndcg": res["mesh"]["ndcg"],
+        "simm_class_ndcg": res["mesh"]["class_ndcg"],
+        "simm_ndcg_resolution": res["mesh"]["detectable"],
+        "sim_resolution": res["atc"]["mrr_detectable"],
+        "simr_resolution": res["atc-repaired"]["mrr_detectable"],
+        "simm_resolution": res["mesh"]["mrr_detectable"],
+        "sime_resolution": res["epc"]["mrr_detectable"],
+        "simo_resolution": res["onsides"]["mrr_detectable"],
         "sim_class_mrr": got["class_mrr"],
         "simr_class_mrr": rep["class_mrr"],
         "sime_class_mrr": epc["class_mrr"],
@@ -659,25 +665,29 @@ def render_status(fig: dict) -> str:
         """),
 
         _para(f"""
-            What a grade can decide is stated beside it. With two settings
-            compared paired on this {_n(fig['molecules'])}-entry build, the
-            smallest change in MRR a key can detect at 5% with 80% power
-            (`node analysis/answer_keys/resolution.mjs`) is
-            **{fig['sim_resolution']:.4f}** under ATC,
-            **{fig['simr_resolution']:.4f}** under the repaired key,
-            **{fig['simm_resolution']:.4f}** under MeSH,
-            **{fig['sime_resolution']:.4f}** under EPC and
-            **{fig['simo_resolution']:.4f}** under the label key; a smaller
-            change is a sign, not a finding. Averaged over classes rather than
-            questions, so that a few large classes cannot carry it, MRR is
-            {fig['sim_class_mrr']:.4f} under ATC,
+            Adoption rule v{fig['rule_version']} grades the first ten results
+            with **nDCG@10**. MeSH scores **{fig['simm_ndcg']:.4f}** across
+            questions and {fig['simm_class_ndcg']:.4f} across classes. Its
+            estimated smallest detectable change is
+            **{fig['simm_ndcg_resolution']:.4f}** at 5% with 80% power.
+            `node analysis/answer_keys/resolution.mjs` reports this estimate
+            for each key. Both ATC keys are benchmarks only. Under
+            `analysis/answer_keys/adoption_rule.json`,
+            `node analysis/answer_keys/decide.mjs` requires a gain after Holm
+            correction from an OnSIDES key and from MeSH or an FDA key,
+            followed by one held-out pairwise confirmation.
+        """),
+
+        _para(f"""
+            For comparison with earlier builds, the estimated smallest
+            detectable changes in MRR are {fig['sim_resolution']:.4f} under ATC,
+            {fig['simr_resolution']:.4f} under the repaired key,
+            {fig['simm_resolution']:.4f} under MeSH,
+            {fig['sime_resolution']:.4f} under EPC and
+            {fig['simo_resolution']:.4f} under the nervous-system label key.
+            Class-averaged MRR is {fig['sim_class_mrr']:.4f} under ATC,
             {fig['simr_class_mrr']:.4f} under the repaired key and
-            {fig['sime_class_mrr']:.4f} under EPC. A scoring constant changes
-            only under the adoption rule (v{fig['rule_version']},
-            `analysis/answer_keys/adoption_rule.json`, applied by
-            `node analysis/answer_keys/decide.mjs`): detected, after Holm's
-            correction, under keys of two provenances, one of them reading no
-            curation, and then confirmed once on the pairwise key.
+            {fig['sime_class_mrr']:.4f} under EPC.
         """),
     ]
     return "\n\n".join(paragraphs)

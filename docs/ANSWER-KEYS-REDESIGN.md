@@ -1,8 +1,11 @@
 # Which answer keys this project should have, starting over
 
 Written 2026-11-16 against the build of 2026-10-16 (3,291 entries).
-**A proposal; nothing in it is built or adopted, and no key, constant or page
-behaviour was changed.** It asks the question the user put on 2026-11-16:
+**Update, 2026-12-29.** [Rule v1.1.0](SIMILARITY-HARNESS.md#20-graded-ndcg10-and-five-adoption-keys-2026-12-29)
+adopts graded nDCG@10 and removes both ATC keys from the decision. PE stays.
+The rest remains a proposal. No scoring constant or page behaviour changed.
+
+The original proposal follows. It asks the question the user put on 2026-11-16:
 setting aside what is already built, what would be the best keys for grading
 changes to the similarity score, even if that means dropping some keys or
 reading sources the pipeline does not read now?

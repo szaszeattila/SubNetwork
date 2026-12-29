@@ -772,15 +772,14 @@ export async function loadKey(name, data) {
 // ------------------------------------------------------------------- the grade
 
 /**
- * Walk each labelled molecule's ranking to its first same-class peer.
+ * Grade the first ten ranks and record the first exact hit for comparison.
  *
  * `unanswerable` is the count of molecules with no peer anywhere in the list,
  * and it is kept out of every rate rather than scored as a failure. See the
  * third decision at the top of this file: it is the one that stops a sweep
  * rewarding coverage and calling it ranking.
  *
- * Two readings sit beside the headline rates, over the same scoreable
- * molecules, and neither changes them (docs/SIMILARITY-LITERATURE.md, step 1):
+ * The adoption rule uses unfiltered nDCG. The other readings are diagnostic.
  *
  * - `filtered`: the same walk past only the molecules the key can judge
  *   (`key.judged`). A molecule the key has no class for - seltorexant, which
@@ -795,6 +794,7 @@ export async function loadKey(name, data) {
  *   `unanswerable` draws.
  */
 export const NDCG_K = 10;
+export const METRIC = `nDCG@${NDCG_K}`;
 
 function dcg(gains, k) {
   let s = 0;
@@ -823,7 +823,6 @@ export function grade(viewer, key) {
     }
     if (!rank) { unanswerable++; continue; }
     scoreable++;
-    ranks.set(id, { rank, listed: rows.length, top: rows[0] && rows[0].molecule.name });
     if (rank === 1) top1++;
     if (rank <= 5) top5++;
     if (rank <= 10) top10++;
@@ -842,14 +841,16 @@ export function grade(viewer, key) {
     if (fRank <= 10) f.top10++;
     f.mrr += 1 / fRank;
     const gain = key.gain ? (m) => key.gain(id, peers, m) : (m) => (peers.has(m) ? 1 : 0);
-    ndcg += ndcgAt(ids.map(gain), NDCG_K);
+    const score = ndcgAt(ids.map(gain), NDCG_K);
+    ranks.set(id, { rank, ndcg: score, listed: rows.length, top: rows[0].molecule.name });
+    ndcg += score;
     ndcgF += ndcgAt(kept.map(gain), NDCG_K);
   }
   return {
     scoreable, unanswerable, ranks,
     top1: top1 / scoreable, top5: top5 / scoreable, top10: top10 / scoreable,
     mrr: mrr / scoreable, classMrr: classMrr(ranks, key),
-    ndcg: ndcg / scoreable,
+    ndcg: ndcg / scoreable, classNdcg: classMean(ranks, key, (r) => r.ndcg),
     filtered: {
       top1: f.top1 / scoreable, top5: f.top5 / scoreable, top10: f.top10 / scoreable,
       mrr: f.mrr / scoreable, ndcg: ndcgF / scoreable,
@@ -857,15 +858,11 @@ export function grade(viewer, key) {
   };
 }
 
-/**
- * MRR averaged over classes rather than questions, or null for a key with no
- * classes (the label key). Each question counts once, in its first class with
- * a classmate, as power.mjs's class bootstrap places it; each class's mean
- * reciprocal rank then counts once. Under MRR over questions the five largest
- * MeSH classes can carry a change on their own; beside it, this says whether
- * a change is broad (docs/ANSWER-KEYS-REVIEW.md §7, step 1).
- */
-export function classMrr(ranks, key) {
+export const classMrr = (ranks, key) => classMean(ranks, key, (r) => 1 / r.rank);
+
+// Give each class equal weight. Assign questions to their first class with a
+// peer, exactly as in the class bootstrap. Label keys have no classes.
+function classMean(ranks, key, score) {
   if (!key.members || !key.members.size) return null;
   const by = new Map();
   for (const [id, r] of ranks) {
@@ -873,7 +870,7 @@ export function classMrr(ranks, key) {
     if (c == null) continue;
     if (!by.has(c)) by.set(c, [0, 0]);
     const t = by.get(c);
-    t[0] += 1 / r.rank; t[1]++;
+    t[0] += score(r); t[1]++;
   }
   if (!by.size) return null;
   let s = 0;

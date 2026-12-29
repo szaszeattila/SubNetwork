@@ -19,7 +19,7 @@
 // 0% is either a ranking failure or a label that was never a fair question, and
 // the aggregate cannot tell you which -- only the name of the class can.
 
-import { loadPayload, loadViewer, loadKey, KEYS, grade, byClass, pct, NDCG_K,
+import { loadPayload, loadViewer, loadKey, KEYS, grade, byClass, pct, METRIC,
   HarnessError, skippingListed, catalogue, describeCatalogue } from "./harness.mjs";
 
 const argv = process.argv.slice(2);
@@ -45,7 +45,7 @@ async function main() {
       labelled: key.labelled.length, classes: key.members.size,
       scoreable: g.scoreable, unanswerable: g.unanswerable,
       top1: g.top1, top5: g.top5, top10: g.top10, mrr: g.mrr, ndcg: g.ndcg,
-      class_mrr: g.classMrr, filtered: g.filtered,
+      metric: METRIC, class_ndcg: g.classNdcg, class_mrr: g.classMrr, filtered: g.filtered,
       catalogue: catalogue(data), skip_listed: skipListed,
       ...(key.version ? { version: key.version } : {}),
     }) + "\n");
@@ -66,18 +66,19 @@ async function main() {
   console.log(`top-1        ${pct(g.top1)}`);
   console.log(`top-5        ${pct(g.top5)}`);
   console.log(`top-10       ${pct(g.top10)}`);
-  console.log(`MRR          ${g.mrr.toFixed(4)}` +
-              (g.classMrr == null ? "" : `   (${g.classMrr.toFixed(4)} averaged over classes)`));
-  console.log(`nDCG@${NDCG_K}      ${g.ndcg.toFixed(4)}` +
+  console.log(`${METRIC}      ${g.ndcg.toFixed(4)}` +
+              (g.classNdcg == null ? "" : `   (${g.classNdcg.toFixed(4)} averaged over classes)`) +
               (!key.gain ? "" : keyName.startsWith("onsides")
                 ? "  (the sixth to tenth label neighbours earn half)"
                 : keyName === "epc" ? "  (a shared mechanism of action earns half)"
                 : "  (a sibling class at level 3 earns half)"));
+  console.log(`MRR          ${g.mrr.toFixed(4)}` +
+              (g.classMrr == null ? "" : `   (${g.classMrr.toFixed(4)} averaged over classes)`));
   console.log("");
   console.log("Filtered: the same lists, past only the molecules the key can judge");
   console.log(`  top-1 ${pct(g.filtered.top1)}   top-5 ${pct(g.filtered.top5)}   ` +
               `top-10 ${pct(g.filtered.top10)}   MRR ${g.filtered.mrr.toFixed(4)}   ` +
-              `nDCG@${NDCG_K} ${g.filtered.ndcg.toFixed(4)}`);
+              `${METRIC} ${g.filtered.ndcg.toFixed(4)}`);
   console.log(`graded in    ${elapsed} ms`);
 
   const misses = [...g.ranks.entries()]

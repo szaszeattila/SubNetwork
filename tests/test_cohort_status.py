@@ -69,7 +69,8 @@ def _fake_figures(**overrides):
         "simp_positive_asked": 232, "simp_positive": 0.754,
         "simp_negative_asked": 160, "simp_negative": 0.981,
         "simp_opposite_asked": 94, "simp_opposite": 0.904, "simp_ordering": 0.96,
-        "rule_version": "1.0.0", "sim_resolution": 0.0175, "simr_resolution": 0.0191,
+        "simm_ndcg": 0.38, "simm_class_ndcg": 0.37, "simm_ndcg_resolution": 0.0044,
+        "rule_version": "1.1.0", "sim_resolution": 0.0175, "simr_resolution": 0.0191,
         "simm_resolution": 0.0096, "sime_resolution": 0.0148, "simo_resolution": 0.0121,
         "sim_class_mrr": 0.3882, "simr_class_mrr": 0.4271, "sime_class_mrr": 0.5156,
     }
@@ -200,6 +201,13 @@ class RenderTest(unittest.TestCase):
         text = status.render_status(_fake_figures())
         self.assertIn("**1,331 catalogue entries · 2,577 targets · "
                       "80,459 claims · 210,157 observations**", text)
+
+    def test_adoption_metric_and_historical_resolution_are_distinct(self):
+        text = " ".join(status.render_status(_fake_figures()).split())
+        self.assertIn("**nDCG@10**", text)
+        self.assertIn("smallest detectable change is **0.0044**", text)
+        self.assertIn("Both ATC keys are benchmarks only", text)
+        self.assertIn("changes in MRR are 0.0175", text)
 
     def test_every_paragraph_wraps_inside_the_documents_width(self):
         # The headline is one bold run and is deliberately not broken -- the

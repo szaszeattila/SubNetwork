@@ -1,17 +1,23 @@
 {
-  "version": "1.0.0",
-  "frozen": "2026-11-14",
-  "source": "docs/ANSWER-KEYS-REVIEW.md §7, step 1, the suggested form, adopted as written",
+  "version": "1.1.0",
+  "frozen": "2026-12-29",
+  "source": "docs/SIMILARITY-HARNESS.md §20, adopting the metric and ATC changes from docs/ANSWER-KEYS-REDESIGN.md §§4–5",
   "changelog": [
     {
       "version": "1.0.0",
       "date": "2026-11-14",
       "change": "First version. A change to a scoring constant is adopted only when it is detected under two keys of different provenance, one of them reading no curation, and the held-out pairwise key, read once after the change is chosen, finds its negatives, opposites and ordering no worse."
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-12-29",
+      "change": "Use graded nDCG@10 on the displayed ranking for paired tests. Keep MRR for comparison. Both ATC keys are benchmarks only and leave the Holm family and adoption count. The other five keys and the held-out confirmation stay as before."
     }
   ],
   "test": {
-    "statistic": "MRR, averaged over questions",
-    "pairing": "per question, the reciprocal rank under the candidate minus under the current setting, on one build",
+    "statistic": "nDCG@10",
+    "aggregation": "mean over scoreable questions, using each key’s graded gains and the ideal order of the reachable list",
+    "pairing": "per question, unfiltered nDCG@10 under the candidate minus under the current setting, on one build",
     "p_value": "two-sided sign-flip randomisation test of the mean change",
     "resamples": 10000,
     "alpha": 0.05,
@@ -20,14 +26,14 @@
     "reported_beside": [
       "the paired 95% bootstrap interval over questions",
       "for a class key, the same interval resampling whole classes",
-      "MRR averaged over classes",
+      "nDCG@10 averaged over classes",
+      "MRR averaged over questions and over classes",
       "how many questions moved each way",
       "the catalogue's size and build"
     ]
   },
+  "report_only": ["atc", "atc-repaired"],
   "keys": {
-    "atc": { "provenance": "WHO ATC", "reads_curation": true },
-    "atc-repaired": { "provenance": "WHO ATC", "reads_curation": true },
     "mesh": { "provenance": "NLM MeSH", "reads_curation": true },
     "epc": { "provenance": "FDA pharmacologic classes", "reads_curation": true },
     "pe": { "provenance": "FDA pharmacologic classes", "reads_curation": true },

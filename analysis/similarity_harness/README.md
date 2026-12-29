@@ -13,7 +13,7 @@ node analysis/similarity_harness/evaluate.mjs --key mesh          # MeSH actions
 node analysis/similarity_harness/evaluate.mjs --key atc-repaired  # every ATC level
 node analysis/similarity_harness/evaluate.mjs --key epc           # FDA's classes (also pe)
 node analysis/similarity_harness/evaluate.mjs --key onsides       # label neighbours (also onsides-all)
-node analysis/similarity_harness/sweep.mjs               # every constant
+node analysis/similarity_harness/sweep.mjs               # every constant, MeSH by default
 node analysis/similarity_harness/sweep.mjs evidence_curated --movers
 ```
 
@@ -28,7 +28,7 @@ grading nothing and printing a number.
 | `fda_keys.json` | the FDA keys' no-credit mechanism classes, versioned |
 | `onsides_key.json` | the label key's every setting, versioned and fixed before it first graded |
 | `evaluate.mjs` | the grade, the worst-ranked molecules, and the per-class breakdown |
-| `sweep.mjs` | one constant at a time over a grid, each point paired against the current setting with both intervals, MRR over classes and Holm across the run (§19); `--movers`, `--key a,b`, `--skip-listed` |
+| `sweep.mjs` | one constant at a time over a grid, each point paired against the current setting with both intervals, nDCG@10 over classes and Holm across the run (§20); `--movers`, `--key a,b`, `--skip-listed` |
 | `paired.mjs` | the paired statistics `sweep.mjs`, `power.mjs` and `decide.mjs` share |
 
 The method, why the answer key is generated rather than written, and what the
@@ -38,7 +38,12 @@ Three things about it are load-bearing and easy to undo by accident:
 
 - **It calls `sharedTargets` in the page**, through the same vm sandbox the
   viewer tests use. Reimplementing the score here would mean grading a copy.
-- **The answer key is ATC level 4**, read from `molecules.atc_level5`. The
+- **Adoption uses graded nDCG@10.** The paired sweep defaults to MeSH.
+  A custom sweep tests the keys named in `--key` together. Only
+  `../answer_keys/decide.mjs` applies the five-key rule. The two ATC
+  benchmarks are available for diagnostics and excluded from that rule.
+  MRR remains available for comparison.
+- **The historical benchmark is ATC level 4**, read from `molecules.atc_level5`. The
   `X` classes are dropped: `N06AX` is "other antidepressants", a group defined
   by *not* sharing a mechanism, so grading against it awards a point for a
   wrong answer.

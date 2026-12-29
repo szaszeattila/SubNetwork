@@ -81,11 +81,11 @@ These five are the measurements behind
 checks the keys against the literature on reference standards.
 
 `power.mjs` grades the six settings of docs/SIMILARITY-HARNESS.md §15 under
-seven keys and compares each question's reciprocal rank before and after: a
-paired bootstrap interval (over questions, and for the class keys over whole
-classes), a sign-flip randomisation test with Holm's correction across every
-cell, and the smallest change each key could detect. The bootstraps are
-seeded, so a rerun prints the same figures.
+the five adoption keys and compares each question's graded nDCG@10 before
+and after. It reports paired bootstrap intervals over questions and over
+whole classes, a sign-flip test with Holm correction across all 30 cells,
+and the smallest change each key could detect. The bootstraps are seeded.
+For the original seven-key MRR analysis, use the version at `5eb6b13`.
 
 `label_reliability.mjs` runs `label_halves.py`, which rebuilds every label
 profile under the key's own rules twice, from the US labels and from the UK,
@@ -129,16 +129,18 @@ node analysis/answer_keys/degree_baseline.mjs                # each key's grade 
 `metric_power.mjs` is docs/ANSWER-KEYS-REDESIGN.md §4: for each key and
 setting, the paired t statistic under four per-question metrics over the same
 questions, to show how much of a key's bluntness is first-hit reciprocal
-rank's. It prints no verdict; `decide.mjs` still grades by MRR.
+rank's. That exploratory comparison uses binary gains. The adopted rule
+uses the harness's graded nDCG@10, including half credit where defined.
 
-These are step 1 of the review's §7 (docs/SIMILARITY-HARNESS.md §19).
-`resolution.mjs` is `power.mjs`'s last table without the bootstraps, and is
-what Status quotes beside each grade. `adoption_rule.json` is the rule a
-scoring constant changes under, versioned like a key: detected (a sign-flip
-test surviving Holm across every cell the run grades, with a positive MRR
-change) under keys of two provenances, one of them reading no curation, and
-then confirmed once on the pairwise key, whose negatives, opposites and
-ordering must be no worse. `decide.mjs` applies it to each `constant=value`
+Rule v1.1.0 (docs/SIMILARITY-HARNESS.md §20) keeps both ATC keys for
+reporting and excludes them from the adoption count and Holm correction.
+`resolution.mjs` estimates detectable nDCG@10 changes for all seven keys.
+Its JSON also includes the earlier MRR measure as `mrr_detectable`.
+
+`adoption_rule.json` requires a positive mean nDCG@10 change surviving
+Holm correction under an OnSIDES key and at least one of MeSH, EPC or PE.
+The held-out pairwise key then checks negatives, opposites and ordering
+once. All three must be no worse. `decide.mjs` applies it to each `constant=value`
 candidate named, and reads `pairs.json` only under `--confirm`, for one
 candidate that has already qualified. Name every candidate considered in one
 run: the Holm family is the cells that run grades. The statistics are shared

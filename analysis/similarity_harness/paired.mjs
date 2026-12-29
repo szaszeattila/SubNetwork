@@ -6,9 +6,9 @@
 // +0.004 as findings. A sign is a finding only when the change is larger than
 // the key's own sampling noise, which is measured the way information
 // retrieval compares two systems over one question set (Smucker, Allan &
-// Carterette 2007): per question, the reciprocal rank before and after, then
+// Carterette 2007): per question, nDCG@10 before and after, then
 //
-// - a paired bootstrap over questions for a 95% interval on the MRR change;
+// - a paired bootstrap over questions for a 95% interval on the nDCG@10 change;
 // - for a class key, the same bootstrap resampling whole classes, since a
 //   constant moves a class's members together (each question sits in its
 //   first class with a classmate, `firstClass`; the label key has no classes);
@@ -93,12 +93,15 @@ export function firstClass(key, id) {
   return cs.length ? cs[0] : null;
 }
 
-/** Each scoreable question's reciprocal rank, from a `grade()` result. */
+// Descriptive only. Kept for reporting the original MRR resolution.
 export const reciprocalRanks = (g) => new Map([...g.ranks].map(([id, r]) => [id, 1 / r.rank]));
+
+/** Each scoreable question's unfiltered nDCG, from a `grade()` result. */
+export const ndcgScores = (g) => new Map([...g.ranks].map(([id, r]) => [id, r.ndcg]));
 
 /**
  * One cell: setting `after` against `base` under one key, both maps of
- * question -> reciprocal rank. `pairedDeltas` throws when the scoreable set
+ * question -> nDCG. `pairedDeltas` throws when the scoreable set
  * moved, since the deltas would then not be paired.
  */
 export function pairedDeltas(base, after, label = "") {
@@ -127,6 +130,18 @@ export function pairedCell(base, after, key, { B = 10000, seed = 7, label = "" }
     n: deltas.length, delta: mean(deltas), ci, ciClass, sd: sd(deltas),
     up: deltas.filter((d) => d > 0).length, down: deltas.filter((d) => d < 0).length,
     p: signFlip(deltas, rand, B),
+  };
+}
+
+// All paired reports use exactly the nDCG values shown by grade(). MRR is
+// descriptive only and never adds a hypothesis to the Holm family.
+export function compareGrades(base, after, key, options) {
+  return {
+    ...pairedCell(ndcgScores(base), ndcgScores(after), key, options),
+    ndcg: [base.ndcg, after.ndcg],
+    class_ndcg: [base.classNdcg, after.classNdcg],
+    mrr: [base.mrr, after.mrr],
+    class_mrr: [base.classMrr, after.classMrr],
   };
 }
 

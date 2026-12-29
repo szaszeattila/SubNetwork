@@ -1,5 +1,9 @@
 # The similarity harness, explained from scratch
 
+**Current adoption rule** — see [§20](#20-graded-ndcg10-and-five-adoption-keys-2026-12-29)
+for graded nDCG@10 and the five voting keys. The earlier sections record the
+instruments and decisions in use at the time.
+
 A proposal for finding 2 of the 2026-09-17 review: *the deliverable rests on six
 unvalidated constants*. Written plainly, because the method is simple and the
 first explanation of it was not.
@@ -1097,3 +1101,45 @@ The rule as written lets a change qualify while a third key detects it as a
 worsening; `decide.mjs` prints that case and does not refuse it. Whether
 v1.1.0 should is open.
 
+
+## 20. Graded nDCG@10 and five adoption keys (2026-12-29)
+
+[Rule v1.1.0](../analysis/answer_keys/adoption_rule.json) adopts two parts
+of the [redesign](ANSWER-KEYS-REDESIGN.md). This changes how we evaluate a
+proposed change. The viewer's ranking and constants stay the same.
+
+**What counts.** MeSH actions, the FDA's EPC and PE, and both OnSIDES
+readings enter the test. The two FDA keys count as one source, as do the
+two label keys. A candidate needs a significant gain under at least one
+label key and at least one MeSH or FDA key. The held-out pairwise check in
+§19 still applies once after selection. Both ATC keys remain available in
+`evaluate.mjs` and Status. Neither contributes a test or a vote in
+`decide.mjs`. The existing ATC regression floor stays in place.
+
+**Why ten.** The page presents a ranked list. The first ten positions
+capture multiple useful neighbours near the top, and the harness and
+pairwise checks already report that depth. Ten is a design choice. We
+have no measurement of how far a reader scans.
+
+**How we score a question.** Use the unfiltered list. Sum each gain divided
+by `log2(rank + 1)` for ranks 1 through 10 and divide by the best possible
+sum after sorting the entire reachable list by gain. A full match earns 1.
+The existing EPC mechanism and OnSIDES near-neighbour rules give 0.5 where
+applicable. A question still needs a reachable full match somewhere in the
+list. A full match below rank ten keeps the question eligible even when the
+top ten earn zero. Mean reciprocal rank (MRR) remains a diagnostic.
+
+**How we compare.** Average the paired nDCG@10 differences over the same
+questions on one build. Both bootstrap intervals, movement counts, the
+sign-flip test and resolution use those differences. Holm correction
+covers all candidates and all five keys together (30 tests for the six
+standard settings). Class means give each class equal weight and are
+reported separately. The historical experiment in the redesign used
+binary gains and a normal approximation. Its counts are not verdicts
+under this rule.
+
+`sweep.mjs` defaults to MeSH and can run any requested set of keys as a
+diagnostic. `power.mjs` uses the five adoption keys. `resolution.mjs`
+includes the two additional ATC benchmarks. In JSON, `metric` identifies
+the units of the paired results. The `ndcg` and `mrr` arrays in a decision
+cell give the current and candidate values in that order.
