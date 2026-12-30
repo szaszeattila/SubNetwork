@@ -19,6 +19,8 @@
 // 0% is either a ranking failure or a label that was never a fair question, and
 // the aggregate cannot tell you which -- only the name of the class can.
 
+import { readFileSync } from "node:fs";
+import { frozenKey } from "../answer_keys/freeze.mjs";
 import { loadPayload, loadViewer, loadKey, KEYS, grade, byClass, pct, METRIC,
   HarnessError, skippingListed, catalogue, describeCatalogue } from "./harness.mjs";
 
@@ -31,7 +33,10 @@ const keyName = keyArg >= 0 ? argv[keyArg + 1] : "atc";
 
 async function main() {
   const data = loadPayload();
-  const key = await loadKey(keyName, data);
+  const at = argv.indexOf("--frozen");
+  if (at >= 0 && !argv[at + 1]) throw new HarnessError("--frozen needs an OnSIDES answer file");
+  const frozen = at >= 0 ? JSON.parse(readFileSync(argv[at + 1], "utf8")) : null;
+  const key = at >= 0 ? frozenKey(data, keyName, frozen) : await loadKey(keyName, data);
   const skipListed = argv.includes("--skip-listed");
   const viewer = skipListed ? skippingListed(loadViewer(data)) : loadViewer(data);
   const started = Date.now();
@@ -47,6 +52,7 @@ async function main() {
       top1: g.top1, top5: g.top5, top10: g.top10, mrr: g.mrr, ndcg: g.ndcg,
       metric: METRIC, class_ndcg: g.classNdcg, class_mrr: g.classMrr, filtered: g.filtered,
       catalogue: catalogue(data), skip_listed: skipListed,
+      ...(frozen ? { answers_from: frozen.catalogue, rules_sha256: frozen.rules_sha256 } : {}),
       ...(key.version ? { version: key.version } : {}),
     }) + "\n");
     return;
@@ -54,6 +60,7 @@ async function main() {
 
   console.log(`Similarity ranking, graded against ${KEYS[keyName].title}` +
               (key.version ? ` (v${key.version})` : ""));
+  if (frozen) console.log(`Frozen answers from ${frozen.catalogue.built} (${frozen.source.source})`);
   console.log("=".repeat(62));
   console.log(describeCatalogue(catalogue(data), skipListed));
   console.log(key.members.size

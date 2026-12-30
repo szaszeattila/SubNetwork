@@ -20,6 +20,7 @@ import collections
 import csv
 import io
 import json
+import os
 import pathlib
 import sqlite3
 import sys
@@ -34,7 +35,10 @@ KEY = json.loads((ROOT / "analysis" / "similarity_harness" / "onsides_key.json")
 
 
 def main():
-    conn = sqlite3.connect(f"file:{ROOT / 'db' / 'cohort1.db'}?mode=ro", uri=True)
+    path = pathlib.Path(os.environ.get("SUBNETWORK_KEY_DB", ROOT / "db" / "cohort1.db"))
+    if rle.common.sha256(rle.ONSIDES_FILE) != rle.ONSIDES_SHA256:
+        raise ValueError("OnSIDES archive does not match the pinned release")
+    conn = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
     rx_of = dict(conn.execute("SELECT parent_molregno, rxcui FROM label_effect_molecules"))
     placed = {t: (e, set((s or "").split("|")) - {""}) for t, e, s in
               conn.execute("SELECT term, effect, socs FROM label_effect_terms")}
@@ -46,7 +50,10 @@ def main():
         source = {r["label_id"]: r["source"]
                   for r in csv.DictReader(io.TextIOWrapper(fh, encoding="utf-8", newline=""))}
 
-    half_of = lambda label: "us" if source[label] == "US" else "rest"
+    def half_of(label):
+        if source[label] not in {"US", "JP", "UK", "EU"}:
+            raise ValueError(f"Unexpected regulator: {source[label]}")
+        return "us" if source[label] == "US" else "rest"
     out = {"min_labels": KEY["min_labels"], "molecules": rx_of, "profiles": {}}
     for scope_name, spec in KEY["scopes"].items():
         scope = set(spec["socs"]) if spec["socs"] else None
@@ -54,7 +61,7 @@ def main():
         for ing in sorted(ingredients):
             listed = collections.defaultdict(lambda: collections.defaultdict(set))
             for term, by_label in effects.get(ing, {}).items():
-                effect, socs = placed.get(term, (term, set()))
+                effect, socs = placed[term]
                 if scope is not None and not socs & scope:
                     continue
                 for label in by_label:

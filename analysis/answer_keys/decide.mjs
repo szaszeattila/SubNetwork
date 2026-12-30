@@ -86,7 +86,9 @@ export function verdict(cells, rule) {
   if (a.one_reading_no_curation && !noCuration.length) {
     reasons.push("detected under no key that reads no curation");
   }
-  return { better, worse, provenances, noCuration, qualifies: !reasons.length, reasons };
+  // Diagnostic only. A loss under a third key is not a veto in v1.1.0.
+  const conflict = better.length > 0 && worse.length > 0;
+  return { better, worse, conflict, provenances, noCuration, qualifies: !reasons.length, reasons };
 }
 
 /**
@@ -208,6 +210,7 @@ async function main() {
     const v = verdicts[i];
     console.log(`  detected better under: ${v.better.join(", ") || "none"}` +
       (v.worse.length ? `; detected worse under: ${v.worse.join(", ")}` : ""));
+    if (v.conflict) console.log("  Review conflicting gains and losses. The current rule has no loss veto.");
     console.log(`  ${v.qualifies ? "QUALIFIES" : "does not qualify"}` +
       (v.reasons.length ? `: ${v.reasons.join("; ")}` : ` (${v.provenances.join(", ")})`));
   });

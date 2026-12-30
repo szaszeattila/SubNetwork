@@ -1,4 +1,55 @@
-# The answer-key audit
+# Answer key analysis
+
+## Five-key baseline and regulator agreement
+
+See the [roadmap](../../docs/ANSWER-KEYS-ROADMAP.md) for the questions and
+the prespecified comparison. These commands use the graph and GtoPdb payloads
+from an export. By default they read the matching cohort database, including
+its FDA and label backfills. The split by regulator also needs the pinned
+OnSIDES archive in the backfill cache.
+
+If only the export is available, use the ChEMBL 37 SQLite file described in
+[Reproducing](../../docs/REPRODUCING.md) and the project's Python environment.
+Set `CHEMBL_SQLITE_PATH` to that extracted database, then run:
+
+```bash
+python3 analysis/answer_keys/rebuild_inputs.py
+export SUBNETWORK_KEY_DB="$PWD/db/cache/answer_keys/inputs.sqlite"
+```
+
+This optional rebuild checks every parent against ChEMBL, looks up the
+other forms and reuses the FDA and label backfills. It downloads missing
+sources, caches RxNav responses and atomically replaces only the analysis
+database on success. The harness verifies the export date, release and
+all parent identifiers on read. RxNav and the UNII download can change
+over time. Compare the source versions and hashes before attributing a
+difference to the ranking. Unset `SUBNETWORK_KEY_DB` to use the cohort again.
+
+```bash
+ref=analysis/answer_keys/runs/2026-12-30/onsides.json
+node analysis/answer_keys/freeze.mjs --check "$ref"
+node analysis/answer_keys/baseline.mjs --frozen "$ref" > baseline.json
+node analysis/answer_keys/label_reliability.mjs --json > reliability.json
+```
+
+To create a new reference, run `freeze.mjs --write NEW_FILE`. It refuses
+to overwrite an existing file. Each scope records full and half-credit
+RxNorm neighbours with ties. The molecule mapping uses ChEMBL identifiers.
+The snapshot excludes label text, effect profiles and the ADReCS hierarchy.
+`--check` reports changes to the specification, mapping and answers. The
+[standalone evaluator](../similarity_harness/README.md) can grade a frozen
+scope with just the two viewer payloads.
+
+`baseline.mjs` reports both live and frozen OnSIDES scores. All paired
+comparisons use the frozen answers. Each cell includes the current rule's
+test, a second test that flips whole classes or ingredients together,
+and the range of mean changes after removing one group at a time.
+`omitted_groups` names a group for each endpoint in that order.
+`verdicts` flags significant gains alongside losses. The grouped test and
+conflict flag have no effect on adoption. No command above reads the
+held-out pairs or changes a ranking constant.
+
+## Historical ATC audit
 
 Read-only. Asks what the ATC answer key in
 [../similarity_harness/](../similarity_harness/README.md) calls a top-1 miss,
@@ -89,10 +140,10 @@ For the original seven-key MRR analysis, use the version at `5eb6b13`.
 
 `label_reliability.mjs` runs `label_halves.py`, which rebuilds every label
 profile under the key's own rules twice, from the US labels and from the UK,
-EU and Japanese ones, out of the cached OnSIDES zip. It reports how many
-nearest neighbours the halves share, and how one half's similarity list and
-the target ranking each grade against the other half: the key's noise
-ceiling.
+EU and Japanese ones, out of the cached OnSIDES zip. It reports agreement above chance
+on common ingredients in both scopes. For nDCG@10 it compares each
+half’s ranking with the target ranking on the same reachable candidates,
+using the other half as judge. The two sources can differ systematically.
 
 `confounding.mjs` reads approved indications (phase 4, by MeSH id) from ChEMBL
 37 at `$CHEMBL_SQLITE_PATH`, read-only. It reports how often each key's

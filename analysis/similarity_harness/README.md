@@ -17,6 +17,18 @@ node analysis/similarity_harness/sweep.mjs               # every constant, MeSH 
 node analysis/similarity_harness/sweep.mjs evidence_curated --movers
 ```
 
+With a [frozen OnSIDES reference](../answer_keys/README.md), either
+label scope can also be evaluated without a database. The ranking may
+change, but the reference keeps its original ingredient neighbours.
+Only molecules in the reference mapping can earn credit. The ChEMBL
+release must match.
+
+```bash
+ref=analysis/answer_keys/runs/2026-12-30/onsides.json
+node analysis/similarity_harness/evaluate.mjs --key onsides --frozen "$ref"
+node analysis/similarity_harness/evaluate.mjs --key onsides-all --frozen "$ref"
+```
+
 Both need `viz/graph.data.js` and `viz/gtopdb.data.js`, which are generated and
 gitignored. Without them they report a missing payload and exit 2, rather than
 grading nothing and printing a number.

@@ -334,6 +334,9 @@ export function meshActionSet(data, { minDepth = 5 } = {}) {
 // ------------------------------------------------ keys read from the database
 
 export const DATABASE = join(ROOT, "db", "cohort1.db");
+// An explicit, analysis-only alternative for an export whose original DB is
+// unavailable. Only the FDA and OnSIDES readers may use this cache.
+export const KEY_DATABASE = process.env.SUBNETWORK_KEY_DB || DATABASE;
 export const ATC_REPAIRED = join(ROOT, "analysis", "similarity_harness", "atc_repaired.json");
 
 /**
@@ -356,6 +359,27 @@ async function openDatabase(data, path) {
   const db = new DatabaseSync(path, { readOnly: true });
   const built = db.prepare("SELECT value FROM build_manifest WHERE key = 'built_at'").get();
   const want = data.meta && data.meta.built_at;
+  if (!built && path !== DATABASE) {
+    const marker = db.prepare("SELECT value FROM build_manifest WHERE key='answer_key_inputs'").get();
+    if (marker) {
+      try {
+        const source = JSON.parse(marker.value).graph;
+        const fields = data.fields.molecules;
+        const rows = db.prepare("SELECT parent_molregno, chembl_id, inchikey FROM molecules").all();
+        const ids = new Map(rows.map((r) => [r.parent_molregno, r]));
+        if (!want || source.built !== want || source.release !== data.meta.chembl_release ||
+            ids.size !== data.molecules.length || !data.molecules.every((m) => {
+              const r = ids.get(m[fields.indexOf("id")]);
+              return r && r.chembl_id === m[fields.indexOf("chembl_id")] &&
+                r.inchikey === m[fields.indexOf("inchikey")];
+            })) throw new HarnessError("Rebuilt answer key inputs do not match this export.");
+        return db;
+      } catch (err) {
+        db.close();
+        throw err;
+      }
+    }
+  }
   if (!built || !want || built.value !== want) {
     db.close();
     throw new HarnessError(
@@ -499,7 +523,7 @@ export const FDA_KEYS = join(ROOT, "analysis", "similarity_harness", "fda_keys.j
  * classes are not limited to the nervous system. Only US-labelled drugs have
  * any, so coverage is reported as the harness always reports it, apart.
  */
-export async function fdaKey(data, which, { path = DATABASE, config = FDA_KEYS } = {}) {
+export async function fdaKey(data, which, { path = KEY_DATABASE, config = FDA_KEYS } = {}) {
   const spec = JSON.parse(readFileSync(config, "utf8"));
   const patterns = Object.keys(spec.moa_no_credit_patterns || {});
   const named = new Set(Object.keys(spec.moa_no_credit_names || {}));
@@ -591,7 +615,7 @@ export function labelProfiles(rows, labels, socsOf, scope, minLabels) {
  * { peers: Set, half: Set }), the `peers` nearest with ties at the last
  * included, then up to `halfTo`, also with ties, each above zero.
  */
-export function nearestByProfile(profiles, peers, halfTo) {
+export function nearestByProfile(profiles, peers, halfTo, rankings = null) {
   const units = [...profiles.keys()];
   const df = new Map();
   for (const set of profiles.values()) for (const e of set) df.set(e, (df.get(e) || 0) + 1);
@@ -630,6 +654,7 @@ export function nearestByProfile(profiles, peers, halfTo) {
       .map(([v, d]) => [v, nu && norm.get(v) ? d / (nu * norm.get(v)) : 0])
       .filter(([, s]) => s > 0)
       .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+    if (rankings) rankings.set(u, sims.map(([v]) => v));
     const p = cut(sims, peers);
     const h = Math.max(p, cut(sims, halfTo));
     out.set(u, { peers: new Set(sims.slice(0, p).map(([v]) => v)),
@@ -660,7 +685,7 @@ export function nearestByProfile(profiles, peers, halfTo) {
  * class boilerplate, which the IDF weight answers only in part, and a drug's
  * effects are confounded by what it is for.
  */
-export async function onsidesKey(data, which = "onsides", { path = DATABASE, config = ONSIDES_KEY } = {}) {
+export async function onsidesKey(data, which = "onsides", { path = KEY_DATABASE, config = ONSIDES_KEY } = {}) {
   const spec = JSON.parse(readFileSync(config, "utf8"));
   const scopeSpec = spec.scopes[which];
   if (!scopeSpec) throw new HarnessError(`onsides_key.json has no scope ${which}`);
@@ -687,13 +712,12 @@ export async function onsidesKey(data, which = "onsides", { path = DATABASE, con
   const names = new Map(data.molecules.map((r) => [r[idI], str(data, r[nameI])]));
 
   // Per ingredient: its label count, and the molecules the payload can rank.
-  const ingredientOf = new Map(), labels = new Map(), moleculesOf = new Map();
+  const ingredientOf = new Map(), labels = new Map(), firstOf = new Map();
   for (const m of molecules) {
     if (!names.has(m.parent_molregno)) continue;
     ingredientOf.set(m.parent_molregno, m.rxcui);
     labels.set(m.rxcui, m.n_labels);
-    if (!moleculesOf.has(m.rxcui)) moleculesOf.set(m.rxcui, []);
-    moleculesOf.get(m.rxcui).push(m.parent_molregno);
+    firstOf.set(m.rxcui, Math.min(m.parent_molregno, firstOf.get(m.rxcui) ?? Infinity));
   }
   const socsOf = new Map();
   for (const t of terms) {
@@ -702,7 +726,6 @@ export async function onsidesKey(data, which = "onsides", { path = DATABASE, con
   }
   // Rows are per molecule and identical across one ingredient's molecules, so
   // one molecule's rows stand for the ingredient.
-  const firstOf = new Map([...moleculesOf].map(([ing, ms]) => [ing, Math.min(...ms)]));
   const ingRows = rows
     .filter((r) => ingredientOf.has(r.parent_molregno) &&
                    firstOf.get(ingredientOf.get(r.parent_molregno)) === r.parent_molregno)
@@ -714,33 +737,40 @@ export async function onsidesKey(data, which = "onsides", { path = DATABASE, con
   }
   const nearest = nearestByProfile(profiles, spec.peers, spec.half_credit_to);
 
+  return ingredientKey(which, spec.version, names, ingredientOf, nearest, profiles);
+}
+
+// A live key and its frozen copy expand RxNorm answers the same way. Forms of
+// one ingredient never count as each other's answers.
+export function ingredientKey(which, version, names, ingredientOf, nearest, profiles = null) {
+  const moleculesOf = new Map();
+  for (const [m, ing] of ingredientOf) {
+    if (!moleculesOf.has(ing)) moleculesOf.set(ing, []);
+    moleculesOf.get(ing).push(m);
+  }
   const expand = (ings) => {
     const out = new Set();
-    for (const ing of ings) for (const m of moleculesOf.get(ing)) out.add(m);
+    for (const ing of ings) for (const m of moleculesOf.get(ing) || []) out.add(m);
     return out;
   };
   const peersOf = (id) => {
     const n = nearest.get(ingredientOf.get(id));
     return n ? expand(n.peers) : new Set();
   };
-  const halfOf = (id) => {
-    const n = nearest.get(ingredientOf.get(id));
-    return n ? expand(n.half) : new Set();
-  };
   const labelled = [...ingredientOf.keys()]
-    .filter((id) => profiles.has(ingredientOf.get(id)) && peersOf(id).size)
+    .filter((id) => nearest.has(ingredientOf.get(id)) && peersOf(id).size)
     .sort((a, b) => a - b);
   return {
-    name: which, version: spec.version,
+    name: which, version, nearest,
     classesOf: new Map(), members: new Map(), labelled, names,
-    profiles: new Map(labelled.map((id) => [id, profiles.get(ingredientOf.get(id))])),
+    profiles: profiles && new Map(labelled.map((id) => [id, profiles.get(ingredientOf.get(id))])),
     ingredientOf,
-    judged: (m, query) => profiles.has(ingredientOf.get(m)) &&
+    judged: (m, query) => nearest.has(ingredientOf.get(m)) &&
       (query === undefined || ingredientOf.get(m) !== ingredientOf.get(query)),
     peersOf,
     gain(query, peers, other) {
       if (peers.has(other)) return 1;
-      return halfOf(query).has(other) ? 0.5 : 0;
+      return nearest.get(ingredientOf.get(query))?.half.has(ingredientOf.get(other)) ? 0.5 : 0;
     },
   };
 }
