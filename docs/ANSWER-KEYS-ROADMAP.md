@@ -55,3 +55,36 @@ Single-class assignment misses dependencies across overlapping classes.
 Ingredient grouping handles duplicate forms but leaves dependence through
 shared neighbours. Neither test proves that all remaining groups are
 independent. Avoid choosing whichever test gives the preferred answer.
+
+## Step 5 analysis plan
+
+Keep the same five keys, frozen labels and combined ranking. Compare the
+current weights with the three previously qualifying changes, one at a
+time. These are diagnostics on a reused catalogue. Do not count either
+control toward adoption, change a weight or open the held-out pairs.
+
+1. Build two descriptive controls. Use exact MeSH overlap among ChEMBL 37
+   phase-4 indications across all forms and diseases, as in
+   `confounding.mjs`. For structure use the five nearest parent molecules
+   by Morgan fingerprint Tanimoto similarity (radius 2, 2,048 bits,
+   ties included). Use full-credit binary nDCG@10 on the displayed
+   lists. Flag a positive control gain at least as large as a positive
+   key gain on the same queries. A flag warrants inspection.
+2. Inside each key, compare reachable full-credit answers with judged
+   zero-credit alternatives by their numerical similarity scores. Give
+   ties half a win. Exclude unjudged and half-credit candidates from
+   these binary comparisons. Average comparisons within a query first.
+3. Separate shared and disjoint known indications. Unknown status never
+   counts as disjoint. Match candidates whose Tanimoto similarities to
+   the query differ by at most 0.05, separately and together with the
+   indication requirement. Repeat the joint comparison at 0.025. Compare
+   the joint result with an unrestricted comparison on the same queries
+   with both controls observed. Report coverage and paired 95% bootstrap
+   intervals by class or ingredient.
+4. Stress-test disagreements. Can a full-credit answer with a different
+   nonempty Murcko scaffold and Tanimoto at most 0.30 outrank a zero-credit
+   alternative with the same scaffold and Tanimoto at least 0.40? Also
+   compare a disjoint-use answer against a shared-use alternative. Show
+   the reverse arrangements for context. Class membership and label
+   similarity are proxies. A zero-credit candidate is not an established
+   pharmacological negative.
