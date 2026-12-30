@@ -37,7 +37,7 @@ export function baseline(g, key, B) {
 // Flipping each group sum is equivalent to flipping every question in that
 // group together. signFlip divides all permutations by the same constant.
 // Report the range of pooled effects after dropping any one group.
-export function groupedTest(before, after, key, B) {
+export function groupedTest(before, after, key, B, repeat = 0) {
   const { ids, deltas } = pairedDeltas(ndcgScores(before), ndcgScores(after));
   const byGroup = groupsOf(ids, deltas, key);
   const groups = [...byGroup.values()], names = [...byGroup.keys()];
@@ -47,6 +47,9 @@ export function groupedTest(before, after, key, B) {
     (total - t) / (ids.length - groups[i].length)) : [];
   const range = omit.length ? [Math.min(...omit), Math.max(...omit)] : null;
   return { p: signFlip(totals, mulberry32(17), B),
+    // A second seed and more draws distinguish borderline calls from stable
+    // ones. This separate family has no role in either primary verdict.
+    ...(repeat ? { repeat: { p: signFlip(totals, mulberry32(23), repeat) } } : {}),
     groups_with_change: totals.filter((t) => t !== 0).length,
     ci: bootstrap(groups, mulberry32(19), B),
     leave_one_out: range, omitted_groups: range && range.map((d) => names[omit.indexOf(d)]) };
@@ -89,7 +92,7 @@ async function main() {
     results[k] = baseline(grades[k], keys[k], B);
     if (original[k]) results[k].live_ndcg = original[k].ndcg;
   }
-  const cells = [];
+  const cells = [], repeat = 100000;
   for (const [name, value] of SETTINGS) {
     const candidate = parseCandidate(`${name}=${value}`).label;
     const viewer = memoised(loadViewer(data, patchConstant(name, value)));
@@ -97,7 +100,7 @@ async function main() {
       const after = grade(viewer, keys[k]);
       const cell = compareGrades(grades[k], after, keys[k], { B, label: candidate + " " + k });
       cells.push({ candidate, setting: name, key: k, ...cell,
-        grouped: groupedTest(grades[k], after, keys[k], B) });
+        grouped: groupedTest(grades[k], after, keys[k], B, repeat) });
     }
   }
   const small = new Set(SMALL_SETTINGS.map(([name]) => name));
@@ -106,10 +109,11 @@ async function main() {
     results[k].detectable = detectable(median(spread), grades[k].scoreable);
   }
   const verdicts = summarize(cells, rule);
+  holm(cells.map((c) => c.grouped.repeat), rule.test.alpha);
   const files = ["viz/graph.data.js", "viz/gtopdb.data.js", "viz/index.html",
     "analysis/similarity_harness/fda_keys.json", "analysis/answer_keys/adoption_rule.json"];
   console.log(JSON.stringify({ catalogue: catalogue(data), source, rule: rule.version, metric: METRIC,
-    resamples: B, alpha: rule.test.alpha, frozen_sha256: hash(path), frozen_drift: changes,
+    resamples: B, grouped_repeat_resamples: repeat, alpha: rule.test.alpha, frozen_sha256: hash(path), frozen_drift: changes,
     sha256: Object.fromEntries(files.map((f) => [f, hash(join(ROOT, f))])),
     baseline: results, verdicts, cells }, null, 2));
 }

@@ -3,7 +3,10 @@
 ## Five-key baseline and regulator agreement
 
 See the [roadmap](../../docs/ANSWER-KEYS-ROADMAP.md) for the questions and
-the prespecified comparison. These commands use the graph and GtoPdb payloads
+the prespecified comparison. The [results](../../docs/ANSWER-KEYS-BASELINE.md)
+include the source dates and limits of the rebuild.
+
+These commands use the graph and GtoPdb payloads
 from an export. By default they read the matching cohort database, including
 its FDA and label backfills. The split by regulator also needs the pinned
 OnSIDES archive in the backfill cache.
@@ -45,7 +48,9 @@ comparisons use the frozen answers. Each cell includes the current rule's
 test, a second test that flips whole classes or ingredients together,
 and the range of mean changes after removing one group at a time.
 `omitted_groups` names a group for each endpoint in that order.
-`verdicts` flags significant gains alongside losses. The grouped test and
+`verdicts` flags significant gains alongside losses.
+The separate `grouped.repeat` check repeats all 30 grouped tests with
+100,000 draws and a second seed. The grouped tests and
 conflict flag have no effect on adoption. No command above reads the
 held-out pairs or changes a ranking constant.
 

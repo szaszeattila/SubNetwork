@@ -90,7 +90,8 @@ test("group sign flips do not turn many copies of one effect into independent ev
   const ids = Array.from({ length: 50 }, (_, i) => i);
   const scores = (v) => ({ ranks: new Map(ids.map((id) => [id, { ndcg: v }])) });
   const key = { ingredientOf: new Map(ids.map((x) => [x, "one"])) };
-  const same = groupedTest(scores(0), scores(1), key, 1000);
+  const same = groupedTest(scores(0), scores(1), key, 1000, 2000);
+  assert.equal(same.repeat.p, 1);
   assert.equal(same.p, 1);
   assert.equal(same.leave_one_out, null);
   const separate = { ingredientOf: new Map(ids.map((x) => [x, x])) };

@@ -7,6 +7,11 @@ score against a drug class or a label can also come from shared use, chemical
 structure or the same curated information appearing on both sides. We need
 to measure those possibilities before changing ranking weights.
 
+**Steps 1–3 completed on December 30.** The [results and interpretation](ANSWER-KEYS-BASELINE.md)
+cover the five-key baseline, frozen OnSIDES answers, regulator comparison
+and grouped sensitivity checks. Step 4 is next. No ranking change has
+been adopted.
+
 ## Order of work
 
 | Step | Work | What would make it useful |
@@ -34,7 +39,7 @@ Keep the two scopes separate and include ties at both boundaries. Compare
 regulators on the intersection of eligible ingredients with IDF recomputed
 in that intersection. Measure neighbour overlap and ranking agreement.
 Regulator differences include reporting practices, population and coverage.
-Their agreement is a reproducibility check, not a hard ceiling.
+We use agreement to assess reproducibility. It cannot establish a ceiling.
 
 For class keys, group each question by its first eligible class in sorted
 order, following the existing class bootstrap. For labels, group by RxNorm

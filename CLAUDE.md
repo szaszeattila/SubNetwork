@@ -763,6 +763,11 @@ in MRR are 0.0175 under ATC, 0.0191 under the repaired key, 0.0096 under MeSH,
 MRR is 0.3882 under ATC, 0.4271 under the repaired key and 0.5156 under EPC.
 <!-- END GENERATED: cohort-status -->
 
+The [five-key baseline](docs/ANSWER-KEYS-BASELINE.md) uses the October
+export with FDA and label inputs rebuilt on December 30. Its grouped tests
+are diagnostic. The [roadmap](docs/ANSWER-KEYS-ROADMAP.md) records what
+remains before any change to the adoption rule.
+
 Three browser measurements sit outside the block because they were taken once,
 in Chrome, against a 4.03 MB payload: parse and index in 216 ms, selecting a
 molecule in 0.1 ms, loading an evidence shard in 10 ms. Parse and index were
