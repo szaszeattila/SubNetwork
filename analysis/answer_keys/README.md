@@ -54,6 +54,33 @@ The separate `grouped.repeat` check repeats all 30 grouped tests with
 conflict flag have no effect on adoption. No command above reads the
 held-out pairs or changes a ranking constant.
 
+## Step 4. Separate evidence sources
+
+Use the same inputs as above, including `SUBNETWORK_KEY_DB` if needed.
+
+```bash
+ref=analysis/answer_keys/runs/2026-12-30/onsides.json
+node analysis/answer_keys/evidence_split.mjs --frozen "$ref" > evidence.json
+```
+
+The [step 4 report](../../docs/ANSWER-KEYS-EVIDENCE.md) compares three
+fresh viewer instances. Each uses the full catalogue and the same answers.
+`indexes` counts visible claims and the molecules, targets and directions
+the viewer actually indexes. Under each of the five keys, `reach` lists
+ChEMBL identifiers by whether a full-credit answer survives in both
+individual sources, only one, only their combination, or none.
+`same_questions` uses the intersection of scoreable queries with each
+ranking’s own candidates. `same_candidates` also intersects each query’s
+candidate lists before grading. It omits lists with no full-credit peer
+or with nothing else. Scores retain unjudged candidates and half credit.
+
+`changes` reruns the three settings that passed the December screening
+where they can alter relative scores. For each setting, `change_vs_combined`
+compares the setting’s effect in the combined graph (before) and in the
+single-source graph (after) on exactly the same questions. The reported
+intervals resample whole classes or ingredients. They describe sensitivity
+and do not change the screening rule.
+
 ## Historical ATC audit
 
 Read-only. Asks what the ATC answer key in

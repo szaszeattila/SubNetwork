@@ -20,6 +20,7 @@
 // the aggregate cannot tell you which -- only the name of the class can.
 
 import { readFileSync } from "node:fs";
+import { evidencePayload } from "./evidence.mjs";
 import { frozenKey } from "../answer_keys/freeze.mjs";
 import { loadPayload, loadViewer, loadKey, KEYS, grade, byClass, pct, METRIC,
   HarnessError, skippingListed, catalogue, describeCatalogue } from "./harness.mjs";
@@ -38,7 +39,10 @@ async function main() {
   const frozen = at >= 0 ? JSON.parse(readFileSync(argv[at + 1], "utf8")) : null;
   const key = at >= 0 ? frozenKey(data, keyName, frozen) : await loadKey(keyName, data);
   const skipListed = argv.includes("--skip-listed");
-  const viewer = skipListed ? skippingListed(loadViewer(data)) : loadViewer(data);
+  const source = argv.indexOf("--evidence");
+  const evidence = source < 0 ? null : argv[source + 1];
+  const ranking = loadViewer(source < 0 ? data : evidencePayload(data, evidence));
+  const viewer = skipListed ? skippingListed(ranking) : ranking;
   const started = Date.now();
   const g = grade(viewer, key);
   const elapsed = Date.now() - started;
@@ -52,6 +56,7 @@ async function main() {
       top1: g.top1, top5: g.top5, top10: g.top10, mrr: g.mrr, ndcg: g.ndcg,
       metric: METRIC, class_ndcg: g.classNdcg, class_mrr: g.classMrr, filtered: g.filtered,
       catalogue: catalogue(data), skip_listed: skipListed,
+      ...(evidence ? { evidence } : {}),
       ...(frozen ? { answers_from: frozen.catalogue, rules_sha256: frozen.rules_sha256 } : {}),
       ...(key.version ? { version: key.version } : {}),
     }) + "\n");
@@ -60,6 +65,7 @@ async function main() {
 
   console.log(`Similarity ranking, graded against ${KEYS[keyName].title}` +
               (key.version ? ` (v${key.version})` : ""));
+  if (evidence) console.log(`Ranking evidence: ${evidence}`);
   if (frozen) console.log(`Frozen answers from ${frozen.catalogue.built} (${frozen.source.source})`);
   console.log("=".repeat(62));
   console.log(describeCatalogue(catalogue(data), skipListed));

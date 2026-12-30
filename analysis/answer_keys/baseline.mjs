@@ -11,7 +11,7 @@ import { bootstrap, compareGrades, detectable, firstClass, holm, median, mulberr
 import { loadRule, parseCandidate, validateRule, verdict } from "./decide.mjs";
 import { drift, frozenKey, provenance, snapshot } from "./freeze.mjs";
 
-function groupsOf(ids, values, key) {
+export function groupsOf(ids, values, key) {
   const groups = new Map();
   ids.forEach((id, i) => {
     const group = key.ingredientOf ? key.ingredientOf.get(id) : firstClass(key, id);
@@ -70,6 +70,12 @@ export function summarize(cells, rule) {
 
 const hash = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
 
+export function inputHashes() {
+  const files = ["viz/graph.data.js", "viz/gtopdb.data.js", "viz/index.html",
+    "analysis/similarity_harness/fda_keys.json", "analysis/answer_keys/adoption_rule.json"];
+  return Object.fromEntries(files.map((f) => [f, hash(join(ROOT, f))]));
+}
+
 async function main() {
   const rule = loadRule(), B = rule.test.resamples;
   const problems = validateRule(rule, Object.keys(KEYS));
@@ -110,11 +116,9 @@ async function main() {
   }
   const verdicts = summarize(cells, rule);
   holm(cells.map((c) => c.grouped.repeat), rule.test.alpha);
-  const files = ["viz/graph.data.js", "viz/gtopdb.data.js", "viz/index.html",
-    "analysis/similarity_harness/fda_keys.json", "analysis/answer_keys/adoption_rule.json"];
   console.log(JSON.stringify({ catalogue: catalogue(data), source, rule: rule.version, metric: METRIC,
     resamples: B, grouped_repeat_resamples: repeat, alpha: rule.test.alpha, frozen_sha256: hash(path), frozen_drift: changes,
-    sha256: Object.fromEntries(files.map((f) => [f, hash(join(ROOT, f))])),
+    sha256: inputHashes(),
     baseline: results, verdicts, cells }, null, 2));
 }
 

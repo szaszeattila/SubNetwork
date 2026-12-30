@@ -17,6 +17,18 @@ node analysis/similarity_harness/sweep.mjs               # every constant, MeSH 
 node analysis/similarity_harness/sweep.mjs evidence_curated --movers
 ```
 
+For an individual key, `--evidence combined` uses the usual ranking.
+`--evidence measured` keeps binding and functional claims and removes
+the separate GtoPdb file, including its directions. `--evidence curated`
+keeps ChEMBL and GtoPdb curated claims. A direction by itself never adds
+a claim. For matched questions and candidates across these three runs,
+see [step 4](../answer_keys/README.md#step-4-separate-evidence-sources).
+
+```bash
+node analysis/similarity_harness/evaluate.mjs --key mesh --evidence measured
+node analysis/similarity_harness/evaluate.mjs --key mesh --evidence curated
+```
+
 With a [frozen OnSIDES reference](../answer_keys/README.md), either
 label scope can also be evaluated without a database. The ranking may
 change, but the reference keeps its original ingredient neighbours.
