@@ -17,6 +17,8 @@ class ExportIdentityTests(unittest.TestCase):
         self.addCleanup(self.chembl.close)
         self.chembl.row_factory = sqlite3.Row
         self.chembl.executescript("""
+            CREATE TABLE version(name);
+            INSERT INTO version VALUES ('Bioassay Ontology 2.0'), ('ChEMBL_37');
             CREATE TABLE molecule_dictionary(molregno,chembl_id);
             CREATE TABLE molecule_hierarchy(molregno,parent_molregno);
             CREATE TABLE compound_structures(molregno,standard_inchi_key);
@@ -29,6 +31,11 @@ class ExportIdentityTests(unittest.TestCase):
         with patch.object(inputs.selection, "_records", return_value={2: {"chembl_id": "Y"}}):
             rows = inputs.identities(self.db, self.chembl, [(1, "X", "XX"), (3, "Z", None)])
         self.assertEqual(rows, [(1, [("X", "XX"), ("Y", "YY")]), (3, [("Z", None)])])
+
+    def test_another_release_is_refused_even_if_ids_match(self):
+        self.chembl.execute("UPDATE version SET name='ChEMBL_36' WHERE name='ChEMBL_37'")
+        with self.assertRaisesRegex(ValueError, "Unexpected ChEMBL release"):
+            inputs.identities(self.db, self.chembl, [(3, "Z", None)])
 
     def test_same_molregno_with_another_structure_is_refused(self):
         with self.assertRaisesRegex(ValueError, "identity mismatch"):

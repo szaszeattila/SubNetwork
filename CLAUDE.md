@@ -709,7 +709,7 @@ MeSH structure classes, **663** link one too, in the `class_wikipedia` table:
 no article through the main article its English category declares (Xanthines
 to *Xanthine*).
 
-The pipeline suite is 662 tests and the node suites are 817 (533 cohort
+The pipeline suite is 663 tests and the node suites are 817 (533 cohort
 viewer, 222 legacy viewer, 62 similarity harness and answer keys).
 
 The similarity ranking is graded by `analysis/similarity_harness/evaluate.mjs`

@@ -40,6 +40,10 @@ console.log(JSON.stringify({graph: catalogue(data),
 
 def identities(db, chembl, parents):
     """Use only verified parent ids. Retain the standard backfill's form logic."""
+    # The version table has a row for every upstream source, in no fixed order.
+    if not chembl.execute("SELECT 1 FROM version WHERE lower(name)=?",
+                          (common.CHEMBL_RELEASE,)).fetchone():
+        raise ValueError("Unexpected ChEMBL release")
     db.executescript("""
         PRAGMA foreign_keys=ON;
         CREATE TABLE build_manifest(key TEXT PRIMARY KEY, value TEXT);
@@ -72,8 +76,6 @@ def rebuild(db, source):
         raise ValueError("Expected a dated ChEMBL 37 graph")
     chembl = common.chembl()
     try:
-        if chembl.execute("SELECT name FROM version").fetchone()[0].lower() != common.CHEMBL_RELEASE:
-            raise ValueError("Unexpected ChEMBL release")
         molecules = identities(db, chembl, source["parents"])
     finally:
         chembl.close()
