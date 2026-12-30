@@ -1,0 +1,51 @@
+# Answer key roadmap
+
+December 30, 2026 · [Current rule v1.1.0](SIMILARITY-HARNESS.md#20-graded-ndcg10-and-five-adoption-keys-2026-12-29)
+
+The ranking is intended to find shared pharmacological action. A better
+score against a drug class or a label can also come from shared use, chemical
+structure or the same curated information appearing on both sides. We need
+to measure those possibilities before changing ranking weights.
+
+## Order of work
+
+| Step | Work | What would make it useful |
+| --- | --- | --- |
+| 1 | Establish the five-key baseline | Report graded nDCG@10 and uncertainty on the same build for MeSH, EPC, PE and both OnSIDES scopes. Preserve MRR and coverage for comparison. |
+| 2 | Freeze the OnSIDES answers and measure regulator agreement | Record full and half-credit ingredient neighbours in both scopes. Separate changes in the answer set from changes in the ranking. Compare US with non-US labels on a common set of ingredients. |
+| 3 | Investigate dependence and conflicting verdicts | Compare question and cluster tests on the same 30 comparisons. Identify gains that depend on one group and candidates with significant losses elsewhere. |
+| 4 | Separate measured and curated evidence | Compare the combined ranking with measurements alone and curation alone. Remove the separate GtoPdb directions as well as curated claims in the measurements-only run. Rebuild prevalence, breadth and direction indexes. Report who is still reachable. |
+| 5 | Control for shared use and chemical structure | Compare within indication groups and match on structural similarity. Include the hard cases in both directions, such as different scaffolds with a common mechanism. Treat controls as diagnostic flags initially. |
+| 6 | Build an independent triplet benchmark | Source, independently review and adjudicate comparisons where both candidates share a target with the anchor. Cover opposites, selectivity, incidental hits, families and species. Keep the final set unseen until confirmation. |
+| 7 | Reassess PE and mandatory OnSIDES support | Quantify which decisions each changes and how repeatable the label evidence is. Retain independent confirmation if the current requirement changes. |
+| 8 | Specify adoption rule v2 | Decide the test unit, treatment of conflicting gains and losses, a smallest worthwhile change, and how to read the controls. Freeze the rule before evaluating new settings. |
+| 9 | Assess behavioural datasets | Check availability, identity, licence, replicate reliability and overlap before piloting an independent behavioural key. |
+
+## Analysis plan for steps 1–3
+
+Use the exported ranking without filtering unlabelled entries, as in
+v1.1.0. Count questions with no reachable full match separately. Compare
+the six settings already listed in `paired.mjs` on the same questions and
+use 10,000 seeded resamples. Leave the held-out pairwise key closed. The
+six settings have been explored before, so these are diagnostic reruns.
+
+For labels, freeze a dated copy of v1's pooled answers beside the live key.
+Keep the two scopes separate and include ties at both boundaries. Compare
+regulators on the intersection of eligible ingredients with IDF recomputed
+in that intersection. Measure neighbour overlap and ranking agreement.
+Regulator differences include reporting practices, population and coverage.
+Their agreement is a reproducibility check, not a hard ceiling.
+
+For class keys, group each question by its first eligible class in sorted
+order, following the existing class bootstrap. For labels, group by RxNorm
+ingredient. Flip the signs of all changes in each group together, keeping
+each question's original weight. Compare this sensitivity analysis with the
+ordinary paired test. Apply Holm separately to each complete family of 30
+tests at 5%. Report changes in qualification and significant gains alongside
+significant losses. A candidate with both merits review. These diagnostics
+do not alter the decision rule.
+
+Single-class assignment misses dependencies across overlapping classes.
+Ingredient grouping handles duplicate forms but leaves dependence through
+shared neighbours. Neither test proves that all remaining groups are
+independent. Avoid choosing whichever test gives the preferred answer.
