@@ -81,6 +81,47 @@ single-source graph (after) on exactly the same questions. The reported
 intervals resample whole classes or ingredients. They describe sensitivity
 and do not change the screening rule.
 
+## Step 5. Shared use and structure
+
+See [the report](../../docs/ANSWER-KEYS-CONTROLS.md) and the
+[analysis plan](../../docs/ANSWER-KEYS-ROADMAP.md#step-5-analysis-plan).
+Use the graph, GtoPdb export and FDA inputs from the baseline section
+above. The two JSON inputs in the dated run directory are frozen. RDKit
+is an analysis-only dependency. One way to run the comparison in a
+separate environment is
+
+```bash
+uv venv db/cache/step5-env --python 3.12
+uv pip install --python db/cache/step5-env/bin/python rdkit==2026.9.3
+out=analysis/answer_keys/runs/2026-12-30
+PATH="$PWD/db/cache/step5-env/bin:$PATH" \
+  node analysis/answer_keys/controls.mjs "$out" > controls.json
+```
+
+This runs the viewer at its current settings and once for each of the
+three changes that qualified in step 3. It uses the viewer’s full order
+for nDCG@10 and unrounded scores for pairwise comparisons. The results
+include the source versions and input hashes. Under each key,
+`original` repeats its baseline, `controls` compares gains on common
+queries, and `auc` reports the matched comparisons. Each AUC row gives
+the number of eligible queries, the number of candidate comparisons,
+the present score and paired changes. Means give each query equal
+weight. `observed_on_joint_queries` holds the joint query set fixed
+without matching the candidates. `joint_exact` and the two EPC
+`moa_*` rows are additional sensitivity checks.
+
+The indication file contains exact phase-4 MeSH IDs folded under each
+ChEMBL parent. To regenerate it, use the project Python environment and
+the pinned ChEMBL 37 database at `CHEMBL_SQLITE_PATH`. Alternatively,
+`--api` queries the public ChEMBL service for all phase-4 records and
+refuses a different release. The API was used for the December snapshot.
+The export alone is insufficient because it contains only scoped indications.
+
+```bash
+python3 analysis/answer_keys/control_inputs.py > indications.json
+cmp indications.json "$out/indications.json"
+```
+
 ## Historical ATC audit
 
 Read-only. Asks what the ATC answer key in

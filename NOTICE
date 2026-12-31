@@ -23,7 +23,12 @@ under analysis/ - stay under their sources' own terms:
   Wikidata                            CC0 1.0
   OnSIDES v3.1.1 (Tanaka et al.)     CC BY 4.0, doi:10.1016/j.medj.2025.100642
 
-The frozen answer sets in analysis/answer_keys/runs/ adapt OnSIDES
+The indications.json snapshot under analysis/answer_keys/runs/ contains
+phase-4 MeSH identifiers from ChEMBL 37 (EMBL-EBI), grouped by parent and
+restricted to the catalogue. It retains CC BY-SA 3.0
+(https://creativecommons.org/licenses/by-sa/3.0/).
+
+The frozen OnSIDES answer sets in analysis/answer_keys/runs/ adapt OnSIDES
 (https://github.com/tatonetti-lab/onsides/releases/tag/v3.1.1,
 https://creativecommons.org/licenses/by/4.0/) to ingredient neighbour
 lists in two scopes. Their molecule identifiers come from ChEMBL 37.

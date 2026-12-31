@@ -574,6 +574,9 @@ export async function fdaKey(data, which, { path = KEY_DATABASE, config = FDA_KE
     classesOf, members, labelled, names,
     labelOf: (code) => labels.get(`${source}:${code}`) || code,
     judged: (id) => classesOf.has(id) || moaOf.has(id),
+    // The structural disagreement diagnostic needs to distinguish a
+    // documented mechanism from EPC class membership alone.
+    ...(which === "epc" ? { moaOf } : {}),
     peersOf,
     ...(which === "pe" ? {} : {
       gain(query, peers, other) {
