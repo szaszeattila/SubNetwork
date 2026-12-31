@@ -92,3 +92,30 @@ control toward adoption, change a weight or open the held-out pairs.
    the reverse arrangements for context. Class membership and label
    similarity are proxies. A zero-credit candidate is not an established
    pharmacological negative.
+
+## Step 7 analysis plan
+
+Use the six previously explored settings and the December 30 inputs.
+These are sensitivity checks. Leave v1.1.0, the weights and both held-out
+benchmarks unchanged.
+
+1. Replay the step 3 question and grouped tests. Remove PE from the
+   decision, make label support optional while still requiring two
+   provenances, and combine the two changes. Also check class keys alone,
+   each label scope alone with the class keys, and requiring both scopes.
+   Count FDA once and labels once. First keep the original 30-test Holm
+   decisions fixed. Then redo Holm across all six settings and only the
+   retained keys to distinguish changes in the correction from changes in
+   the evidence required. Count the questions PE adds beyond EPC and MeSH.
+2. Rebuild the step 2 US and non-US answers on common eligible ingredients.
+   Within each scope, keep the same molecule questions with a reachable
+   full-credit answer under both sources and the frozen pooled key. Grade
+   the unfiltered lists under each of the three keys. Repeat the pooled
+   comparison on these questions to expose the effect of restricting
+   coverage. Report changes in graded nDCG@10 and paired US minus non-US
+   differences with 95% intervals resampling whole ingredients.
+3. Substitute each matched label reading for both label keys in turn.
+   Keep the three original class keys. Use a separate 30-test Holm family
+   for each source and test unit, as in step 3. Distinguish agreement in
+   direction from repeated detection in the same scope and from repeated
+   qualification. These comparisons reuse data and cannot confirm a change.
