@@ -1,6 +1,6 @@
 # Answer key roadmap
 
-December 30, 2026 · [Current rule v1.1.0](SIMILARITY-HARNESS.md#20-graded-ndcg10-and-five-adoption-keys-2026-12-29)
+December 31, 2026 · [Current rule v1.1.0](SIMILARITY-HARNESS.md#20-graded-ndcg10-and-five-adoption-keys-2026-12-29)
 
 The ranking is intended to find shared pharmacological action. A better
 score against a drug class or a label can also come from shared use, chemical
@@ -14,8 +14,15 @@ shows how much the scores and coverage depend on curation. The
 [step 5 controls](ANSWER-KEYS-CONTROLS.md) flagged shared use on all
 six OnSIDES comparisons. The [step 6 triplet benchmark](ANSWER-KEYS-TRIPLETS.md)
 is frozen with 141 independently reviewed questions across 64 anchors.
-It remains unscored. Step 7 reassesses PE and mandatory OnSIDES support.
-No ranking change has been adopted.
+It remains unscored.
+
+**[Step 7 completed on December 31](ANSWER-KEYS-REASSESSMENT.md).**
+Removing PE or making OnSIDES optional left all six screening decisions
+unchanged. No label gain passed the corrected tests on both regulator
+groups. On the matched questions, even the pooled labels showed no
+significant gain after correction. Step 8 will specify
+the rule and independent confirmation before evaluating new settings.
+The current rule and ranking remain unchanged.
 
 ## Order of work
 

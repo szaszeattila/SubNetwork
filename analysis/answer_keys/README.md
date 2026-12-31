@@ -147,6 +147,32 @@ challenge summaries. Ties count separately and fail strict ordering.
 `descriptive_p` treats the discordant items as independent and is
 descriptive only. Neither the sweep nor `decide.mjs` uses this key.
 
+## Step 7. PE and label support
+
+The [reassessment](../../docs/ANSWER-KEYS-REASSESSMENT.md) replays the
+six December settings with the original baseline and frozen answers.
+Use the same export, rebuilt inputs, Python environment and pinned
+OnSIDES archive as in the baseline section.
+
+```bash
+export SUBNETWORK_KEY_DB="$PWD/db/cache/answer_keys/inputs.sqlite"
+node analysis/answer_keys/reassess.mjs > reassessment.json
+cmp reassessment.json analysis/answer_keys/runs/2026-12-31/reassessment.json
+```
+
+The script checks the original hashes, manifest, ingredient mapping, five
+baseline grades and twelve full-sample label changes. It reads the class
+tests from the December 30 baseline. In `replay`, `fixed` keeps the 30
+original Holm decisions and `refit` corrects only retained tests.
+`changed_holm` lists retained cells whose significance changed.
+`ordinary` tests questions, `grouped` tests classes or ingredients and
+`repeat` uses the second seed with 100,000 grouped draws.
+
+In `comparisons`, `pooled`, `us` and `rest` (UK, EU and Japan) grade the
+same questions per scope. The US minus non-US interval resamples paired
+ingredient groups. In `substitution` each reading replaces both label
+columns in a fresh 30-test family. Neither confirmation key is graded.
+
 ## Historical ATC audit
 
 Read-only. Asks what the ATC answer key in

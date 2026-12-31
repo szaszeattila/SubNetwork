@@ -46,7 +46,7 @@ function summarize(rows, fields) {
   return Object.fromEntries(fields.map((k) => [k, rows.length ? mean(rows.map((r) => r[k])) : null]));
 }
 
-export function measure(profiles, ingredientOf, viewer) {
+export function splitAnswers(profiles, ingredientOf) {
   const question = new Map();
   for (const [m, rx] of ingredientOf) {
     if (!question.has(rx) || m < question.get(rx)) question.set(rx, m);
@@ -54,15 +54,20 @@ export function measure(profiles, ingredientOf, viewer) {
   const eligible = (h) => Object.keys(profiles[h])
     .filter((rx) => question.has(rx) && profiles[h][rx].length >= spec.min_effects);
   const us = eligible("us"), rest = new Set(eligible("rest"));
-  const common = us.filter((rx) => rest.has(rx)).sort(), candidates = new Set(common);
+  const common = us.filter((rx) => rest.has(rx)).sort();
   if (common.length < 2) throw new Error("Too few ingredients with both sources");
-  const nearest = {}, rankings = {}, targets = new Map();
+  const nearest = {}, rankings = {};
   for (const h of ["us", "rest"]) {
     const subset = new Map(common.map((rx) => [rx, new Set(profiles[h][rx])]));
     rankings[h] = new Map();
     nearest[h] = nearestByProfile(subset, spec.peers, spec.half_credit_to, rankings[h]);
   }
-  const pairs = [];
+  return { us: us.length, rest: rest.size, question, common, nearest, rankings };
+}
+
+export function measure(profiles, ingredientOf, viewer) {
+  const { us, rest, question, common, nearest, rankings } = splitAnswers(profiles, ingredientOf);
+  const candidates = new Set(common), targets = new Map(), pairs = [];
   for (const rx of common) {
     const match = overlap(nearest.us.get(rx).peers, nearest.rest.get(rx).peers, common.length);
     if (match) pairs.push(match);
@@ -82,18 +87,22 @@ export function measure(profiles, ingredientOf, viewer) {
       ...summarize(rows, ["target_rr", "label_rr", "target_top1", "label_top1"]),
       matched_n: matched.length, ...summarize(matched, ["target_ndcg", "label_ndcg"]) };
   }
-  return { us: us.length, rest: rest.size, common: common.length, comparable: pairs.length,
+  return { us, rest, common: common.length, comparable: pairs.length,
     ...summarize(pairs, ["overlap", "chance", "jaccard"]),
     overlap_ci: pairs.length ? bootstrap(pairs.map((r) => [r.overlap]), mulberry32(7), 10000) : null,
     directions };
+}
+
+export function labelHalves() {
+  return JSON.parse(execFileSync("python3",
+    [join(ROOT, "analysis", "answer_keys", "label_halves.py")], { maxBuffer: 1 << 28 }));
 }
 
 async function main() {
   const data = loadPayload(), viewer = memoised(loadViewer(data));
   // This validates the database against the graph before reading any source split.
   const { ingredientOf } = await loadKey("onsides", data);
-  const halves = JSON.parse(execFileSync("python3",
-    [join(ROOT, "analysis", "answer_keys", "label_halves.py")], { maxBuffer: 1 << 28 }));
+  const halves = labelHalves();
   const report = { catalogue: catalogue(data), source: await provenance(), metric: METRIC,
     version: spec.version, scopes: {} };
   for (const scope of Object.keys(spec.scopes)) {

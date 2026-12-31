@@ -39,6 +39,10 @@ export function baseline(g, key, B) {
 // Report the range of pooled effects after dropping any one group.
 export function groupedTest(before, after, key, B, repeat = 0) {
   const { ids, deltas } = pairedDeltas(ndcgScores(before), ndcgScores(after));
+  return groupedDeltas(ids, deltas, key, B, repeat);
+}
+
+export function groupedDeltas(ids, deltas, key, B, repeat = 0) {
   const byGroup = groupsOf(ids, deltas, key);
   const groups = [...byGroup.values()], names = [...byGroup.keys()];
   const sum = (xs) => xs.reduce((a, b) => a + b, 0);
