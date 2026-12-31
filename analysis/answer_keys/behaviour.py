@@ -1,7 +1,9 @@
 """Step 9. Estimate repeatability within the randomized DeepFish screen.
 
 Read pinned local files only. No target scores or behavioural answers are saved.
+Use --forms for the follow-up with ChEMBL 37 form links.
 """
+import argparse
 import csv
 import hashlib
 import io
@@ -140,7 +142,7 @@ def neighbours(unit, k):
     return sim >= cutoff.min(axis=1, keepdims=True)
 
 
-def agreement(a, b, k=5, reach=None):
+def agreement(a, b, k=5, reach=None, routes=None):
     import numpy as np
 
     left, right = neighbours(a, k), neighbours(b, k)
@@ -159,13 +161,23 @@ def agreement(a, b, k=5, reach=None):
     if reach is not None:
         result["reachable"] = {name: int((reach & m).any(axis=1).sum())
                                for name, m in [("first", left), ("second", right), ("common", shared)]}
+        if routes is not None:
+            # Only group the queries. Each group still draws neighbours
+            # from the same expanded candidate population.
+            result["by_route"] = {}
+            for route in sorted(set(routes)):
+                mask = np.array(routes) == route
+                result["by_route"][route] = dict(
+                    identities=int(mask.sum()), mean_common=round(float(common[mask].mean()), 6),
+                    reachable_common=int((reach[mask] & shared[mask]).any(axis=1).sum()))
     return result
 
 
-def audit(samples, parents, motion):
+def audit(samples, parents, motion, records=None):
     import numpy as np
 
     matched = sorted(samples.keys() & parents.keys())
+    routes = [records[k]["status"] for k in matched] if records is not None else None
     targets = [set(parents[k]["targets"]) for k in matched]
     reach = np.array([[bool(a & b) for b in targets] for a in targets])
     np.fill_diagonal(reach, False)
@@ -180,7 +192,8 @@ def audit(samples, parents, motion):
         result[name] = {}
         for group, keys, visible in [("screen", sorted(samples), None), ("catalogue", matched, reach)]:
             a, b, minimum = profiles(samples, keys, motion, first)
-            result[name][group] = dict(min_wells_per_half=minimum, **agreement(a, b, reach=visible))
+            stats = agreement(a, b, reach=visible, routes=routes if group == "catalogue" else None)
+            result[name][group] = dict(min_wells_per_half=minimum, **stats)
     return result
 
 
@@ -188,6 +201,10 @@ def main():
     import numpy as np
     import rdkit
 
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--forms", action="store_true",
+                        help="Include verified forms and write the local identity audit")
+    args = parser.parse_args()
     ref = json.loads((HERE / "runs/2026-12-30/controls.json").read_text())
     for file in ("viz/graph.data.js", "viz/gtopdb.data.js", "viz/index.html",
                  "analysis/similarity_harness/fda_keys.json"):
@@ -200,19 +217,33 @@ def main():
         raise ValueError("Expected the step 5 catalogue")
     with zipfile.ZipFile(CACHE / LIBRARY) as archive:
         raw = archive.read("Supplementary Data 1/NT650_Smiles.csv")
-    library = structures(csv.DictReader(io.StringIO(raw.decode("utf-8"))))
+    compounds = list(csv.DictReader(io.StringIO(raw.decode("utf-8"))))
+    library = structures(compounds)
     with (CACHE / WELLS).open(encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
     samples = layout(rows, library)
     used = Counter(r["platewell"] for r in rows if r["platewell"] not in CONTROLS)
-    parents = unique_parents(graph["parents"])
+    direct = unique_parents(graph["parents"])
+    parents, records = direct, None
+    if args.forms:
+        from behaviour_forms import match
+        parents, summary, records = match(ROOT, graph, samples, compounds, library, direct)
     result = dict(catalogue=graph["catalogue"], sha256=PINNED, rdkit=rdkit.__version__,
-                  numpy=np.__version__, unique_parent_keys=len(parents),
+                  numpy=np.__version__, unique_parent_keys=len(direct),
                   library_rows=len(library), observed_codes=len(used), wells=len(rows),
                   treatment_wells=sum(used.values()), runs=len({r["run"] for r in rows}),
                   wells_per_code=dict(sorted(Counter(used.values()).items())),
                   distinct_structures=len(samples),
-                  **audit(samples, parents, binned_motion(CACHE / MOTION, len(rows))))
+                  **audit(samples, parents, binned_motion(CACHE / MOTION, len(rows)), records))
+    if args.forms:
+        result["form_matching"] = summary
+        # One record per tested structure, including unresolved cases. Keep
+        # identifiers local, separate from the published aggregate counts.
+        for code in sorted(used):
+            records[library[code]].setdefault("platewells", []).append(code)
+        for key, record in records.items():
+            record["wells"] = len(samples[key])
+        (CACHE / "form_matches.json").write_text(json.dumps(records, indent=2) + "\n")
     print(json.dumps(result, indent=2))
 
 

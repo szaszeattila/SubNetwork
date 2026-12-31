@@ -16,11 +16,11 @@ for (const name of ["mesh", "epc", "pe", "onsides", "onsides-all"]) {
   const key = name.startsWith("onsides") ? frozenKey(data, name, frozen) : await loadKey(name, data);
   questions[name] = new Set(key.labelled);
 }
-const columns = ["id", "inchikey"].map(c => data.fields.molecules.indexOf(c));
+const columns = ["id", "chembl_id", "inchikey"].map(c => data.fields.molecules.indexOf(c));
 if (columns.includes(-1)) throw Error("Missing identity column");
 const parents = data.molecules.map(row => {
-  const [id, inchikey] = columns.map(i => row[i]);
-  return { inchikey, targets: [...viewer.targetsOf(id).keys()],
+  const [id, chembl_id, inchikey] = columns.map(i => row[i]);
+  return { chembl_id, inchikey, targets: [...viewer.targetsOf(id).keys()],
     keys: Object.keys(questions).filter(k => questions[k].has(id)) };
 });
 console.log(JSON.stringify({ catalogue: catalogue(data), parents }));

@@ -2,12 +2,12 @@
 
 December 31, 2026 · [Roadmap, step 9](ANSWER-KEYS-ROADMAP.md) · [Reproduce](../analysis/answer_keys/README.md#step-9-behavioural-datasets) · [Aggregate results](../analysis/answer_keys/runs/2026-12-31/behaviour.json)
 
-**Defer the pilot.** We could link 58 catalogue parents to repeated
-measurements in the randomized DeepFish screen. Across two halves of
-the screen, only five parents kept at least three of their five nearest
-behavioural neighbours. A second split gave two. Even allowing a single
-repeated neighbour, just 22 and 18 parents respectively could reach one
-through a shared target.
+**Defer the pilot.** [Matching the tested chemical forms](#matching-tested-forms-to-parents)
+increased coverage from 58 to **152 distinct catalogue parents**.
+In two splits of the randomized DeepFish screen, 72 and 60 parents
+had a repeated behavioural neighbour that shared a visible target.
+Only 13 and 18 kept at least three of five neighbours. The first
+analysis below preserves the original direct matches for comparison.
 
 These are checks of the proposed answers against themselves. We did
 not grade SubNetwork, change [rule v2.0.0](ANSWER-KEYS-RULE-V2.md) or
@@ -47,6 +47,8 @@ Only counts and summary statistics accompany the code. Raw files,
 structures, profiles and neighbour identities stay out of the repository.
 
 ## Which molecules overlap?
+
+The original step 9 analysis compared only the parent structures.
 
 The CSV row number indexes the motion array. Each `run` and `well_index`
 pair occurs once. Of 6,144 wells across 64 runs, 864 were water, DMSO or
@@ -101,6 +103,87 @@ half and 45 in the second. Requiring the **same** neighbour in both left
 target intersections after forming the lists, without looking at order
 in the viewer.
 
+## Matching tested forms to parents
+
+December 31, 2026 · [Reproduce the follow-up](../analysis/answer_keys/README.md#behavioural-follow-up-with-chembl-forms) · [Results](../analysis/answer_keys/runs/2026-12-31/behaviour_forms.json)
+
+### What counts as a match
+
+The [December 30 rebuild](ANSWER-KEYS-BASELINE.md#which-data-these-numbers-describe)
+recorded 1,780 additional ChEMBL forms and their parents. We joined those
+IDs to the [ChEMBL 37 chemical representations file](https://ftp.ebi.ac.uk/pub/databases/chembl/ChEMBLdb/releases/chembl_37/chembl_37_chemreps.txt.gz)
+and checked every parent against the export. A tested structure must
+match one full standard InChIKey exactly. The form then has to point
+to a catalogue parent through ChEMBL's [molecule hierarchy](https://chembl.gitbook.io/chembl-interface-documentation/frequently-asked-questions/schema-questions-and-sql-examples).
+We preserve stereochemistry and counterions in the lookup. Names do
+not participate.
+
+For example, the tested fluoxetine hydrochloride matches CHEMBL1201082,
+whose parent is fluoxetine (CHEMBL41). Diphenhydramine hydrochloride
+matches CHEMBL1620, whose parent is CHEMBL657. The experimental wells
+stay with the actual tested form. The parent supplies its targets and
+class memberships.
+
+We allowed one question per parent. A directly tested parent takes
+precedence over its other forms. Without a direct match, we require
+a single tested form. We exclude conflicting routes and never combine
+distinct salts into a single profile. Only chemical identity determines
+which structure represents each parent.
+
+### Coverage and exclusions
+
+ChEMBL provided keys for 1,753 of the 1,780 additional forms.
+Of the 647 structures tested, 517 had an exact ChEMBL 37 record.
+The remaining 130 had no exact key in the release file. No tested
+key matched multiple records.
+
+| Outcome for the tested structure | Structures |
+| --- | ---: |
+| Directly matched a catalogue parent | 58 |
+| Added a parent through a verified form | 94 |
+| Another form of a directly tested parent | 1 |
+| ChEMBL record outside the catalogue and its recorded forms | 364 |
+| No exact ChEMBL record | 130 |
+
+Aminophylline (CHEMBL1370561) mapped to the already tested theophylline
+(CHEMBL190). We kept the direct theophylline profile and excluded the ten
+aminophylline wells. The resulting 152 questions represent **1,230 wells**,
+up from 472. They cover 4.6% of the catalogue. A separate SQL join from
+all screen keys through the release IDs and cached hierarchy reproduced
+the selected IDs and well count.
+
+The preliminary estimate removed a single separate `Cl` component
+from two-component SMILES. Of its 50 proposed extra parents, **48**
+had an exact recorded form pointing to the proposed parent. We left
+out the unverified apomorphine and chlormethiazole hydrochloride
+records. The other 46 additions came from beyond that preliminary
+list. Removing fragments never qualified a structure.
+
+Of the 152 parents, 149 share a visible target with another matched
+parent and 147 have at least five reachable alternatives. MeSH includes
+134 questions, EPC 62, PE 78, nervous-system OnSIDES 54 and all-effect
+OnSIDES 67. Seventeen parents fall outside both primary question sets.
+
+### Repeatability with more candidates
+
+We kept the same wells per tested structure, split rules and Pearson
+correlations. We rebuilt each list within the expanded population.
+The full 647-structure screen results stayed identical.
+
+| Parents | Split | Mean shared out of 5 | Chance | At least 3 shared | At least 1 shared and reachable |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 58 | First five vs last five | 1.034 | 0.439 | 5 | 22 |
+| 152 | First five vs last five | 0.954 | 0.166 | 13 | 72 |
+| 58 | Odd vs even | 0.724 | 0.439 | 2 | 18 |
+| 152 | Odd vs even | 0.882 | 0.166 | 18 | 60 |
+
+The 94 newly matched parents contributed 52 and 46 questions with a
+repeated reachable neighbour. Among the original 58, those counts
+fell to 20 and 14 when the new candidates could enter their lists.
+The larger pool gives us more questions to investigate, but the
+average query still keeps fewer than one of five neighbours. This
+remains an exploratory check on the same experiment.
+
 ## What would justify another assessment?
 
 The screen shows repeatable signal above the uniform reference, but most
@@ -109,8 +192,8 @@ also measure general arousal or sedation shared by unrelated mechanisms.
 This audit assesses one simple summary of the traces. It cannot establish
 a reliability ceiling or rule out other representations.
 
-A follow-up could use a verified ChEMBL 37 form crosswalk and a separate
-randomized screen to test a fixed, vehicle-adjusted profile. Specify the
+A separate randomized screen could test a fixed, vehicle-adjusted
+profile using these verified form links. Specify the
 minimum repeatability and reachable coverage before examining those data.
 Keep any such test independent of target classes, ranking scores and the
 two confirmation sets.

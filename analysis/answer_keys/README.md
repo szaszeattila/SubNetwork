@@ -248,6 +248,42 @@ profile in the other half was a closest match, first forward and then
 in reverse. `reachable.common` requires one neighbour shared by both
 halves that also shares a target with the query.
 
+## Behavioural follow-up with ChEMBL forms
+
+Use the [step 9](#step-9-behavioural-datasets) environment, data and
+`SUBNETWORK_KEY_DB` setting above. The [follow-up](../../docs/ANSWER-KEYS-BEHAVIOUR.md#matching-tested-forms-to-parents)
+uses the ChEMBL 37 hierarchy recorded by `rebuild_inputs.py` and the
+release's chemical representations file. Only the latter is an additional
+download (about 279 MiB).
+
+```bash
+cache=db/cache/step9
+mkdir -p db/cache/chembl37
+base=https://ftp.ebi.ac.uk/pub/databases/chembl/ChEMBLdb/releases/chembl_37
+file=chembl_37_chemreps.txt.gz
+curl -fL --retry 4 -C - "$base/$file" -o "db/cache/chembl37/$file"
+"$cache/env/bin/python" -m unittest discover -s tests -p 'test_*behaviour*.py'
+"$cache/env/bin/python" analysis/answer_keys/behaviour.py --forms > "$cache/behaviour_forms.json"
+diff -u analysis/answer_keys/runs/2026-12-31/behaviour_forms.json "$cache/behaviour_forms.json"
+```
+
+`behaviour_forms.py` checks the archive SHA-256 against the published
+[checksums](https://ftp.ebi.ac.uk/pub/databases/chembl/ChEMBLdb/releases/chembl_37/checksums.txt).
+It also checks the December 30 hierarchy digest over tab-separated
+form and parent ChEMBL IDs, sorted by form ID with LF line endings.
+Each exported parent key must agree with the release, including absences.
+
+`--forms` writes a local audit to `db/cache/step9/form_matches.json`.
+Each full tested InChIKey records the source plate codes, well count,
+status, the tested ChEMBL ID when unique and its catalogue parent if
+known. `outside_catalogue` means an exact release hit with no catalogue
+link. `unmatched` means no exact release hit.
+Only `direct` and `form` enter the expanded catalogue comparison.
+`by_route` groups queries after computing neighbours in the full
+expanded pool. `chloride_check` audits the earlier estimate after
+matching and has no effect on eligibility. Omit `--forms` to reproduce
+the original direct-only results.
+
 ## Historical ATC audit
 
 Read-only. Asks what the ATC answer key in

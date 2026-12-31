@@ -34,7 +34,9 @@ unchanged.
 We deferred a behavioural pilot. Full InChIKeys linked 58 catalogue
 parents to the randomized DeepFish screen. The two splits left 22 and
 18 parents with a behavioural neighbour that both halves selected and
-the graph could reach. Rule v2.0.0 and the holdouts remain unchanged.
+the graph could reach. The [form matching follow-up](ANSWER-KEYS-BEHAVIOUR.md#matching-tested-forms-to-parents)
+expanded the comparison to 152 parents and raised those counts to
+72 and 60. Rule v2.0.0 and the holdouts remain unchanged.
 
 ## Order of work
 

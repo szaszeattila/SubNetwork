@@ -1,0 +1,148 @@
+{
+  "catalogue": {
+    "entries": 3291,
+    "built": "2026-10-16T14:54:31",
+    "release": "chembl_37"
+  },
+  "sha256": {
+    "41467_2024_54375_MOESM3_ESM.zip": "a082153f6a07150de2307ba192e348810579454257de00a03ecb3de0b6a2e75c",
+    "NT650_info.csv": "ced7afe12611adeb2b683015f8aff540d3121b14ef3be73092baf9bd9e6255bc",
+    "NT650_MI_data.npy.zip": "68fb5d35641cd3a8ee6d99a20e0c6b6e98413122f1d3f442882467097b105daa"
+  },
+  "rdkit": "2026.09.3",
+  "numpy": "2.6.0",
+  "unique_parent_keys": 2799,
+  "library_rows": 661,
+  "observed_codes": 660,
+  "wells": 6144,
+  "treatment_wells": 5280,
+  "runs": 64,
+  "wells_per_code": {
+    "5": 11,
+    "6": 43,
+    "7": 157,
+    "8": 226,
+    "9": 170,
+    "10": 53
+  },
+  "distinct_structures": 647,
+  "matched": 152,
+  "matched_wells": 1230,
+  "questions": {
+    "epc": 62,
+    "mesh": 134,
+    "onsides": 54,
+    "onsides-all": 67,
+    "pe": 78
+  },
+  "outside_both_primary": 17,
+  "with_shared_target": 149,
+  "with_five_alternatives": 147,
+  "first_five": {
+    "screen": {
+      "min_wells_per_half": 2,
+      "identities": 647,
+      "mean_common": 0.42813,
+      "chance_common": 0.0387,
+      "none": 447,
+      "majority": 19,
+      "lists_with_ties": 0,
+      "self_first": [
+        66,
+        29
+      ]
+    },
+    "catalogue": {
+      "min_wells_per_half": 2,
+      "identities": 152,
+      "mean_common": 0.953947,
+      "chance_common": 0.165563,
+      "none": 57,
+      "majority": 13,
+      "lists_with_ties": 0,
+      "self_first": [
+        31,
+        15
+      ],
+      "reachable": {
+        "first": 134,
+        "second": 140,
+        "common": 72
+      },
+      "by_route": {
+        "direct": {
+          "identities": 58,
+          "mean_common": 0.844828,
+          "reachable_common": 20
+        },
+        "form": {
+          "identities": 94,
+          "mean_common": 1.021277,
+          "reachable_common": 52
+        }
+      }
+    }
+  },
+  "odd": {
+    "screen": {
+      "min_wells_per_half": 1,
+      "identities": 647,
+      "mean_common": 0.443586,
+      "chance_common": 0.0387,
+      "none": 440,
+      "majority": 12,
+      "lists_with_ties": 0,
+      "self_first": [
+        74,
+        65
+      ]
+    },
+    "catalogue": {
+      "min_wells_per_half": 1,
+      "identities": 152,
+      "mean_common": 0.881579,
+      "chance_common": 0.165563,
+      "none": 77,
+      "majority": 18,
+      "lists_with_ties": 0,
+      "self_first": [
+        33,
+        22
+      ],
+      "reachable": {
+        "first": 137,
+        "second": 134,
+        "common": 60
+      },
+      "by_route": {
+        "direct": {
+          "identities": 58,
+          "mean_common": 0.637931,
+          "reachable_common": 14
+        },
+        "form": {
+          "identities": 94,
+          "mean_common": 1.031915,
+          "reachable_common": 46
+        }
+      }
+    }
+  },
+  "form_matching": {
+    "chemreps_sha256": "ea6181ce8dc7af41974e35b92e1febb0c9dcbe2c62f7ccc4a5d983ac19f696e7",
+    "hierarchy_sha256": "399eab75df294a2c7bfc1fe6a291f798bf2fb78c0f2d90a1dc35a49af7c0ca5d",
+    "other_forms": 1780,
+    "forms_with_key": 1753,
+    "structures_by_status": {
+      "direct": 58,
+      "form": 94,
+      "outside_catalogue": 364,
+      "parent_already_tested": 1,
+      "unmatched": 130
+    },
+    "chloride_check": {
+      "proposed_parents": 50,
+      "verified_same_form_and_parent": 48
+    }
+  }
+}
