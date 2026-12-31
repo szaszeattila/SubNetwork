@@ -1,0 +1,938 @@
+{
+  "reference_sha256": "c9c7c9ca6593ba2cb7c0e6d606e16a04ac553d2ed259071bc796eea602dd5f04",
+  "numpy": "2.6.0",
+  "torch": "2.10.0",
+  "parents": 152,
+  "wells": 1230,
+  "fit": {
+    "seeds": [
+      11,
+      29,
+      47
+    ],
+    "epochs": 25,
+    "training_structures": 447,
+    "training_wells": 3652,
+    "positives_per_epoch": 13650
+  },
+  "shuffle_seed": 452,
+  "draws": 100,
+  "fixed_wells": 28,
+  "original": {
+    "first_five": {
+      "results": {
+        "pearson": {
+          "mean_common": 0.953947,
+          "majority": 13,
+          "none": 57,
+          "reachable_common": 72,
+          "self_first": [
+            31,
+            15
+          ],
+          "tied_lists": 0
+        },
+        "vehicle": {
+          "mean_common": 0.796053,
+          "majority": 10,
+          "none": 78,
+          "reachable_common": 62,
+          "self_first": [
+            15,
+            24
+          ],
+          "tied_lists": 0
+        },
+        "log_vehicle": {
+          "mean_common": 1.006579,
+          "majority": 24,
+          "none": 79,
+          "reachable_common": 67,
+          "self_first": [
+            17,
+            34
+          ],
+          "tied_lists": 0
+        },
+        "log_distance": {
+          "mean_common": 0.927632,
+          "majority": 11,
+          "none": 63,
+          "reachable_common": 68,
+          "self_first": [
+            28,
+            23
+          ],
+          "tied_lists": 0
+        },
+        "activity": {
+          "mean_common": 0.414474,
+          "majority": 4,
+          "none": 106,
+          "reachable_common": 28,
+          "self_first": [
+            3,
+            2
+          ],
+          "tied_lists": 0
+        },
+        "ensemble": {
+          "mean_common": 0.776316,
+          "majority": 13,
+          "none": 77,
+          "reachable_common": 64,
+          "self_first": [
+            17,
+            15
+          ],
+          "tied_lists": 0
+        },
+        "seed_11": {
+          "mean_common": 0.809211,
+          "majority": 12,
+          "none": 78,
+          "reachable_common": 63,
+          "self_first": [
+            12,
+            9
+          ],
+          "tied_lists": 0
+        },
+        "seed_29": {
+          "mean_common": 0.776316,
+          "majority": 13,
+          "none": 81,
+          "reachable_common": 49,
+          "self_first": [
+            15,
+            12
+          ],
+          "tied_lists": 0
+        },
+        "seed_47": {
+          "mean_common": 0.625,
+          "majority": 6,
+          "none": 84,
+          "reachable_common": 50,
+          "self_first": [
+            17,
+            11
+          ],
+          "tied_lists": 0
+        }
+      },
+      "shuffle": {
+        "pearson": {
+          "mean_common": [
+            0.19671,
+            0.335526,
+            0.552961
+          ],
+          "majority": [
+            0.0,
+            0.0,
+            2.0
+          ],
+          "reachable_common": [
+            17.95,
+            34.0,
+            52.0
+          ]
+        },
+        "vehicle": {
+          "mean_common": [
+            0.105263,
+            0.177632,
+            0.276316
+          ],
+          "majority": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "reachable_common": [
+            9.0,
+            16.0,
+            28.1
+          ]
+        },
+        "log_vehicle": {
+          "mean_common": [
+            0.124671,
+            0.177632,
+            0.276645
+          ],
+          "majority": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "reachable_common": [
+            10.0,
+            17.0,
+            28.0
+          ]
+        },
+        "log_distance": {
+          "mean_common": [
+            0.243421,
+            0.345394,
+            0.486842
+          ],
+          "majority": [
+            0.0,
+            0.0,
+            1.05
+          ],
+          "reachable_common": [
+            23.0,
+            34.0,
+            47.05
+          ]
+        },
+        "activity": {
+          "mean_common": [
+            0.111513,
+            0.161184,
+            0.230592
+          ],
+          "majority": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "reachable_common": [
+            9.0,
+            15.0,
+            22.05
+          ]
+        },
+        "ensemble": {
+          "mean_common": [
+            0.111842,
+            0.164474,
+            0.236842
+          ],
+          "majority": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "reachable_common": [
+            9.95,
+            16.0,
+            22.05
+          ]
+        }
+      }
+    },
+    "odd": {
+      "results": {
+        "pearson": {
+          "mean_common": 0.881579,
+          "majority": 18,
+          "none": 77,
+          "reachable_common": 60,
+          "self_first": [
+            33,
+            22
+          ],
+          "tied_lists": 0
+        },
+        "vehicle": {
+          "mean_common": 0.953947,
+          "majority": 18,
+          "none": 71,
+          "reachable_common": 73,
+          "self_first": [
+            25,
+            24
+          ],
+          "tied_lists": 0
+        },
+        "log_vehicle": {
+          "mean_common": 1.144737,
+          "majority": 26,
+          "none": 67,
+          "reachable_common": 73,
+          "self_first": [
+            29,
+            29
+          ],
+          "tied_lists": 0
+        },
+        "log_distance": {
+          "mean_common": 1.190789,
+          "majority": 21,
+          "none": 50,
+          "reachable_common": 74,
+          "self_first": [
+            30,
+            34
+          ],
+          "tied_lists": 0
+        },
+        "activity": {
+          "mean_common": 0.447368,
+          "majority": 7,
+          "none": 110,
+          "reachable_common": 37,
+          "self_first": [
+            8,
+            5
+          ],
+          "tied_lists": 0
+        },
+        "ensemble": {
+          "mean_common": 0.717105,
+          "majority": 10,
+          "none": 84,
+          "reachable_common": 55,
+          "self_first": [
+            14,
+            22
+          ],
+          "tied_lists": 0
+        },
+        "seed_11": {
+          "mean_common": 0.671053,
+          "majority": 13,
+          "none": 93,
+          "reachable_common": 52,
+          "self_first": [
+            8,
+            12
+          ],
+          "tied_lists": 0
+        },
+        "seed_29": {
+          "mean_common": 0.730263,
+          "majority": 14,
+          "none": 84,
+          "reachable_common": 52,
+          "self_first": [
+            21,
+            21
+          ],
+          "tied_lists": 0
+        },
+        "seed_47": {
+          "mean_common": 0.796053,
+          "majority": 12,
+          "none": 78,
+          "reachable_common": 50,
+          "self_first": [
+            12,
+            9
+          ],
+          "tied_lists": 0
+        }
+      },
+      "shuffle": {
+        "pearson": {
+          "mean_common": [
+            0.203618,
+            0.375,
+            0.574671
+          ],
+          "majority": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "reachable_common": [
+            20.95,
+            38.0,
+            60.05
+          ]
+        },
+        "vehicle": {
+          "mean_common": [
+            0.092105,
+            0.164474,
+            0.263158
+          ],
+          "majority": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "reachable_common": [
+            8.95,
+            16.0,
+            26.0
+          ]
+        },
+        "log_vehicle": {
+          "mean_common": [
+            0.111513,
+            0.184211,
+            0.25
+          ],
+          "majority": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "reachable_common": [
+            9.0,
+            17.5,
+            26.05
+          ]
+        },
+        "log_distance": {
+          "mean_common": [
+            0.229934,
+            0.345394,
+            0.461184
+          ],
+          "majority": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "reachable_common": [
+            21.95,
+            34.0,
+            48.05
+          ]
+        },
+        "activity": {
+          "mean_common": [
+            0.105263,
+            0.167764,
+            0.217434
+          ],
+          "majority": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "reachable_common": [
+            9.95,
+            15.0,
+            21.05
+          ]
+        },
+        "ensemble": {
+          "mean_common": [
+            0.111842,
+            0.164474,
+            0.217105
+          ],
+          "majority": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "reachable_common": [
+            10.0,
+            15.0,
+            22.0
+          ]
+        }
+      }
+    }
+  },
+  "complete_splits": 124,
+  "percentiles": {
+    "pearson": {
+      "mean_common": [
+        0.816776,
+        0.940789,
+        1.046053
+      ],
+      "majority": [
+        10.0,
+        14.0,
+        18.0
+      ],
+      "none": [
+        52.0,
+        61.0,
+        75.0
+      ],
+      "reachable_common": [
+        61.15,
+        69.0,
+        78.0
+      ],
+      "tied_lists": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wins_over_pearson": {
+        "mean_common": 0,
+        "majority": 0,
+        "reachable_common": 0
+      }
+    },
+    "vehicle": {
+      "mean_common": [
+        0.770724,
+        0.875,
+        0.960526
+      ],
+      "majority": [
+        11.0,
+        16.0,
+        21.0
+      ],
+      "none": [
+        71.15,
+        78.0,
+        85.0
+      ],
+      "reachable_common": [
+        58.0,
+        65.5,
+        72.85
+      ],
+      "tied_lists": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wins_over_pearson": {
+        "mean_common": 28,
+        "majority": 80,
+        "reachable_common": 26
+      }
+    },
+    "log_vehicle": {
+      "mean_common": [
+        0.947368,
+        1.052632,
+        1.150329
+      ],
+      "majority": [
+        19.0,
+        24.0,
+        29.85
+      ],
+      "none": [
+        64.15,
+        72.0,
+        79.0
+      ],
+      "reachable_common": [
+        64.0,
+        70.0,
+        78.0
+      ],
+      "tied_lists": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wins_over_pearson": {
+        "mean_common": 112,
+        "majority": 124,
+        "reachable_common": 67
+      }
+    },
+    "log_distance": {
+      "mean_common": [
+        0.829934,
+        0.963815,
+        1.092105
+      ],
+      "majority": [
+        11.0,
+        15.0,
+        20.0
+      ],
+      "none": [
+        52.3,
+        63.0,
+        76.55
+      ],
+      "reachable_common": [
+        58.15,
+        66.5,
+        74.0
+      ],
+      "tied_lists": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wins_over_pearson": {
+        "mean_common": 67,
+        "majority": 65,
+        "reachable_common": 38
+      }
+    },
+    "activity": {
+      "mean_common": [
+        0.381579,
+        0.470394,
+        0.603289
+      ],
+      "majority": [
+        4.0,
+        6.0,
+        9.85
+      ],
+      "none": [
+        93.0,
+        104.0,
+        111.0
+      ],
+      "reachable_common": [
+        31.0,
+        37.0,
+        47.85
+      ],
+      "tied_lists": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wins_over_pearson": {
+        "mean_common": 0,
+        "majority": 0,
+        "reachable_common": 0
+      }
+    },
+    "ensemble": {
+      "mean_common": [
+        0.730263,
+        0.835526,
+        0.959539
+      ],
+      "majority": [
+        8.15,
+        12.0,
+        17.0
+      ],
+      "none": [
+        69.0,
+        77.0,
+        85.85
+      ],
+      "reachable_common": [
+        53.0,
+        60.0,
+        68.0
+      ],
+      "tied_lists": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wins_over_pearson": {
+        "mean_common": 17,
+        "majority": 26,
+        "reachable_common": 8
+      }
+    },
+    "seed_11": {
+      "mean_common": [
+        0.644737,
+        0.743421,
+        0.842105
+      ],
+      "majority": [
+        7.0,
+        11.0,
+        14.0
+      ],
+      "none": [
+        73.0,
+        82.0,
+        90.0
+      ],
+      "reachable_common": [
+        48.15,
+        55.0,
+        63.0
+      ],
+      "tied_lists": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wins_over_pearson": {
+        "mean_common": 1,
+        "majority": 15,
+        "reachable_common": 1
+      }
+    },
+    "seed_29": {
+      "mean_common": [
+        0.652303,
+        0.776316,
+        0.880592
+      ],
+      "majority": [
+        8.0,
+        10.0,
+        14.0
+      ],
+      "none": [
+        72.0,
+        82.0,
+        91.85
+      ],
+      "reachable_common": [
+        46.15,
+        55.0,
+        62.0
+      ],
+      "tied_lists": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wins_over_pearson": {
+        "mean_common": 3,
+        "majority": 10,
+        "reachable_common": 0
+      }
+    },
+    "seed_47": {
+      "mean_common": [
+        0.619408,
+        0.730263,
+        0.841118
+      ],
+      "majority": [
+        6.0,
+        9.0,
+        13.0
+      ],
+      "none": [
+        71.0,
+        82.0,
+        92.85
+      ],
+      "reachable_common": [
+        47.0,
+        56.0,
+        64.0
+      ],
+      "tied_lists": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "wins_over_pearson": {
+        "mean_common": 1,
+        "majority": 6,
+        "reachable_common": 1
+      }
+    }
+  },
+  "partial": {
+    "(1, 2, 4, 9, 10)": {
+      "parents": 150,
+      "results": {
+        "pearson": {
+          "mean_common": 0.96,
+          "majority": 11,
+          "none": 55,
+          "reachable_common": 73,
+          "self_first": [
+            18,
+            39
+          ],
+          "tied_lists": 0
+        },
+        "vehicle": {
+          "mean_common": 0.9,
+          "majority": 14,
+          "none": 68,
+          "reachable_common": 65,
+          "self_first": [
+            22,
+            22
+          ],
+          "tied_lists": 0
+        },
+        "log_vehicle": {
+          "mean_common": 1.013333,
+          "majority": 23,
+          "none": 73,
+          "reachable_common": 69,
+          "self_first": [
+            24,
+            32
+          ],
+          "tied_lists": 0
+        },
+        "log_distance": {
+          "mean_common": 1.033333,
+          "majority": 19,
+          "none": 64,
+          "reachable_common": 67,
+          "self_first": [
+            25,
+            32
+          ],
+          "tied_lists": 0
+        },
+        "activity": {
+          "mean_common": 0.486667,
+          "majority": 5,
+          "none": 100,
+          "reachable_common": 39,
+          "self_first": [
+            2,
+            6
+          ],
+          "tied_lists": 0
+        },
+        "ensemble": {
+          "mean_common": 0.86,
+          "majority": 13,
+          "none": 70,
+          "reachable_common": 62,
+          "self_first": [
+            23,
+            23
+          ],
+          "tied_lists": 0
+        },
+        "seed_11": {
+          "mean_common": 0.633333,
+          "majority": 6,
+          "none": 87,
+          "reachable_common": 51,
+          "self_first": [
+            14,
+            14
+          ],
+          "tied_lists": 0
+        },
+        "seed_29": {
+          "mean_common": 0.78,
+          "majority": 11,
+          "none": 81,
+          "reachable_common": 61,
+          "self_first": [
+            18,
+            15
+          ],
+          "tied_lists": 0
+        },
+        "seed_47": {
+          "mean_common": 0.833333,
+          "majority": 12,
+          "none": 73,
+          "reachable_common": 57,
+          "self_first": [
+            16,
+            16
+          ],
+          "tied_lists": 0
+        }
+      }
+    },
+    "(1, 3, 5, 6, 7)": {
+      "parents": 151,
+      "results": {
+        "pearson": {
+          "mean_common": 0.913907,
+          "majority": 11,
+          "none": 62,
+          "reachable_common": 75,
+          "self_first": [
+            34,
+            17
+          ],
+          "tied_lists": 0
+        },
+        "vehicle": {
+          "mean_common": 0.940397,
+          "majority": 16,
+          "none": 69,
+          "reachable_common": 74,
+          "self_first": [
+            22,
+            25
+          ],
+          "tied_lists": 0
+        },
+        "log_vehicle": {
+          "mean_common": 1.033113,
+          "majority": 22,
+          "none": 72,
+          "reachable_common": 71,
+          "self_first": [
+            23,
+            25
+          ],
+          "tied_lists": 0
+        },
+        "log_distance": {
+          "mean_common": 0.986755,
+          "majority": 16,
+          "none": 63,
+          "reachable_common": 68,
+          "self_first": [
+            25,
+            21
+          ],
+          "tied_lists": 0
+        },
+        "activity": {
+          "mean_common": 0.403974,
+          "majority": 4,
+          "none": 106,
+          "reachable_common": 33,
+          "self_first": [
+            5,
+            5
+          ],
+          "tied_lists": 0
+        },
+        "ensemble": {
+          "mean_common": 0.854305,
+          "majority": 11,
+          "none": 72,
+          "reachable_common": 62,
+          "self_first": [
+            20,
+            16
+          ],
+          "tied_lists": 0
+        },
+        "seed_11": {
+          "mean_common": 0.609272,
+          "majority": 6,
+          "none": 84,
+          "reachable_common": 57,
+          "self_first": [
+            12,
+            14
+          ],
+          "tied_lists": 0
+        },
+        "seed_29": {
+          "mean_common": 0.854305,
+          "majority": 13,
+          "none": 76,
+          "reachable_common": 57,
+          "self_first": [
+            17,
+            18
+          ],
+          "tied_lists": 0
+        },
+        "seed_47": {
+          "mean_common": 0.774834,
+          "majority": 7,
+          "none": 72,
+          "reachable_common": 65,
+          "self_first": [
+            11,
+            6
+          ],
+          "tied_lists": 0
+        }
+      }
+    }
+  }
+}

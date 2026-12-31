@@ -23,16 +23,20 @@ under analysis/ - stay under their sources' own terms:
   Wikidata                            CC0 1.0
   OnSIDES v3.1.1 (Tanaka et al.)     CC BY 4.0, doi:10.1016/j.medj.2025.100642
 
-The aggregate behaviour.json and behaviour_forms.json reports under
-analysis/answer_keys/runs/ use Deep phenotypic profiling of neuroactive
-drugs in larval zebrafish,
+The aggregate reports behaviour.json, behaviour_forms.json,
+fingerprints.json and deepfish.json under analysis/answer_keys/runs/
+use Deep phenotypic profiling of neuroactive drugs in larval zebrafish,
 University of California, San Francisco, v0.1 (doi:10.5281/zenodo.10652682)
 and Gendelev et al., Supplementary Data 1 (doi:10.1038/s41467-024-54375-y),
 CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). We binned and
 averaged motion traces, compared neighbours across replicate groups and
 counted exact structure matches to ChEMBL 37 parents. The follow-up
 also uses chemical representations and form-to-parent links from ChEMBL
-37 (EMBL-EBI, CC BY-SA 3.0). No profiles or library structures are included.
+37 (EMBL-EBI, CC BY-SA 3.0). The fingerprint comparison applies solvent
+controls, trains separate contrastive models and evaluates the released
+DeepFish Twin-NN weights and pair indices. See Gendelev et al. above and
+https://github.com/keiserlab/deepfish (keiserlab, 2024). No profiles,
+model weights, pair arrays or library structures are included.
 
 The triplets.json benchmark under analysis/answer_keys/ identifies parents
 from ChEMBL 37 (EMBL-EBI). Its structure and overlap annotations use the

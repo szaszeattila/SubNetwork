@@ -284,6 +284,51 @@ expanded pool. `chloride_check` audits the earlier estimate after
 matching and has no effect on eligibility. Omit `--forms` to reproduce
 the original direct-only results.
 
+## Behavioural fingerprints
+
+See the [comparison and decision](../../docs/BEHAVIOURAL-FINGERPRINTS.md).
+Use the environment, pinned files and `SUBNETWORK_KEY_DB` setting from
+[form matching](#behavioural-follow-up-with-chembl-forms). The main run
+trains three small networks from scratch on other compounds. It does
+not need the published weights or pair files.
+
+```bash
+py=db/cache/step9/env/bin/python
+out=analysis/answer_keys/runs/2026-12-31
+cache=db/cache/fingerprints
+mkdir -p "$cache"
+uv pip install --python "$py" torch==2.10.0
+"$py" -m unittest discover -s tests -p 'test_answer_key_fingerprints.py'
+"$py" analysis/answer_keys/fingerprints.py > "$cache/fingerprints.json"
+diff -u "$out/fingerprints.json" "$cache/fingerprints.json"
+```
+
+`original` contains both run partitions and their shuffled comparisons.
+`percentiles` and `shuffle` arrays are the 5th, 50th and 95th percentiles.
+`partial` identifies groups in the first half of each incomplete split.
+`log_vehicle` denotes Pearson correlation after log transformation and
+control subtraction. `majority` counts queries retaining at least three
+neighbours. `none` counts those retaining zero. `reachable_common` requires
+a repeated neighbour sharing a visible target. Each query draws from the
+same eligible structures in both halves. Training and shuffles are seeded
+on CPU. The committed run used Python 3.12 on Apple silicon. Floating-point
+differences between platforms may change learned models and their results.
+
+For the separate checkpoint diagnostic, download the following files from
+[the same DeepFish release](https://zenodo.org/records/10652682), about
+306 MB total. Keep the model ZIP intact. The command checks the five file
+hashes, audits the deposited pair indices against the CSV and reads only
+the saved weights. These are experimental well pairs, unrelated to the
+SubNetwork pairwise holdout.
+
+```bash
+for file in pairs_train.npy labels_train.npy pairs_test.npy labels_test.npy twin-nn-saved-model-state-dict.pt.zip; do
+  curl -fL --retry 4 -C - "https://zenodo.org/records/10652682/files/$file" -o "$cache/$file"
+done
+"$py" analysis/answer_keys/fingerprints.py --published > "$cache/deepfish.json"
+diff -u "$out/deepfish.json" "$cache/deepfish.json"
+```
+
 ## Historical ATC audit
 
 Read-only. Asks what the ATC answer key in

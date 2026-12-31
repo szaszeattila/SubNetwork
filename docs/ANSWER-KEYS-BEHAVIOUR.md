@@ -186,10 +186,16 @@ remains an exploratory check on the same experiment.
 
 ## What would justify another assessment?
 
+The [fingerprint comparison](BEHAVIOURAL-FINGERPRINTS.md) tested control
+adjustment and learned representations on these same wells. A log
+transformation followed by vehicle subtraction improved average overlap
+but increased the median number of parents with no repeated neighbours.
+It is a candidate for an independent check.
+
 The screen shows repeatable signal above the uniform reference, but most
 answers change when the wells change. A single exposure in larval fish can
 also measure general arousal or sedation shared by unrelated mechanisms.
-This audit assesses one simple summary of the traces. It cannot establish
+The original audit uses one simple summary of the traces. It cannot establish
 a reliability ceiling or rule out other representations.
 
 A separate randomized screen could test a fixed, vehicle-adjusted

@@ -1,0 +1,59 @@
+{
+  "reference_sha256": "c9c7c9ca6593ba2cb7c0e6d606e16a04ac553d2ed259071bc796eea602dd5f04",
+  "numpy": "2.6.0",
+  "torch": "2.10.0",
+  "parents": 152,
+  "wells": 1230,
+  "sha256": {
+    "twin-nn-saved-model-state-dict.pt.zip": "046d3dabf0b3244718312ca6836efcf791211672b309232526ff96057412d394",
+    "labels_test.npy": "7956e117809c6ac7de50a3f08998e6e805883d76f0d144caeb951c57fc72b37d",
+    "labels_train.npy": "1fbd241105688bd4c551b92f8cd23726b24fd14171c075093ce2fa4ce17856f7",
+    "pairs_test.npy": "ff45c90694fc5ed2eb417897cc8a89b035b4844f40b445e9f8f94d44de862ac9",
+    "pairs_train.npy": "89ceca358eba42c8d6d7af397d8045f6d038748a700f5e36f94af07bca53ee67"
+  },
+  "released_pairs": {
+    "train": {
+      "pairs": 14611,
+      "same_label": 7305,
+      "same_label_different_identity": 1302,
+      "different_label_same_identity": 12,
+      "matched_structures_indexed": 86
+    },
+    "test": {
+      "pairs": 3614,
+      "same_label": 1807,
+      "same_label_different_identity": 305,
+      "different_label_same_identity": 2,
+      "matched_structures_indexed": 49
+    },
+    "matched_in_both": 21
+  },
+  "global_range": [
+    0.0,
+    6750.0
+  ],
+  "diagnostic_only": {
+    "first_five": {
+      "mean_common": 1.309211,
+      "majority": 35,
+      "none": 57,
+      "reachable_common": 76,
+      "self_first": [
+        57,
+        47
+      ],
+      "tied_lists": 0
+    },
+    "odd": {
+      "mean_common": 1.480263,
+      "majority": 38,
+      "none": 51,
+      "reachable_common": 82,
+      "self_first": [
+        60,
+        54
+      ],
+      "tied_lists": 0
+    }
+  }
+}

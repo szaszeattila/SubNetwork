@@ -79,7 +79,7 @@ def unique_parents(parents):
     return {k: v[0] for k, v in by_key.items() if len(v) == 1}
 
 
-def binned_motion(path, n):
+def motion_blocks(path, n):
     import numpy as np
 
     # Stream plate-sized chunks instead of materialising the 5 GB array.
@@ -100,15 +100,23 @@ def binned_motion(path, n):
             shape, fortran, dtype = fmt.read_array_header_1_0(f)
             if shape != (n, 101250) or fortran or dtype != "<f8":
                 raise ValueError("Unexpected motion matrix")
-            result = np.empty((n, 810))
             for start in range(0, n, 96):
                 count = min(n - start, 96)
                 x = np.frombuffer(f.read(count * shape[1] * dtype.itemsize), dtype=dtype)
                 if not np.isfinite(x).all():
                     raise ValueError("Nonfinite motion index")
-                result[start:start+count] = x.reshape(count, 810, 125).mean(axis=2)
+                yield start, x.reshape(count, 101250)
             if f.read(1):
                 raise ValueError("Unexpected trailing data")
+
+
+def binned_motion(path, n):
+    import numpy as np
+
+    result = np.empty((n, 810))
+    for start, block in motion_blocks(path, n):
+        stop = start + len(block)
+        result[start:stop] = block.reshape(len(block), 810, 125).mean(axis=2)
     return result
 
 
@@ -197,14 +205,8 @@ def audit(samples, parents, motion, records=None):
     return result
 
 
-def main():
-    import numpy as np
-    import rdkit
-
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--forms", action="store_true",
-                        help="Include verified forms and write the local identity audit")
-    args = parser.parse_args()
+def load_inputs():
+    """Check the pinned files and preserve CSV row positions for both audits."""
     ref = json.loads((HERE / "runs/2026-12-30/controls.json").read_text())
     for file in ("viz/graph.data.js", "viz/gtopdb.data.js", "viz/index.html",
                  "analysis/similarity_harness/fda_keys.json"):
@@ -222,6 +224,18 @@ def main():
     with (CACHE / WELLS).open(encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
     samples = layout(rows, library)
+    return graph, compounds, library, rows, samples
+
+
+def main():
+    import numpy as np
+    import rdkit
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--forms", action="store_true",
+                        help="Include verified forms and write the local identity audit")
+    args = parser.parse_args()
+    graph, compounds, library, rows, samples = load_inputs()
     used = Counter(r["platewell"] for r in rows if r["platewell"] not in CONTROLS)
     direct = unique_parents(graph["parents"])
     parents, records = direct, None
