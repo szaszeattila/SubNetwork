@@ -55,6 +55,24 @@ def _fake_figures(**overrides):
         "harness_tests": 7, "node_tests": 411,
         "sim_labelled": 395, "sim_classes": 64, "sim_scoreable": 217,
         "sim_unanswerable": 178, "sim_top1": 0.359447, "sim_mrr": 0.498516,
+        "sim_filtered_top1": 0.486, "sim_filtered_mrr": 0.6097,
+        "simr_version": "1.0.0", "simr_labelled": 353, "simr_classes": 251,
+        "simr_scoreable": 259, "simr_top1": 0.363, "simr_mrr": 0.4958, "simr_ndcg": 0.385,
+        "simr_filtered_top1": 0.456, "simr_filtered_mrr": 0.5727, "simr_filtered_ndcg": 0.4671,
+        "sime_labelled": 487, "sime_classes": 123, "sime_scoreable": 455,
+        "sime_top1": 0.457, "sime_mrr": 0.5946,
+        "sime_filtered_top1": 0.64, "sime_filtered_mrr": 0.7319,
+        "simo_version": "1.0.0", "simo_labelled": 409, "simo_scoreable": 346,
+        "simo_top1": 0.145, "simo_mrr": 0.262,
+        "simo_filtered_top1": 0.28, "simo_filtered_mrr": 0.3989,
+        "simp_version": "1.0.0", "simp_pairs": 243,
+        "simp_positive_asked": 232, "simp_positive": 0.754,
+        "simp_negative_asked": 160, "simp_negative": 0.981,
+        "simp_opposite_asked": 94, "simp_opposite": 0.904, "simp_ordering": 0.96,
+        "simm_ndcg": 0.38, "simm_class_ndcg": 0.37, "simm_ndcg_resolution": 0.0044,
+        "rule_version": "1.1.0", "sim_resolution": 0.0175, "simr_resolution": 0.0191,
+        "simm_resolution": 0.0096, "sime_resolution": 0.0148, "simo_resolution": 0.0121,
+        "sim_class_mrr": 0.3882, "simr_class_mrr": 0.4271, "sime_class_mrr": 0.5156,
     }
     fig.update(overrides)
     return fig
@@ -189,6 +207,13 @@ class RenderTest(unittest.TestCase):
         text = status.render_status(_fake_figures())
         self.assertIn("**1,331 catalogue entries · 2,577 targets · "
                       "80,459 claims · 210,157 observations**", text)
+
+    def test_adoption_metric_and_historical_resolution_are_distinct(self):
+        text = " ".join(status.render_status(_fake_figures()).split())
+        self.assertIn("**nDCG@10**", text)
+        self.assertIn("smallest detectable change is **0.0044**", text)
+        self.assertIn("Both ATC keys are benchmarks only", text)
+        self.assertIn("changes in MRR are 0.0175", text)
 
     def test_every_paragraph_wraps_inside_the_documents_width(self):
         # The headline is one bold run and is deliberately not broken -- the

@@ -149,6 +149,8 @@ python3 scripts/resolve_cohort_orthologues.py   # target_orthologues by sequence
 python3 scripts/resolve_cohort_wikipedia.py    # Wikipedia links via Wikidata and infoboxes; after the MeSH classes and the orthologues
 python3 scripts/resolve_cohort_drugcentral.py   # molecule_approvals from DrugCentral's pinned dump (needs pg_restore)
 python3 scripts/resolve_cohort_fda_indications.py # molecule_us_labels from the reviewed config file, D29 (offline)
+python3 scripts/resolve_cohort_fda_classes.py   # FDA EPC/MoA/PE via RxNav, an answer key only (~50 min cold, cached)
+python3 scripts/resolve_cohort_label_effects.py # label adverse effects from OnSIDES, an answer key only; after the FDA classes (~15 s)
 
 python3 scripts/export_cohort.py           # db/cohort1.db -> viz/*.data.js + viz/evidence/
 node scripts/build_layout.mjs              # solve the opening picture -> viz/layout.data.js (~30 s, Chrome)
@@ -159,7 +161,17 @@ python3 scripts/cohort_report.py --check-status  # exit 1 if that block is stale
 
 node analysis/similarity_harness/evaluate.mjs   # grade the similarity ranking
 node analysis/similarity_harness/evaluate.mjs --key mesh   # ...against MeSH actions instead of ATC
-node analysis/similarity_harness/sweep.mjs      # what each scoring constant is worth
+node analysis/similarity_harness/evaluate.mjs --key atc-repaired   # ...every ATC level, exclusions, sibling credit
+node analysis/similarity_harness/evaluate.mjs --key epc    # ...FDA's classes (also --key pe)
+node analysis/similarity_harness/evaluate.mjs --key onsides   # ...nearest label neighbours (also onsides-all)
+node analysis/answer_keys/agreement.mjs         # how far the answer keys agree with each other
+node analysis/answer_keys/chance.mjs            # each key's grade beside a shuffle of the same lists
+node analysis/answer_keys/pairs.mjs             # the pre-registered pairwise key; held out of every sweep
+node analysis/answer_keys/power.mjs             # whether each key can see each sweep change (paired, Holm)
+node analysis/answer_keys/resolution.mjs        # the smallest change each key can detect (Status quotes it)
+node analysis/answer_keys/decide.mjs evidence_curated=1.0   # the adoption rule's verdict on a change
+node analysis/answer_keys/decide.mjs a=1 b=2 --confirm a=1  # ...then the pairwise key, once, for the chosen one
+node analysis/similarity_harness/sweep.mjs      # paired nDCG@10, MeSH by default, Holm across the run
 
 python3 -m unittest discover -s tests      # pipeline
 node --test "tests/*.test.mjs"             # viewer + harness
@@ -290,7 +302,10 @@ tests/test_cohort_*.py    offline pipeline and backfill tests; test_cohort_statu
 tests/cohort_viewer*.test.mjs  what the page claims; cohort_harness.mjs loads it
 tests/similarity_harness.test.mjs  holds the similarity grade to a floor
 tools/phone/              the phone check: Playwright, dev-only, its own package.json
-analysis/similarity_harness/  grades the ranking against ATC level-4 classes
+tests/pairs_key.test.mjs  the pairwise key's grader and shape, never its grade
+tests/adoption_rule.test.mjs  the paired statistics, the rule file and its verdict,
+                          offline on synthetic inputs
+analysis/similarity_harness/  grades rankings by nDCG@10 and reports ATC for continuity
                           (harness, evaluate, sweep). Read-only; adopts nothing.
 analysis/probe/           50 settled drug relationships put to the ranking, and
                           what went wrong where it misses. A diagnostic, never a
@@ -303,7 +318,16 @@ analysis/wiki_comparison/ a nootropics wiki's compound list placed against
                           hand. The lists themselves are kept in db/cache/,
                           never here.
 analysis/answer_keys/     what the ATC answer key calls a miss, and whether it
-                          is one (docs/SIMILARITY-LITERATURE.md). Read-only.
+                          is one (docs/SIMILARITY-LITERATURE.md), how far the
+                          keys agree with each other and with a shuffle,
+                          pairs.json, the pre-registered pairwise key, held
+                          out of every sweep, and what the keys can resolve,
+                          how reliable and how confounded they are
+                          (docs/ANSWER-KEYS-REVIEW.md); adoption_rule.json,
+                          the v1.1.0 rule reproduced by decide.mjs, and
+                          adoption_rule_v2.json with rule_v2.mjs for new
+                          comparisons (docs/ANSWER-KEYS-RULE-V2.md). Pairs
+                          and triplets are held out of sweeps. Read-only.
 analysis/cohort1/         the read-only analysis behind COHORT-REPORT.md
 analysis/mesh_route_b/    MeSH actions through the FDA UNII against the PubChem
                           route (docs/MESH-ACTIONS-ROUTE-B.md); read-only
@@ -408,12 +432,14 @@ pinned inputs, policies and backfills produced the file.
 
 **Classes — `molecule_classes` and `class_labels` — are for search and display
 only.** They are never evidence about a target and never enter the similarity
-score. Four sources, each writer replacing only its own rows:
+score. Seven sources, each writer replacing only its own rows; the last three
+are an answer key and never reach the page:
 
 - `atc` — every WHO ATC code of any form. Kept in the database, **not on the
   page** (taken off 2026-09-26: ATC files a drug by use). `molecule_atc` and
   `molecules.atc_level5` still hold only the N codes, because they are the
-  admission route's record and the harness's answer key.
+  admission route's record and the harness's headline answer key; the
+  repaired key (`--key atc-repaired`) reads every code from here instead.
 - `usan` — USAN/INN name stems (`-pramine`). Stems and sub-stems are paired
   positionally because a definition can contain the `"; "` that joins them
   (`-triptan`); ChEMBL's bare `-` means no stem.
@@ -438,6 +464,28 @@ score. Four sources, each writer replacing only its own rows:
   this; a molecule reaching two records is dropped (invariant 6). Only the
   structural branches count, and a drug whose own heading is a class for
   another entry is a member of it (ketorolac under *Indomethacin*).
+- `fda_epc`, `fda_moa`, `fda_pe` — FDA's Established Pharmacologic Class,
+  mechanism of action and physiologic effect, by identifiers alone: InChIKey
+  → FDA UNII → RxNorm ingredient → RxClass, from FDA's labels and MED-RT
+  only. **The parent's own structure decides**; a folded form is read only
+  where the parent reaches nothing, because RxNorm files some forms as
+  ingredients of their own (aminophylline, folded onto theophylline). Not in
+  `SURFACED_CLASS_SOURCES`: they exist to grade the ranking
+  (`--key epc`, `--key pe`), not to label it
+  ([DATA-QUALITY-LOG](docs/DATA-QUALITY-LOG.md), 2026-10-13).
+
+**`label_effect_molecules`, `label_effects` and `label_effect_terms`** hold the
+adverse effects drug labels list, from OnSIDES, for one purpose: the answer
+key that shares no input with the score (`--key onsides`). Never on the page,
+never evidence, never in the score. A molecule reaches its RxNorm ingredient by
+the FDA classes' route, and **only a label whose products are that one
+ingredient is read**. OnSIDES has no MedDRA hierarchy, so each term is placed
+through ADReCS's: a PT by code, an LLT by its exact name among one PT's
+synonyms, and an LLT naming several PTs **stays its own effect, never resolved
+to one**. Which effects make a profile is the key's decision, in
+`analysis/similarity_harness/onsides_key.json`, not the backfill's. Two
+molecules can share an ingredient (haloperidol and its decanoate) and then
+every row ([DATA-QUALITY-LOG](docs/DATA-QUALITY-LOG.md), 2026-10-14).
 
 **`gtopdb_interactions`** holds GtoPdb's curated **action** (D17): its `Type` and
 `Action` verbatim, and `action_type`, the ChEMBL word they map to through
@@ -509,7 +557,13 @@ sequences D20's orthologue matching aligns against, **ClinicalTrials.gov**
 trial status, and **Wikidata** a Wikipedia link per node and a molecule's MeSH
 record where FDA's route does not reach it. Both are matched on an identifier
 this database already holds — never a title search: "ATM", "APP" and "TNF" are
-English words. The cohort pipeline no longer reads **PubChem** (2026-10-13).
+English words. **FDA's pharmacologic classes**, through **NLM RxNav**
+(RxNorm and RxClass; public domain, unpinned, its version recorded), supply
+an answer key for the similarity harness and nothing the page shows; so do
+**OnSIDES** (v3.1.1, CC BY 4.0, pinned) for the effects labels list and
+**ADReCS** (v3.3, pinned, no open licence stated, read locally) for MedDRA's
+hierarchy, which OnSIDES lacks. The cohort pipeline no longer reads
+**PubChem** (2026-10-13).
 **Public compound lists** are a reason for entry and nothing else (D25–D27),
 each cited on its entries with a link to its own page and credited in About in
 the words its terms ask for ([COMPOUND-LIST-TERMS](docs/COMPOUND-LIST-TERMS.md)):
@@ -692,19 +746,69 @@ FDA drug labels stand beside ChEMBL's approvals in `molecule_us_labels` (D29):
 **263** conditions a US label names as an approved use, and 25 that ChEMBL
 calls approved by WHO class alone and the drug's US label does not list.
 
-The pipeline suite is 625 tests and the node suites are 874 (645 cohort
-viewer, 222 legacy viewer, 7 similarity harness).
+The pipeline suite is 690 tests and the node suites are 963 (645 cohort
+viewer, 222 legacy viewer, 96 similarity harness and answer keys).
 
 The similarity ranking is graded by `analysis/similarity_harness/evaluate.mjs`
-against ATC level-4 classes, which are the WHO's own grouping of drugs by how
-they work and are read from `molecules.atc_level5` rather than written here:
-**top-1 30.3% and MRR 0.4341** over 284 of 395 labelled molecules in 64
+against ATC level-4 classes, the WHO's own "chemical, pharmacological or
+therapeutic" subgroups, read from `molecules.atc_level5` rather than written
+here: **top-1 30.3% and MRR 0.4341** over 284 of 395 labelled molecules in 64
 classes. The other 111 have no same-class peer anywhere in their list, which
 is a fact about ChEMBL's coverage rather than about the ranking, and is kept
-out of the rates for that reason. It is a proxy and not ground truth — ATC
-groups partly by mechanism, so the measure flatters any weighting term that
+out of the rates for that reason. It is a proxy and not ground truth: most of
+its classes group by chemical structure, and where it does follow mechanism it
+reads the same curation the score does, so it flatters any weighting term that
 rewards curation.
+
+Two readings sit beside that figure and do not replace it. Ranked only among
+the molecules the key can judge, the same lists grade **top-1 48.2% and MRR
+0.6081**. The repaired ATC key (v1.0.0, `--key atc-repaired`) reads every ATC
+level for peers, sets aside the residual, use and non-pharmacological classes
+listed with their reasons in `analysis/similarity_harness/atc_repaired.json`,
+and gives a sibling class at level 3 half credit: over 259 of 353 questions in
+256 classes it grades top-1 33.2%, MRR 0.4640 and nDCG@10 0.3444, and filtered
+**top-1 44.8%, MRR 0.5679 and nDCG@10 0.4637**. FDA's Established
+Pharmacologic Classes, a curator apart from WHO and ChEMBL (`--key epc`,
+backfilled by `scripts/resolve_cohort_fda_classes.py`), judge 469 of 502
+US-labelled molecules in 127 classes: top-1 43.1% and MRR 0.5650, filtered
+**top-1 62.7% and MRR 0.7193**.
+
+Two more judges are built from no source the score reads. The nervous-system
+and psychiatric effects drug labels list (v1.0.0, `--key onsides`, from
+OnSIDES through `scripts/resolve_cohort_label_effects.py`) make each of 413
+molecules' five nearest label neighbours its classmates: over 350 it grades
+top-1 13.7% and MRR 0.2512, filtered **top-1 27.4% and MRR 0.3929**, low
+because label neighbours are noisy and far above a shuffle of the same lists.
+The pre-registered pairwise key (v1.0.0, held out from every sweep, `node
+analysis/answer_keys/pairs.mjs`) holds 243 sourced pairs: **69.8%** of 232
+positive directions rank within the top 10, **98.8%** of 160 known-unlike and
+**94.7%** of 94 opposite directions stay out of it, and a positive ranks above
+a negative or opposite **96.0%** of the time.
+
+Adoption rule v1.1.0 grades the first ten results with **nDCG@10**. MeSH
+scores **0.3866** across questions and 0.3734 across classes. Its estimated
+smallest detectable change is **0.0044** at 5% with 80% power. `node
+analysis/answer_keys/resolution.mjs` reports this estimate for each key. Both
+ATC keys are benchmarks only. Under `analysis/answer_keys/adoption_rule.json`,
+`node analysis/answer_keys/decide.mjs` requires a gain after Holm correction
+from an OnSIDES key and from MeSH or an FDA key, followed by one held-out
+pairwise confirmation.
+
+For comparison with earlier builds, the estimated smallest detectable changes
+in MRR are 0.0175 under ATC, 0.0191 under the repaired key, 0.0096 under MeSH,
+0.0148 under EPC and 0.0121 under the nervous-system label key. Class-averaged
+MRR is 0.3882 under ATC, 0.4271 under the repaired key and 0.5156 under EPC.
 <!-- END GENERATED: cohort-status -->
+
+The [five-key baseline](docs/ANSWER-KEYS-BASELINE.md) uses the October
+export with FDA and label inputs rebuilt on December 30. Status and
+`decide.mjs` describe v1.1.0. For new comparisons follow the frozen
+[step 8 rule v2.0.0](docs/ANSWER-KEYS-RULE-V2.md). It requires grouped
+gains on MeSH and EPC, then one pairwise and triplet confirmation.
+The [roadmap](docs/ANSWER-KEYS-ROADMAP.md) records the evidence behind it.
+The [step 9 assessment](docs/ANSWER-KEYS-BEHAVIOUR.md) deferred the
+behavioural pilot because few neighbours repeated across wells and
+shared a visible target with the query.
 
 Three browser measurements sit outside the block because they were taken once,
 in Chrome, against a 4.03 MB payload: parse and index in 216 ms, selecting a
@@ -722,7 +826,7 @@ MRR 0.5121, as before them
 ([docs/SIMILARITY-HARNESS.md](docs/SIMILARITY-HARNESS.md) §11). Listed entries
 (D25–D27) can never carry one either: with all of them skipped in each list
 the build grades 33.5% and MRR 0.4644, and that is the grade the floor test
-holds (`evaluate.mjs --skip-listed`, §13). Full build numbers, the two
+holds (`evaluate.mjs --skip-listed`, §18). Full build numbers, the two
 analysis defects the build corrects, the limitations and the rollback commands
 are in [docs/COHORT-1-IMPLEMENTATION.md](docs/COHORT-1-IMPLEMENTATION.md).
 
@@ -1214,7 +1318,12 @@ molecules) are in [docs/COHORT-2.md](docs/COHORT-2.md) and come first.
 - **Which curated actions count as opposites is chosen by argument.**
   `OPPOSED_ACTIONS` is nine hand-written pairs, eight of them never examined the
   way PARTIAL AGONIST/INVERSE AGONIST was (removed on a measurement). Each entry
-  is a pharmacological claim, not a number to sweep.
+  is a pharmacological claim, not a number to sweep. The pairwise key found
+  one it lacks: ChEMBL curates flumazenil as an ALLOSTERIC ANTAGONIST and the
+  benzodiazepines and zolpidem as POSITIVE ALLOSTERIC MODULATOR at GABA-A, a
+  pair no entry names, so flumazenil ranks 2nd to 8th in their lists; 7 of
+  the key's 9 failed opposite directions (SIMILARITY-HARNESS §16). Not
+  changed in the change that measured it.
 - **Whether ChEMBL's functional-assay direction counts toward D15 or the line
   colour is undecided** (D28; the user asked for it to be decided later). It
   is shown, and sorts and filters claims (2026-11-11), but scores and colours
@@ -1228,8 +1337,29 @@ molecules) are in [docs/COHORT-2.md](docs/COHORT-2.md) and come first.
   the setting the ranking feels most — it is why meperidine's nearest neighbour
   is amitriptyline over a hERG screen. Nothing was changed on the strength of
   it: 24 of 217 molecules get worse, and the judge flatters curation.
-  [docs/SIMILARITY-HARNESS.md](docs/SIMILARITY-HARNESS.md); FDA Established
-  Pharmacologic Class is the candidate third judge.
+  [docs/SIMILARITY-HARNESS.md](docs/SIMILARITY-HARNESS.md). Since 2026-10-14
+  a judge that shares no input with the score exists, the label key (§15),
+  and it agrees on the direction: curated-only 0.75 to 1.0 raises its MRR by
+  0.0058, beside +0.0042 under ATC. So the finding is not only the judges
+  flattering curation, though under every judge the gain is small. Under
+  every judge, too, switching D15 off is the worst single setting. Lowering
+  the replicated-only weight is the opposite case: it helps under ATC and
+  MeSH and hurts under the label key, a gain only curation sees. A
+  pre-registered pairwise key (§16) is held out of the sweeps for the check
+  after a change. **None of those small signs is yet a finding**
+  ([docs/ANSWER-KEYS-REVIEW.md](docs/ANSWER-KEYS-REVIEW.md) §2): compared
+  paired with Holm's correction, only D15 is detected under every key, and the
+  family weight under MeSH, EPC and PE but under no key that reads no curation
+  (under MeSH alone before D25–D27 changed the lists); the curated-only and
+  replicated-only changes are inside every key's noise, and the smallest
+  change any key can detect is 0.010 to 0.019 MRR. A larger catalogue does not
+  shrink that: a key gains only labelled questions, and the 841 listed entries
+  added 112 to MeSH and almost none elsewhere (§6 there). Only D15 met the
+  original MRR rule (SIMILARITY-HARNESS §19). As of 2026-12-29,
+  `adoption_rule.json` v1.1.0 uses graded nDCG@10 under MeSH, EPC, PE and
+  both OnSIDES keys. ATC remains a benchmark. A change still needs two
+  sources including a label key after Holm correction, then one held-out
+  pairwise confirmation (§20).
 - **D20 keeps rarity per record,** so a rodent record, measured on by fewer
   molecules, often stands for its protein in a pair's score. Both obvious fixes
   graded worse ([docs/COHORT-2.md](docs/COHORT-2.md), D20).

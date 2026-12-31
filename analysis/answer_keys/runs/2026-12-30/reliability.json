@@ -1,0 +1,128 @@
+{
+  "catalogue": {
+    "entries": 3291,
+    "built": "2026-10-16T14:54:31",
+    "release": "chembl_37"
+  },
+  "source": {
+    "source": "rebuilt",
+    "adrecs": "v3.3",
+    "adrecs_sha256": "142bd797d8e101bf4d3f01ea50b6afbfdc55f84a06420092d75c565fbca68215",
+    "chembl_release": "chembl_37",
+    "fda_counts": {
+      "ambiguous_several_ingredients": 2,
+      "by_form": 21,
+      "by_parent": 953,
+      "has_unii": 2534,
+      "no_fda_class": 153,
+      "no_ingredient": 1558,
+      "no_unii": 757,
+      "one_ingredient": 974,
+      "with_fda_epc": 639,
+      "with_fda_moa": 805,
+      "with_fda_pe": 749
+    },
+    "graph": {
+      "built": "2026-10-16T14:54:31",
+      "entries": 3291,
+      "release": "chembl_37"
+    },
+    "lookups_failed": 0,
+    "onsides": "v3.1.1",
+    "onsides_sha256": "7739c73336786c92e73ca383af92d3f2814caf5e94206e08475b86d5a5ec22b9",
+    "other_forms": 1780,
+    "run_date": "2026-12-30",
+    "rxnav": {
+      "apiVersion": "3.1.359",
+      "asked": "2026-12-30",
+      "version": "07-Dec-2026"
+    },
+    "rxnav_cache_sha256": {
+      "classes": "0f5fe595745e50879b90884c7b1ff0aa39adca4ef7806cc2371b748e0cdd66b7",
+      "meta": "190ff12dcfadc08ae87c48841699f1ddbeae23af3709653615518765234eabe0",
+      "to_ingredient": "6ecf5ebc456bccad6d30b365874935898bfe4c5b7b45de2a23c063cf54f336d4",
+      "tty": "7e25fb1a673d3a9e6a2fa84fbee430818499e7521226307d3849e4d834bb80b4",
+      "unii_rxcui": "cf17759ffa77130817de5e99933376d529b54270dff036cbc4f6d56a217f140a"
+    },
+    "unii_archive_sha256": "e768525350d17e0eedfa179e62563226e9da0a3d5bda006d27b7b94600a76ee9",
+    "unii_records": "UNII_Records_4Aug2026.txt"
+  },
+  "metric": "nDCG@10",
+  "version": "1.0.0",
+  "scopes": {
+    "onsides": {
+      "us": 271,
+      "rest": 294,
+      "common": 152,
+      "comparable": 152,
+      "overlap": 0.1407894736842104,
+      "chance": 0.03311258278145691,
+      "jaccard": 0.08377715121136166,
+      "overlap_ci": [
+        0.1171052631578946,
+        0.16447368421052613
+      ],
+      "directions": {
+        "us": {
+          "predictor": "rest",
+          "n": 126,
+          "target_rr": 0.45385076600994345,
+          "label_rr": 0.39805742251071613,
+          "target_top1": 0.3492063492063492,
+          "label_top1": 0.24603174603174602,
+          "matched_n": 125,
+          "target_ndcg": 0.4062821873819499,
+          "label_ndcg": 0.37505815993767283
+        },
+        "rest": {
+          "predictor": "us",
+          "n": 126,
+          "target_rr": 0.47960036998845845,
+          "label_rr": 0.34591996314510226,
+          "target_top1": 0.30952380952380953,
+          "label_top1": 0.18253968253968253,
+          "matched_n": 126,
+          "target_ndcg": 0.3972871759046283,
+          "label_ndcg": 0.36389796351348186
+        }
+      }
+    },
+    "onsides-all": {
+      "us": 524,
+      "rest": 458,
+      "common": 379,
+      "comparable": 379,
+      "overlap": 0.17044854881266516,
+      "chance": 0.013241473663637232,
+      "jaccard": 0.10887046111320527,
+      "overlap_ci": [
+        0.15039577836411633,
+        0.19102902374670205
+      ],
+      "directions": {
+        "us": {
+          "predictor": "rest",
+          "n": 319,
+          "target_rr": 0.4891854772776382,
+          "label_rr": 0.44000154625489935,
+          "target_top1": 0.3949843260188088,
+          "label_top1": 0.31347962382445144,
+          "matched_n": 319,
+          "target_ndcg": 0.40174377697684516,
+          "label_ndcg": 0.3799835763198788
+        },
+        "rest": {
+          "predictor": "us",
+          "n": 319,
+          "target_rr": 0.4123602248296774,
+          "label_rr": 0.3994593618092782,
+          "target_top1": 0.27586206896551724,
+          "label_top1": 0.25705329153605017,
+          "matched_n": 314,
+          "target_ndcg": 0.36133729966898404,
+          "label_ndcg": 0.36725667132706213
+        }
+      }
+    }
+  }
+}

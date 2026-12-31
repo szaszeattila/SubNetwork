@@ -17,12 +17,42 @@ under analysis/ - stay under their sources' own terms:
   ClinicalTrials.gov (U.S. National   NLM terms and conditions; trial status
   Library of Medicine)                only
   DailyMed and RxNav (U.S. National   NLM terms and conditions; the FDA
-  Library of Medicine)                marketing category of a cited label
+  Library of Medicine)                marketing categories, RxNorm
+                                      ingredients and pharmacologic classes
   openFDA drug labels (U.S. Food and  CC0 1.0; short quotations from the
   Drug Administration)                labels, which the FDA does not endorse
                                       here
   DrugCentral                         CC BY-SA 4.0
   Wikidata                            CC0 1.0
+  OnSIDES v3.1.1 (Tanaka et al.)     CC BY 4.0, doi:10.1016/j.medj.2025.100642
+
+The aggregate behaviour.json report under analysis/answer_keys/runs/
+uses Deep phenotypic profiling of neuroactive drugs in larval zebrafish,
+University of California, San Francisco, v0.1 (doi:10.5281/zenodo.10652682)
+and Gendelev et al., Supplementary Data 1 (doi:10.1038/s41467-024-54375-y),
+CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). We binned and
+averaged motion traces, compared neighbours across replicate groups and
+counted exact structure matches to ChEMBL 37 parents. No profiles or
+library structures are included.
+
+The triplets.json benchmark under analysis/answer_keys/ identifies parents
+from ChEMBL 37 (EMBL-EBI). Its structure and overlap annotations use the
+cohort export and retain the source terms above. Its action descriptions
+summarise US product labels via openFDA (SPL document IDs in the key).
+Transporter binding data are credited to Iversen (2006), Table 2,
+doi:10.1038/sj.bjp.0706428, after Tatsumi et al. and Wong et al.
+
+The indications.json snapshot under analysis/answer_keys/runs/ contains
+phase-4 MeSH identifiers from ChEMBL 37 (EMBL-EBI), grouped by parent and
+restricted to the catalogue. It retains CC BY-SA 3.0
+(https://creativecommons.org/licenses/by-sa/3.0/).
+
+The frozen OnSIDES answer sets in analysis/answer_keys/runs/ adapt OnSIDES
+(https://github.com/tatonetti-lab/onsides/releases/tag/v3.1.1,
+https://creativecommons.org/licenses/by/4.0/) to ingredient neighbour
+lists in two scopes. Their molecule identifiers come from ChEMBL 37.
+ADReCS v3.3 (Cai et al., doi:10.1093/nar/gku1066) is a local lookup.
+The answer sets contain no ontology or effect profiles.
 
 Share-alike terms mean a redistributed derivative of ChEMBL, GtoPdb or
 DrugCentral data must carry the same licence and credit its source. They are

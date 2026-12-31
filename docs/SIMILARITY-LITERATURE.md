@@ -4,6 +4,17 @@ Written 2026-10-13 against commit `86f0614` and the active build of 2026-10-11.
 **A review and a proposal; nothing in it is adopted.** Part 3's measurements
 are reproduced by `node analysis/answer_keys/audit.mjs`, which is read-only.
 
+**Since then (2026-10-13):** steps 1 and 2 of §4.3 are done and report beside
+the headline grade, never in its place. The repaired ATC key, the filtered
+reading, nDCG@10 and the agreement between keys are in
+[SIMILARITY-HARNESS.md](SIMILARITY-HARNESS.md) §13; FDA's classes as a third
+judge in §14. Steps 3 and 4 followed on 2026-10-14: the label adverse-effect
+key, the first judge sharing no input with the score, in §15, and the
+pre-registered pairwise key in §16. The figure at the top of Part 4 was
+redrawn to show the keys as built and what they found. The other figures
+below are those of the 1,335-entry build and are left as written; D21 has
+since grown the catalogue to 2,452 entries.
+
 This document asks two questions. The first is what published research says
 about each choice in the shared-target score, and especially what argues
 against it. The second is whether the answer key that grades the score can
@@ -330,9 +341,9 @@ including the text `scripts/cohort/status.py` writes into Status.
 
 ## 4. Better answer keys
 
-![Better answer keys: what a good key needs, the proposed order scored against it, and why the order runs as it does](figures/better-keys.svg)
+![Better answer keys: what a good key needs, the four keys as built with their grades, and what the five judges say about each scoring constant](figures/better-keys.svg)
 
-*The whole of this part in one picture: §4.1 is panel A, §4.2–4.3 are panels B and C. The marks in panel B are a judgement against §4.1's six properties, not a measurement.*
+*This part in one picture, redrawn on 2026-10-14 once all four steps were built: §4.1 is panel A; panel B is §4.3's order as built, each key with its grade on the D21 build and what it showed; panel C is the constant sweep under all five judges ([SIMILARITY-HARNESS.md](SIMILARITY-HARNESS.md) §15). The marks in panel B are a judgement against §4.1's six properties, not a measurement; the label key's mark for property 4 fell to "partly" once built, since it has graded credit but no negatives. The figure first drawn here, the proposal before any step was built, is in this file's history (f48ec0e).*
 
 ### 4.1 What a key should satisfy
 
@@ -400,7 +411,12 @@ and across levels *(snippet)*. Using ATC as a benchmark is common practice anywa
 ### 4.3 Proposed order
 
 Each step is its own change, and each reports beside the existing grade,
-never in place of it.
+never in place of it. Steps 1 and 2 were made on 2026-10-13
+([SIMILARITY-HARNESS.md](SIMILARITY-HARNESS.md) §13–14) and steps 3 and 4
+on 2026-10-14 (§15–16). Step 3 departs from the text below in one place:
+OnSIDES carries no MedDRA hierarchy, so the restriction to nervous-system
+and psychiatric terms goes through ADReCS, which states no open licence,
+and a second reading over every term stands beside it.
 
 **Step 1 — repair what is there (no new data).** In `harness.mjs`:
 
@@ -484,5 +500,9 @@ The same applies to each constant SIMILARITY-HARNESS.md lists as unvalidated.
   class name.
 - **Not measured here:** EPC and OnSIDES coverage of this catalogue, and
   whether any key in §4.2 agrees with ATC or MeSH more often than chance.
+  EPC's coverage and the agreement between ATC, MeSH and EPC were measured
+  in step 1 and 2 (SIMILARITY-HARNESS §13–14), OnSIDES's in step 3 (§15:
+  691 of the 2,452 entries have a single-ingredient label, and 409 a
+  nervous-system profile the key can ask about).
   Measuring that agreement between keys belongs in step 1. It is the ceiling
   any ranking can reach against them.

@@ -48,6 +48,9 @@ alone.
 | **BindingDB** | target *discovery* | ~97% of what it returns here is republished ChEMBL/PDSP; REST endpoint unreliable |
 | **PDSP Ki DB** | independent Ki measurements, strong for CNS | bulk CSV only, no query API, no per-row citation link |
 | **GtoPdb** | curated action (agonist, antagonist, …) on the receptor, channel and enzyme families this project is about | a ligand's Type can be carried onto secondary targets it was only screened at (vilazodone); anonymous bulk access announced to end |
+| **FDA pharmacologic classes (NLM RxNav)** | FDA's Established Pharmacologic Class, mechanism of action and physiologic effect, as an answer key for the similarity ranking; never shown, never evidence | US-labelled drugs only (627 of 2,452 entries have an EPC); RxNorm files a salt apart from its ingredient, and some ChEMBL forms as ingredients of their own (aminophylline); unpinned, so its version is recorded |
+| **OnSIDES** (v3.1.1, pinned) | the adverse effects drug labels list, read by a model into MedDRA terms, as the one answer key sharing no input with the score; never shown, never evidence | carries no MedDRA hierarchy; what it reads from a label varies a hundredfold between labels of one drug; reads some table headings as effects ("Nervous") |
+| **ADReCS** (v3.3, pinned) | MedDRA's SOC to PT tree with its codes, to say which OnSIDES terms are nervous-system or psychiatric | no open licence stated; read locally as a lookup, nothing of it leaves the database; LLTs only as names among a PT's synonyms |
 | **DailyMed** | the FDA marketing category of each US label ChEMBL cites for an Approved (D23) | a published label is not an approval: UNAPPROVED DRUG OTHER labels are published too; its API serves only current labels, so archived ones are read from the label page; some labels state no category at all; a label page can have an empty `<title>` |
 | **openFDA drug labels** | what the FDA's label of an approved product says it is for, read one label at a time (D29) | US only; the indication is free text, with no disease code, and names diseases it is *not* for too; labels of drugs no longer sold often carry no UNII or application number; an OTC monograph label is not an approval |
 | **RxNav** | the marketing category of a label DailyMed no longer serves, by the same set id (D24) | holds only labels whose NDCs RxNorm still keeps |
@@ -409,6 +412,101 @@ download. 2026.3.1's cache matches `curl` byte for byte.
 
 **The lesson** is invariant 1's, one layer down: a byte is only GtoPdb's if
 nothing between the server and the disk decided what it meant.
+---
+
+## 2026-10-14 — label effects from OnSIDES, and a hierarchy OnSIDES does not carry
+
+**What was added.** `scripts/resolve_cohort_label_effects.py` writes the
+adverse effects drug labels list into three tables of their own
+(`label_effect_molecules`, `label_effects`, `label_effect_terms`), as the
+data behind the fourth answer key (SIMILARITY-HARNESS §15). A molecule reaches
+its RxNorm ingredient by the FDA classes' route, from the same cache, and
+OnSIDES is keyed by the same ingredient ids. 691 of the 930 molecules with an
+ingredient have a single-ingredient label: 29,215 labels (27,420 US, 2,162 UK,
+1,359 Japanese, 311 EU), 5,343,059 effect rows read, 4,759 distinct terms.
+4,142 labels whose products reach two ingredients are not read, because a
+combination's effects belong to its partner as much as to the drug.
+
+**The hierarchy was the problem.** The key asks for nervous-system and
+psychiatric effects, and OnSIDES gives MedDRA terms with no hierarchy, since
+MedDRA's is licensed. Two routes were measured:
+
+- **Wikidata** (MedDRA ID, P3201, to MeSH, P486, to MeSH trees C10, F01, F03
+  and C23.888.592) reached 1,286 MedDRA ids in all, and 95 nervous-system or
+  psychiatric terms of the 4,800 the catalogue's labels use. It missed
+  *Depression*, *Hallucination*, *Confusion* and every LLT. Rejected.
+- **ADReCS v3.3** publishes MedDRA's SOC, HLGT, HLT and PT tree with its
+  codes. It places 2,416 terms by PT code and 1,885 LLTs by their exact name
+  among one PT's synonyms. 126 LLTs name several PTs ("Convulsion" is a
+  synonym of more than one seizure PT) and are never resolved to one; their
+  SOCs are the ones every candidate shares, which is all the key needs. 332
+  terms are unplaced. Adopted, read locally and pinned by sha256. The site
+  states no open licence, so the `onsides-all` key, which reads every term,
+  stands if it is ruled out.
+
+**The LLT step is a name match**, inside MedDRA's own vocabulary, where an
+LLT name is unique by design. It never reaches a molecule, so invariant 15 is
+not in play, and it is refused wherever it reaches more than one PT.
+
+**Two things OnSIDES does that a reader would not expect.**
+
+- **It reads table headings as effects.** The LLT "Nervous" appears 79,000
+  times, almost certainly from the heading "Nervous system disorders"; "Cl",
+  "P", "Gas" and "NGS" are of the same kind. They sit on nearly every label,
+  so the key's IDF weight gives them almost nothing. They are stored, not
+  removed: deciding what counts is the key's job.
+- **Labels of one drug differ a hundredfold in what it reads from them.**
+  Diazepam's 34 US labels yield a median of 4 effects each (repackager copies
+  of an old-format label), its 13 Japanese labels 49. Fentanyl's run from 17
+  (a UK injection) to over a thousand rows (US). The key's first rule, an
+  effect listed on half of a drug's labels, gave diazepam no effect at all and
+  morphine 6 of 146. It was replaced before the key graded anything by "on two
+  labels, or on the only one", the union OnSIDES's own examples take.
+
+**Two molecules can share an ingredient.** 24 ingredients are reached by two
+or three catalogue parents: a drug and its ester or salt that ChEMBL keeps
+apart and RxNorm files as one drug (haloperidol and haloperidol decanoate,
+prednisolone and three esters, candesartan and its cilexetil). Each gets the
+ingredient's rows; the key never offers one as the other's label neighbour.
+
+---
+
+## 2026-10-13 — FDA's classes, and theophylline lost to its own salt
+
+**What was added.** `scripts/resolve_cohort_fda_classes.py` writes FDA's
+Established Pharmacologic Class, mechanism of action and physiologic effect
+into `molecule_classes` as `fda_epc`, `fda_moa` and `fda_pe`, as a third
+answer key for the similarity ranking
+([SIMILARITY-LITERATURE.md](SIMILARITY-LITERATURE.md), step 2). The route is
+identifiers only: InChIKey to FDA UNII (the same file the MeSH backfills
+read), UNII to RxNorm, a salt's precise ingredient to its ingredient, and
+the ingredient's classes from RxClass, kept only where FDA's labels (FDASPL)
+or MED-RT (the Veterans Health Administration's reference terminology,
+which carries FDA's class terms) assert them for the ingredient
+itself. The classes stay in the database; the page does not show them.
+
+**What went wrong first.** The first rule read every identifier a molecule
+has, the parent's and every folded form's, and required them to reach one
+ingredient between them. That dropped 22 molecules as ambiguous, theophylline
+among them: ChEMBL folds aminophylline onto theophylline, and RxNorm files
+aminophylline as an ingredient of its own (RxCUI 689 against 10438). Neither
+source is wrong. A form ChEMBL folds for chemistry can be a product RxNorm
+keeps apart, and that says nothing about which drug the parent is.
+
+**The rule now.** The parent's own structure decides. A form is read only
+where the parent's UNIIs reach no ingredient, and the forms must then agree.
+That leaves 2 dropped, each ambiguous in itself: CHEMBL367149, whose one UNII
+RxNorm maps to two ingredients, and CHEMBL1161681, whose parent carries two
+UNIIs that reach two. 930 molecules reach one ingredient (911 by the parent,
+19 through a form), 627 have an EPC, 787 a MoA and 733 a PE.
+
+**What is not known.** 909 molecules have a UNII that RxNorm does not know
+(1,489 of the 2,879 UNIIs asked); most are presumably substances never
+marketed in the US, which is the key's stated limit, but nobody has looked.
+FDA's MoA mixes how a drug acts with how it is handled: sertraline is a
+*Cytochrome P450 2D6 Inhibitor* as well as a *Serotonin Uptake Inhibitor*.
+The backfill stores both; the answer key ignores the pharmacokinetic ones
+(`analysis/similarity_harness/fda_keys.json`).
 
 ## 2026-10-13 — PBF-509 had an article, and Wikidata could not say so
 

@@ -302,7 +302,7 @@ def node_test_count(pattern: str) -> int:
     if node is None:
         raise StatusError("node is not on PATH, so the viewer suites cannot be counted")
     proc = subprocess.run(
-        [node, "--test", pattern],
+        [node, "--test", "--test-reporter=tap", pattern],
         cwd=str(common.ROOT), capture_output=True, text=True,
     )
     totals = {k: int(v) for k, v in _NODE_TOTALS.findall(proc.stdout)}
@@ -330,7 +330,11 @@ def suite_figures() -> dict:
     # to run, and it picks this file up -- so a total here that left it out
     # would be a figure the documented command contradicts, which is precisely
     # the drift this module exists to stop.
-    harness = node_test_count("tests/similarity_harness.test.mjs")
+    # The rest of what that command runs - the harness, the pairwise key and
+    # the adoption rule's suites - is the whole run less the two viewer
+    # globs, so a new file is counted the day it lands rather than when
+    # someone remembers to name it here (adoption_rule.test.mjs was not).
+    harness = node_test_count("tests/*.test.mjs") - cohort - legacy
     return {
         "python_tests": python_test_count(),
         "viewer_cohort_tests": cohort,
@@ -357,26 +361,93 @@ def harness_figures() -> dict:
         raise StatusError(
             f"{GRAPH_DATA.name} is missing, so the similarity ranking cannot "
             "be graded. Run `python3 scripts/export_cohort.py` first.")
-    proc = subprocess.run(
-        [node, "analysis/similarity_harness/evaluate.mjs", "--json"],
-        cwd=str(common.ROOT), capture_output=True, text=True,
-    )
-    if proc.returncode != 0:
-        raise StatusError(
-            "the similarity harness failed:\n" + (proc.stderr or proc.stdout)[-2000:])
-    try:
-        got = json.loads(proc.stdout)
-    except json.JSONDecodeError as exc:
-        raise StatusError(
-            f"the similarity harness printed no JSON ({exc}):\n"
-            + (proc.stdout or proc.stderr)[-2000:]) from exc
+    def run(*args, script="analysis/similarity_harness/evaluate.mjs"):
+        proc = subprocess.run(
+            [node, script, "--json", *args],
+            cwd=str(common.ROOT), capture_output=True, text=True,
+        )
+        if proc.returncode != 0:
+            raise StatusError(
+                "the similarity harness failed:\n" + (proc.stderr or proc.stdout)[-2000:])
+        try:
+            return json.loads(proc.stdout)
+        except json.JSONDecodeError as exc:
+            raise StatusError(
+                f"the similarity harness printed no JSON ({exc}):\n"
+                + (proc.stdout or proc.stderr)[-2000:]) from exc
+
+    got = run()
+    # The repaired key reports beside the headline, never in its place
+    # (docs/SIMILARITY-LITERATURE.md, step 1).
+    rep = run("--key", "atc-repaired")
+    epc = run("--key", "epc")
+    # The first key sharing no input with the score (step 3), and the held-out
+    # pairwise key (step 4), read by its own script since no --key loads it.
+    ons = run("--key", "onsides")
+    pairs = run(script="analysis/answer_keys/pairs.mjs")
+    # What each grade can decide, stated beside it as coverage is
+    # (docs/ANSWER-KEYS-REVIEW.md §7, step 1): the smallest paired change in
+    # nDCG@10 each key can detect, with MRR retained for comparison.
+    resolution = run(script="analysis/answer_keys/resolution.mjs")
+    res = resolution["keys"]
+    rule = json.loads(
+        (common.ROOT / "analysis" / "answer_keys" / "adoption_rule.json").read_text(encoding="utf-8"))
+    if resolution["metric"] != rule["test"]["statistic"]:
+        raise StatusError("The resolution metric disagrees with the adoption rule.")
     return {
+        "rule_version": rule["version"],
+        "simm_ndcg": res["mesh"]["ndcg"],
+        "simm_class_ndcg": res["mesh"]["class_ndcg"],
+        "simm_ndcg_resolution": res["mesh"]["detectable"],
+        "sim_resolution": res["atc"]["mrr_detectable"],
+        "simr_resolution": res["atc-repaired"]["mrr_detectable"],
+        "simm_resolution": res["mesh"]["mrr_detectable"],
+        "sime_resolution": res["epc"]["mrr_detectable"],
+        "simo_resolution": res["onsides"]["mrr_detectable"],
+        "sim_class_mrr": got["class_mrr"],
+        "simr_class_mrr": rep["class_mrr"],
+        "sime_class_mrr": epc["class_mrr"],
+        "simo_version": ons["version"],
+        "simo_labelled": ons["labelled"],
+        "simo_scoreable": ons["scoreable"],
+        "simo_top1": ons["top1"],
+        "simo_mrr": ons["mrr"],
+        "simo_filtered_top1": ons["filtered"]["top1"],
+        "simo_filtered_mrr": ons["filtered"]["mrr"],
+        "simp_version": pairs["version"],
+        "simp_pairs": pairs["pairs"],
+        "simp_positive_asked": pairs["positive"]["asked"],
+        "simp_positive": pairs["positive"]["rate"],
+        "simp_negative_asked": pairs["negative"]["asked"],
+        "simp_negative": pairs["negative"]["rate"],
+        "simp_opposite_asked": pairs["opposite"]["asked"],
+        "simp_opposite": pairs["opposite"]["rate"],
+        "simp_ordering": pairs["ordering"]["auc"],
+        "sime_labelled": epc["labelled"],
+        "sime_classes": epc["classes"],
+        "sime_scoreable": epc["scoreable"],
+        "sime_top1": epc["top1"],
+        "sime_mrr": epc["mrr"],
+        "sime_filtered_top1": epc["filtered"]["top1"],
+        "sime_filtered_mrr": epc["filtered"]["mrr"],
         "sim_labelled": got["labelled"],
         "sim_classes": got["classes"],
         "sim_scoreable": got["scoreable"],
         "sim_unanswerable": got["unanswerable"],
         "sim_top1": got["top1"],
         "sim_mrr": got["mrr"],
+        "sim_filtered_top1": got["filtered"]["top1"],
+        "sim_filtered_mrr": got["filtered"]["mrr"],
+        "simr_version": rep["version"],
+        "simr_labelled": rep["labelled"],
+        "simr_classes": rep["classes"],
+        "simr_scoreable": rep["scoreable"],
+        "simr_top1": rep["top1"],
+        "simr_mrr": rep["mrr"],
+        "simr_ndcg": rep["ndcg"],
+        "simr_filtered_top1": rep["filtered"]["top1"],
+        "simr_filtered_mrr": rep["filtered"]["mrr"],
+        "simr_filtered_ndcg": rep["filtered"]["ndcg"],
     }
 
 
@@ -535,14 +606,14 @@ def render_status(fig: dict) -> str:
             suites are {_n(fig['node_tests'])}
             ({_n(fig['viewer_cohort_tests'])} cohort viewer,
             {_n(fig['viewer_legacy_tests'])} legacy viewer,
-            {_n(fig['harness_tests'])} similarity harness).
+            {_n(fig['harness_tests'])} similarity harness and answer keys).
         """),
 
         _para(f"""
             The similarity ranking is graded by
             `analysis/similarity_harness/evaluate.mjs` against ATC level-4
-            classes, which are the WHO's own grouping of drugs by how they
-            work and are read from `molecules.atc_level5` rather than written
+            classes, the WHO's own "chemical, pharmacological or therapeutic"
+            subgroups, read from `molecules.atc_level5` rather than written
             here: **top-1 {fig['sim_top1'] * 100:.1f}% and MRR
             {fig['sim_mrr']:.4f}** over {_n(fig['sim_scoreable'])} of
             {_n(fig['sim_labelled'])} labelled molecules in
@@ -550,8 +621,87 @@ def render_status(fig: dict) -> str:
             {_n(fig['sim_unanswerable'])} have no same-class peer anywhere in
             their list, which is a fact about ChEMBL's coverage rather than
             about the ranking, and is kept out of the rates for that reason. It
-            is a proxy and not ground truth — ATC groups partly by mechanism,
-            so the measure flatters any weighting term that rewards curation.
+            is a proxy and not ground truth: most of its classes group by
+            chemical structure, and where it does follow mechanism it reads the
+            same curation the score does, so it flatters any weighting term
+            that rewards curation.
+        """),
+
+        _para(f"""
+            Two readings sit beside that figure and do not replace it. Ranked
+            only among the molecules the key can judge, the same lists grade
+            **top-1 {fig['sim_filtered_top1'] * 100:.1f}% and MRR
+            {fig['sim_filtered_mrr']:.4f}**. The repaired ATC key
+            (v{fig['simr_version']}, `--key atc-repaired`) reads every ATC
+            level for peers, sets aside the residual, use and
+            non-pharmacological classes listed with their reasons in
+            `analysis/similarity_harness/atc_repaired.json`, and gives a
+            sibling class at level 3 half credit: over
+            {_n(fig['simr_scoreable'])} of {_n(fig['simr_labelled'])} questions
+            in {_n(fig['simr_classes'])} classes it grades top-1
+            {fig['simr_top1'] * 100:.1f}%, MRR {fig['simr_mrr']:.4f} and
+            nDCG@10 {fig['simr_ndcg']:.4f}, and filtered **top-1
+            {fig['simr_filtered_top1'] * 100:.1f}%, MRR
+            {fig['simr_filtered_mrr']:.4f} and nDCG@10
+            {fig['simr_filtered_ndcg']:.4f}**. FDA's Established
+            Pharmacologic Classes, a curator apart from WHO and ChEMBL
+            (`--key epc`, backfilled by
+            `scripts/resolve_cohort_fda_classes.py`), judge
+            {_n(fig['sime_scoreable'])} of {_n(fig['sime_labelled'])}
+            US-labelled molecules in {_n(fig['sime_classes'])} classes: top-1
+            {fig['sime_top1'] * 100:.1f}% and MRR {fig['sime_mrr']:.4f},
+            filtered **top-1 {fig['sime_filtered_top1'] * 100:.1f}% and MRR
+            {fig['sime_filtered_mrr']:.4f}**.
+        """),
+
+        _para(f"""
+            Two more judges are built from no source the score reads. The
+            nervous-system and
+            psychiatric effects drug labels list (v{fig['simo_version']},
+            `--key onsides`, from OnSIDES through
+            `scripts/resolve_cohort_label_effects.py`) make each of
+            {_n(fig['simo_labelled'])} molecules' five nearest label neighbours
+            its classmates: over {_n(fig['simo_scoreable'])} it grades top-1
+            {fig['simo_top1'] * 100:.1f}% and MRR {fig['simo_mrr']:.4f},
+            filtered **top-1 {fig['simo_filtered_top1'] * 100:.1f}% and MRR
+            {fig['simo_filtered_mrr']:.4f}**, low because label neighbours are
+            noisy and far above a shuffle of the same lists. The pre-registered
+            pairwise key (v{fig['simp_version']}, held out from every sweep,
+            `node analysis/answer_keys/pairs.mjs`) holds {_n(fig['simp_pairs'])}
+            sourced pairs: **{fig['simp_positive'] * 100:.1f}%** of
+            {_n(fig['simp_positive_asked'])} positive directions rank within
+            the top 10, **{fig['simp_negative'] * 100:.1f}%** of
+            {_n(fig['simp_negative_asked'])} known-unlike and
+            **{fig['simp_opposite'] * 100:.1f}%** of
+            {_n(fig['simp_opposite_asked'])} opposite directions stay out of
+            it, and a positive ranks above a negative or opposite
+            **{fig['simp_ordering'] * 100:.1f}%** of the time.
+        """),
+
+        _para(f"""
+            Adoption rule v{fig['rule_version']} grades the first ten results
+            with **nDCG@10**. MeSH scores **{fig['simm_ndcg']:.4f}** across
+            questions and {fig['simm_class_ndcg']:.4f} across classes. Its
+            estimated smallest detectable change is
+            **{fig['simm_ndcg_resolution']:.4f}** at 5% with 80% power.
+            `node analysis/answer_keys/resolution.mjs` reports this estimate
+            for each key. Both ATC keys are benchmarks only. Under
+            `analysis/answer_keys/adoption_rule.json`,
+            `node analysis/answer_keys/decide.mjs` requires a gain after Holm
+            correction from an OnSIDES key and from MeSH or an FDA key,
+            followed by one held-out pairwise confirmation.
+        """),
+
+        _para(f"""
+            For comparison with earlier builds, the estimated smallest
+            detectable changes in MRR are {fig['sim_resolution']:.4f} under ATC,
+            {fig['simr_resolution']:.4f} under the repaired key,
+            {fig['simm_resolution']:.4f} under MeSH,
+            {fig['sime_resolution']:.4f} under EPC and
+            {fig['simo_resolution']:.4f} under the nervous-system label key.
+            Class-averaged MRR is {fig['sim_class_mrr']:.4f} under ATC,
+            {fig['simr_class_mrr']:.4f} under the repaired key and
+            {fig['sime_class_mrr']:.4f} under EPC.
         """),
     ]
     return "\n\n".join(paragraphs)

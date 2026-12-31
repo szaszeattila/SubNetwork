@@ -1,0 +1,1882 @@
+{
+  "catalogue": {
+    "entries": 3291,
+    "built": "2026-10-16T14:54:31",
+    "release": "chembl_37"
+  },
+  "baseline_sha256": "92701dac0413de414d29b5675b90143d7a8552d5f8023e2ae67f99943d7d6392",
+  "rule": "1.1.0",
+  "metric": "nDCG@10",
+  "resamples": 10000,
+  "grouped_repeat_resamples": 100000,
+  "alpha": 0.05,
+  "coverage": {
+    "pe": 612,
+    "outside_epc": 193,
+    "outside_both_classes": 53,
+    "outside_all_other_keys": 27
+  },
+  "replay": {
+    "current": {
+      "fixed": {
+        "tests": 30,
+        "ordinary": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "grouped": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "repeat": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        }
+      },
+      "refit": {
+        "tests": 30,
+        "ordinary": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "grouped": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "repeat": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        }
+      }
+    },
+    "no_pe": {
+      "fixed": {
+        "tests": 30,
+        "ordinary": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "grouped": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "repeat": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        }
+      },
+      "refit": {
+        "tests": 24,
+        "ordinary": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "grouped": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": [
+            [
+              "evidence_curated",
+              "epc"
+            ]
+          ]
+        },
+        "repeat": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        }
+      }
+    },
+    "optional": {
+      "fixed": {
+        "tests": 30,
+        "ordinary": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "grouped": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "repeat": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        }
+      },
+      "refit": {
+        "tests": 30,
+        "ordinary": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "grouped": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "repeat": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        }
+      }
+    },
+    "optional_no_pe": {
+      "fixed": {
+        "tests": 30,
+        "ordinary": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "grouped": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "repeat": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        }
+      },
+      "refit": {
+        "tests": 24,
+        "ordinary": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "grouped": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": [
+            [
+              "evidence_curated",
+              "epc"
+            ]
+          ]
+        },
+        "repeat": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        }
+      }
+    },
+    "classes": {
+      "fixed": {
+        "tests": 30,
+        "ordinary": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "grouped": {
+          "qualifies": [
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "repeat": {
+          "qualifies": [
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        }
+      },
+      "refit": {
+        "tests": 18,
+        "ordinary": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "grouped": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": [
+            [
+              "evidence_curated",
+              "epc"
+            ],
+            [
+              "evidence_curated",
+              "pe"
+            ],
+            [
+              "species_exponent",
+              "mesh"
+            ]
+          ]
+        },
+        "repeat": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": [
+            [
+              "evidence_curated",
+              "epc"
+            ],
+            [
+              "evidence_curated",
+              "pe"
+            ],
+            [
+              "species_exponent",
+              "mesh"
+            ]
+          ]
+        }
+      }
+    },
+    "mesh_epc": {
+      "fixed": {
+        "tests": 30,
+        "ordinary": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "grouped": {
+          "qualifies": [
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "repeat": {
+          "qualifies": [
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        }
+      },
+      "refit": {
+        "tests": 12,
+        "ordinary": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "grouped": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": [
+            [
+              "evidence_curated",
+              "epc"
+            ],
+            [
+              "species_exponent",
+              "mesh"
+            ]
+          ]
+        },
+        "repeat": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": [
+            [
+              "evidence_curated",
+              "epc"
+            ],
+            [
+              "species_exponent",
+              "mesh"
+            ]
+          ]
+        }
+      }
+    },
+    "cns_only": {
+      "fixed": {
+        "tests": 30,
+        "ordinary": {
+          "qualifies": [
+            "evidence_curated"
+          ],
+          "changed_holm": []
+        },
+        "grouped": {
+          "qualifies": [
+            "evidence_curated"
+          ],
+          "changed_holm": []
+        },
+        "repeat": {
+          "qualifies": [
+            "evidence_curated"
+          ],
+          "changed_holm": []
+        }
+      },
+      "refit": {
+        "tests": 24,
+        "ordinary": {
+          "qualifies": [
+            "evidence_curated"
+          ],
+          "changed_holm": []
+        },
+        "grouped": {
+          "qualifies": [
+            "evidence_curated"
+          ],
+          "changed_holm": [
+            [
+              "evidence_curated",
+              "epc"
+            ]
+          ]
+        },
+        "repeat": {
+          "qualifies": [
+            "evidence_curated"
+          ],
+          "changed_holm": [
+            [
+              "evidence_curated",
+              "pe"
+            ]
+          ]
+        }
+      }
+    },
+    "all_only": {
+      "fixed": {
+        "tests": 30,
+        "ordinary": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "grouped": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "repeat": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        }
+      },
+      "refit": {
+        "tests": 24,
+        "ordinary": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": []
+        },
+        "grouped": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": [
+            [
+              "evidence_curated",
+              "epc"
+            ],
+            [
+              "evidence_curated",
+              "pe"
+            ],
+            [
+              "species_exponent",
+              "mesh"
+            ]
+          ]
+        },
+        "repeat": {
+          "qualifies": [
+            "evidence_curated",
+            "target_weight_broad",
+            "evidence_preliminary"
+          ],
+          "changed_holm": [
+            [
+              "evidence_curated",
+              "epc"
+            ],
+            [
+              "evidence_curated",
+              "pe"
+            ],
+            [
+              "species_exponent",
+              "mesh"
+            ]
+          ]
+        }
+      }
+    },
+    "require_both": {
+      "fixed": {
+        "tests": 30,
+        "ordinary": {
+          "qualifies": [
+            "evidence_curated"
+          ],
+          "changed_holm": []
+        },
+        "grouped": {
+          "qualifies": [
+            "evidence_curated"
+          ],
+          "changed_holm": []
+        },
+        "repeat": {
+          "qualifies": [
+            "evidence_curated"
+          ],
+          "changed_holm": []
+        }
+      },
+      "refit": {
+        "tests": 30,
+        "ordinary": {
+          "qualifies": [
+            "evidence_curated"
+          ],
+          "changed_holm": []
+        },
+        "grouped": {
+          "qualifies": [
+            "evidence_curated"
+          ],
+          "changed_holm": []
+        },
+        "repeat": {
+          "qualifies": [
+            "evidence_curated"
+          ],
+          "changed_holm": []
+        }
+      }
+    }
+  },
+  "comparisons": {
+    "onsides": {
+      "eligible_both": 152,
+      "scoreable": {
+        "pooled": 350,
+        "us": 134,
+        "rest": 134
+      },
+      "matched": 117,
+      "ingredients": 110,
+      "ndcg": {
+        "pooled": 0.23902713818993193,
+        "us": 0.18998291341775292,
+        "rest": 0.14685359212593682
+      },
+      "changes": {
+        "opposed_pair_factor": {
+          "pooled": {
+            "delta": -0.018611115284209147,
+            "p": 0.00029997000299970003,
+            "ci": [
+              -0.028544661571744574,
+              -0.008668448446067647
+            ],
+            "up": 5,
+            "down": 37,
+            "grouped": {
+              "p": 0.0024997500249975004,
+              "ci": [
+                -0.030659581478657626,
+                -0.0071793516779966775
+              ],
+              "repeat": {
+                "p": 0.001809981900180998
+              }
+            }
+          },
+          "us": {
+            "delta": -0.009882703668642339,
+            "p": 0.10238976102389762,
+            "ci": [
+              -0.02172381881276148,
+              0.002187634302477847
+            ],
+            "up": 11,
+            "down": 25,
+            "grouped": {
+              "p": 0.1324867513248675,
+              "ci": [
+                -0.022602646616881522,
+                0.002760392521298153
+              ],
+              "repeat": {
+                "p": 0.13424865751342488
+              }
+            }
+          },
+          "rest": {
+            "delta": -0.01269229282331603,
+            "p": 0.0098990100989901,
+            "ci": [
+              -0.022452725318759713,
+              -0.0030690408149573406
+            ],
+            "up": 8,
+            "down": 28,
+            "grouped": {
+              "p": 0.0226977302269773,
+              "ci": [
+                -0.02346024491982602,
+                -0.002389265866126413
+              ],
+              "repeat": {
+                "p": 0.02099979000209998
+              }
+            }
+          },
+          "us_minus_rest": {
+            "delta": 0.0028095891546736887,
+            "ci_group": [
+              -0.003949932988588302,
+              0.010068382645683065
+            ]
+          }
+        },
+        "evidence_curated": {
+          "pooled": {
+            "delta": 0.010481109636175413,
+            "p": 0.014598540145985401,
+            "ci": [
+              0.0023334652207341582,
+              0.019183390545258524
+            ],
+            "up": 24,
+            "down": 12,
+            "grouped": {
+              "p": 0.015998400159984,
+              "ci": [
+                0.0023101148080000803,
+                0.019118730377708597
+              ],
+              "repeat": {
+                "p": 0.018179818201817983
+              }
+            }
+          },
+          "us": {
+            "delta": -0.00044568971313346757,
+            "p": 0.92010798920108,
+            "ci": [
+              -0.008423697845552771,
+              0.007372023599352196
+            ],
+            "up": 15,
+            "down": 13,
+            "grouped": {
+              "p": 0.9103089691030897,
+              "ci": [
+                -0.008764849223333296,
+                0.0073098855594108305
+              ],
+              "repeat": {
+                "p": 0.9154308456915431
+              }
+            }
+          },
+          "rest": {
+            "delta": 0.0019777270901685513,
+            "p": 0.45565443455654436,
+            "ci": [
+              -0.0030797555288087516,
+              0.006872037935169478
+            ],
+            "up": 16,
+            "down": 7,
+            "grouped": {
+              "p": 0.44955504449555045,
+              "ci": [
+                -0.003182840647313799,
+                0.006888182646008028
+              ],
+              "repeat": {
+                "p": 0.45191548084519156
+              }
+            }
+          },
+          "us_minus_rest": {
+            "delta": -0.002423416803302018,
+            "ci_group": [
+              -0.008803927995113824,
+              0.0038064554877970335
+            ]
+          }
+        },
+        "evidence_multi": {
+          "pooled": {
+            "delta": -0.0070816740156052285,
+            "p": 0.07589241075892411,
+            "ci": [
+              -0.01609773296169559,
+              0.00017449710362277247
+            ],
+            "up": 13,
+            "down": 21,
+            "grouped": {
+              "p": 0.0800919908009199,
+              "ci": [
+                -0.016085008443962615,
+                0.00015700769930186833
+              ],
+              "repeat": {
+                "p": 0.08134918650813491
+              }
+            }
+          },
+          "us": {
+            "delta": -0.006627775265583558,
+            "p": 0.058994100589941006,
+            "ci": [
+              -0.015039134339015933,
+              -0.0003707335534200965
+            ],
+            "up": 9,
+            "down": 15,
+            "grouped": {
+              "p": 0.05699430056994301,
+              "ci": [
+                -0.01528652547227503,
+                -0.00029877432652707786
+              ],
+              "repeat": {
+                "p": 0.05922940770592294
+              }
+            }
+          },
+          "rest": {
+            "delta": 0.0003710594614205478,
+            "p": 0.8814118588141185,
+            "ci": [
+              -0.0048232041081600245,
+              0.005305359030368774
+            ],
+            "up": 14,
+            "down": 10,
+            "grouped": {
+              "p": 0.8905109489051095,
+              "ci": [
+                -0.00487487198425663,
+                0.005242571344509972
+              ],
+              "repeat": {
+                "p": 0.8892611073889262
+              }
+            }
+          },
+          "us_minus_rest": {
+            "delta": -0.006998834727004107,
+            "ci_group": [
+              -0.015556491747550399,
+              -0.000527186715200488
+            ]
+          }
+        },
+        "target_weight_broad": {
+          "pooled": {
+            "delta": -0.00018146120405785376,
+            "p": 0.9712028797120288,
+            "ci": [
+              -0.009723882917563691,
+              0.008662204601195475
+            ],
+            "up": 21,
+            "down": 14,
+            "grouped": {
+              "p": 0.9713028697130287,
+              "ci": [
+                -0.009953374249830858,
+                0.008488939340301304
+              ],
+              "repeat": {
+                "p": 0.971770282297177
+              }
+            }
+          },
+          "us": {
+            "delta": -0.0026763847324839775,
+            "p": 0.6006399360063993,
+            "ci": [
+              -0.01237645573846449,
+              0.005686966608020112
+            ],
+            "up": 18,
+            "down": 11,
+            "grouped": {
+              "p": 0.6036396360363964,
+              "ci": [
+                -0.012489972822702314,
+                0.005592537816105866
+              ],
+              "repeat": {
+                "p": 0.5972940270597294
+              }
+            }
+          },
+          "rest": {
+            "delta": 0.0026131564084062517,
+            "p": 0.37416258374162586,
+            "ci": [
+              -0.00287802122152067,
+              0.008325003226694015
+            ],
+            "up": 14,
+            "down": 9,
+            "grouped": {
+              "p": 0.37366263373662634,
+              "ci": [
+                -0.0029804971429558155,
+                0.008536526819387989
+              ],
+              "repeat": {
+                "p": 0.38082619173808263
+              }
+            }
+          },
+          "us_minus_rest": {
+            "delta": -0.005289541140890229,
+            "ci_group": [
+              -0.015248810740713985,
+              0.0032325053718043717
+            ]
+          }
+        },
+        "evidence_preliminary": {
+          "pooled": {
+            "delta": -0.0022732204095859527,
+            "p": 0.7198280171982802,
+            "ci": [
+              -0.014485236778484458,
+              0.01049523297915072
+            ],
+            "up": 27,
+            "down": 33,
+            "grouped": {
+              "p": 0.7325267473252675,
+              "ci": [
+                -0.014882850990730808,
+                0.010741665043269752
+              ],
+              "repeat": {
+                "p": 0.7338226617733823
+              }
+            }
+          },
+          "us": {
+            "delta": 0.0005355733189655029,
+            "p": 0.9335066493350664,
+            "ci": [
+              -0.011479187033494877,
+              0.013012252048437088
+            ],
+            "up": 25,
+            "down": 25,
+            "grouped": {
+              "p": 0.9342065793420657,
+              "ci": [
+                -0.011471394814900998,
+                0.012806174103675
+              ],
+              "repeat": {
+                "p": 0.9312406875931241
+              }
+            }
+          },
+          "rest": {
+            "delta": 0.008647043553625614,
+            "p": 0.09399060093990601,
+            "ci": [
+              -0.0013401490283734443,
+              0.019183419903512945
+            ],
+            "up": 30,
+            "down": 18,
+            "grouped": {
+              "p": 0.09919008099190081,
+              "ci": [
+                -0.0012434218763415063,
+                0.01899640315265324
+              ],
+              "repeat": {
+                "p": 0.0961590384096159
+              }
+            }
+          },
+          "us_minus_rest": {
+            "delta": -0.008111470234660119,
+            "ci_group": [
+              -0.01952321123199215,
+              0.0027921980604772244
+            ]
+          }
+        },
+        "species_exponent": {
+          "pooled": {
+            "delta": 0.0024630921070491404,
+            "p": 0.43715628437156284,
+            "ci": [
+              -0.00327443581865054,
+              0.008761216094850584
+            ],
+            "up": 16,
+            "down": 13,
+            "grouped": {
+              "p": 0.43825617438256176,
+              "ci": [
+                -0.0032931599918888544,
+                0.008613919529256489
+              ],
+              "repeat": {
+                "p": 0.43755562444375556
+              }
+            }
+          },
+          "us": {
+            "delta": 0.0008595641959896373,
+            "p": 0.7524247575242475,
+            "ci": [
+              -0.004198245404732263,
+              0.006100479711979122
+            ],
+            "up": 12,
+            "down": 10,
+            "grouped": {
+              "p": 0.7467253274672533,
+              "ci": [
+                -0.004221485425641177,
+                0.006023027660065578
+              ],
+              "repeat": {
+                "p": 0.7483425165748343
+              }
+            }
+          },
+          "rest": {
+            "delta": 0.004025183308236887,
+            "p": 0.19318068193180682,
+            "ci": [
+              -0.0010791640579208694,
+              0.010496701826177162
+            ],
+            "up": 12,
+            "down": 8,
+            "grouped": {
+              "p": 0.19788021197880212,
+              "ci": [
+                -0.0010873458295276143,
+                0.010202815331633785
+              ],
+              "repeat": {
+                "p": 0.1911780882191178
+              }
+            }
+          },
+          "us_minus_rest": {
+            "delta": -0.003165619112247251,
+            "ci_group": [
+              -0.010382601611055383,
+              0.0031400729678288546
+            ]
+          }
+        }
+      }
+    },
+    "onsides-all": {
+      "eligible_both": 379,
+      "scoreable": {
+        "pooled": 514,
+        "us": 336,
+        "rest": 333
+      },
+      "matched": 299,
+      "ingredients": 287,
+      "ndcg": {
+        "pooled": 0.2792608734556901,
+        "us": 0.25856444582361165,
+        "rest": 0.2232357307237731
+      },
+      "changes": {
+        "opposed_pair_factor": {
+          "pooled": {
+            "delta": -0.009631546954843001,
+            "p": 0.0036996300369963003,
+            "ci": [
+              -0.01615820711585969,
+              -0.0031668979593969904
+            ],
+            "up": 12,
+            "down": 47,
+            "grouped": {
+              "p": 0.0093990600939906,
+              "ci": [
+                -0.016743035713913525,
+                -0.0025784990030792636
+              ],
+              "repeat": {
+                "p": 0.00877991220087799
+              }
+            }
+          },
+          "us": {
+            "delta": -0.008252982225471002,
+            "p": 0.0201979802019798,
+            "ci": [
+              -0.015107018513376218,
+              -0.00118250202781365
+            ],
+            "up": 13,
+            "down": 41,
+            "grouped": {
+              "p": 0.0392960703929607,
+              "ci": [
+                -0.016064773155210665,
+                -0.000556965774105046
+              ],
+              "repeat": {
+                "p": 0.03845961540384596
+              }
+            }
+          },
+          "rest": {
+            "delta": -0.007638751206385448,
+            "p": 0.0017998200179982,
+            "ci": [
+              -0.012592728949446286,
+              -0.0030916276902314033
+            ],
+            "up": 9,
+            "down": 41,
+            "grouped": {
+              "p": 0.0037996200379962005,
+              "ci": [
+                -0.013068640389271857,
+                -0.0025699919045045335
+              ],
+              "repeat": {
+                "p": 0.003869961300386996
+              }
+            }
+          },
+          "us_minus_rest": {
+            "delta": -0.0006142310190855538,
+            "ci_group": [
+              -0.005297116698959391,
+              0.004063960143518712
+            ]
+          }
+        },
+        "evidence_curated": {
+          "pooled": {
+            "delta": 0.0074377265485001745,
+            "p": 0.0036996300369963003,
+            "ci": [
+              0.0025328465840624456,
+              0.012499938817498158
+            ],
+            "up": 56,
+            "down": 28,
+            "grouped": {
+              "p": 0.0025997400259974,
+              "ci": [
+                0.00238346134999711,
+                0.012516443017957095
+              ],
+              "repeat": {
+                "p": 0.0037799622003779963
+              }
+            }
+          },
+          "us": {
+            "delta": 0.006157871441324787,
+            "p": 0.0183981601839816,
+            "ci": [
+              0.0013318646993146924,
+              0.011374140839703383
+            ],
+            "up": 44,
+            "down": 21,
+            "grouped": {
+              "p": 0.015598440155984402,
+              "ci": [
+                0.0011969851126737777,
+                0.011325404572434295
+              ],
+              "repeat": {
+                "p": 0.01841981580184198
+              }
+            }
+          },
+          "rest": {
+            "delta": 0.000918689774041435,
+            "p": 0.6397360263973603,
+            "ci": [
+              -0.0028659894949402106,
+              0.004655796927201798
+            ],
+            "up": 38,
+            "down": 26,
+            "grouped": {
+              "p": 0.6313368663133687,
+              "ci": [
+                -0.002857477555432932,
+                0.004589909033932753
+              ],
+              "repeat": {
+                "p": 0.6386836131638683
+              }
+            }
+          },
+          "us_minus_rest": {
+            "delta": 0.005239181667283353,
+            "ci_group": [
+              0.0005774623172451038,
+              0.010247026340281764
+            ]
+          }
+        },
+        "evidence_multi": {
+          "pooled": {
+            "delta": -0.001601663975040749,
+            "p": 0.2666733326667333,
+            "ci": [
+              -0.004452542896865562,
+              0.0011938072106163005
+            ],
+            "up": 27,
+            "down": 36,
+            "grouped": {
+              "p": 0.2666733326667333,
+              "ci": [
+                -0.004392433561226855,
+                0.0011438906867127466
+              ],
+              "repeat": {
+                "p": 0.2669573304266957
+              }
+            }
+          },
+          "us": {
+            "delta": -0.0003885303508569773,
+            "p": 0.8196180381961804,
+            "ci": [
+              -0.003243959134035359,
+              0.0026709564009373085
+            ],
+            "up": 26,
+            "down": 29,
+            "grouped": {
+              "p": 0.8107189281071893,
+              "ci": [
+                -0.003250486291186074,
+                0.0026890780709953287
+              ],
+              "repeat": {
+                "p": 0.8130118698813011
+              }
+            }
+          },
+          "rest": {
+            "delta": -0.0007971887784759196,
+            "p": 0.5761423857614238,
+            "ci": [
+              -0.0035977685472333024,
+              0.0019782032164728696
+            ],
+            "up": 24,
+            "down": 26,
+            "grouped": {
+              "p": 0.581041895810419,
+              "ci": [
+                -0.0036203012878492182,
+                0.002002922420275721
+              ],
+              "repeat": {
+                "p": 0.5822041779582204
+              }
+            }
+          },
+          "us_minus_rest": {
+            "delta": 0.00040865842761894265,
+            "ci_group": [
+              -0.002921742975134618,
+              0.003992989835878748
+            ]
+          }
+        },
+        "target_weight_broad": {
+          "pooled": {
+            "delta": 0.005787997600522298,
+            "p": 0.018198180181981802,
+            "ci": [
+              0.0011710311944797347,
+              0.010835811684183131
+            ],
+            "up": 38,
+            "down": 24,
+            "grouped": {
+              "p": 0.0160983901609839,
+              "ci": [
+                0.0011422414949209246,
+                0.010733671008989473
+              ],
+              "repeat": {
+                "p": 0.017589824101758984
+              }
+            }
+          },
+          "us": {
+            "delta": 0.0006227913686444783,
+            "p": 0.7572242775722428,
+            "ci": [
+              -0.003163658422430819,
+              0.0044484701723772465
+            ],
+            "up": 27,
+            "down": 23,
+            "grouped": {
+              "p": 0.7569243075692431,
+              "ci": [
+                -0.0031470973127034852,
+                0.004497504726089452
+              ],
+              "repeat": {
+                "p": 0.7533224667753322
+              }
+            }
+          },
+          "rest": {
+            "delta": 0.0002455884648908254,
+            "p": 0.9143085691430857,
+            "ci": [
+              -0.004305934643080848,
+              0.004885675923683195
+            ],
+            "up": 27,
+            "down": 26,
+            "grouped": {
+              "p": 0.9176082391760824,
+              "ci": [
+                -0.004236533679814831,
+                0.004886577768533015
+              ],
+              "repeat": {
+                "p": 0.918590814091859
+              }
+            }
+          },
+          "us_minus_rest": {
+            "delta": 0.00037720290375365295,
+            "ci_group": [
+              -0.004040598537982548,
+              0.00489377810579141
+            ]
+          }
+        },
+        "evidence_preliminary": {
+          "pooled": {
+            "delta": 0.013178307798691998,
+            "p": 0.005099490050994901,
+            "ci": [
+              0.003991629314291975,
+              0.022754202018536902
+            ],
+            "up": 80,
+            "down": 60,
+            "grouped": {
+              "p": 0.006299370062993701,
+              "ci": [
+                0.0038349744227508006,
+                0.022903690518507
+              ],
+              "repeat": {
+                "p": 0.006149938500614994
+              }
+            }
+          },
+          "us": {
+            "delta": 0.008621207455540776,
+            "p": 0.05699430056994301,
+            "ci": [
+              -0.00027345403471493765,
+              0.017925593499667623
+            ],
+            "up": 66,
+            "down": 55,
+            "grouped": {
+              "p": 0.062193780621937804,
+              "ci": [
+                -0.00041213526965995625,
+                0.01798051606929748
+              ],
+              "repeat": {
+                "p": 0.06555934440655593
+              }
+            }
+          },
+          "rest": {
+            "delta": 0.004084931599593199,
+            "p": 0.34626537346265374,
+            "ci": [
+              -0.004428861872581826,
+              0.012806684133323597
+            ],
+            "up": 59,
+            "down": 59,
+            "grouped": {
+              "p": 0.34796520347965204,
+              "ci": [
+                -0.004365045833680588,
+                0.01268617031455857
+              ],
+              "repeat": {
+                "p": 0.35217647823521764
+              }
+            }
+          },
+          "us_minus_rest": {
+            "delta": 0.004536275855947575,
+            "ci_group": [
+              -0.003363107111915943,
+              0.01238920123105032
+            ]
+          }
+        },
+        "species_exponent": {
+          "pooled": {
+            "delta": 0.0001904712754239851,
+            "p": 0.912008799120088,
+            "ci": [
+              -0.0030010152119106176,
+              0.003570653387012573
+            ],
+            "up": 28,
+            "down": 26,
+            "grouped": {
+              "p": 0.9183081691830817,
+              "ci": [
+                -0.0031728275710681346,
+                0.0037100780784412525
+              ],
+              "repeat": {
+                "p": 0.9145508544914551
+              }
+            }
+          },
+          "us": {
+            "delta": 0.0024340045781739194,
+            "p": 0.17398260173982602,
+            "ci": [
+              -0.0008635641821617482,
+              0.005918345059421037
+            ],
+            "up": 29,
+            "down": 21,
+            "grouped": {
+              "p": 0.16058394160583941,
+              "ci": [
+                -0.0008891719235280918,
+                0.005993274418318961
+              ],
+              "repeat": {
+                "p": 0.17354826451735483
+              }
+            }
+          },
+          "rest": {
+            "delta": 0.002071148438104883,
+            "p": 0.22717728227177283,
+            "ci": [
+              -0.0008708264058998248,
+              0.005520182976190563
+            ],
+            "up": 35,
+            "down": 19,
+            "grouped": {
+              "p": 0.21577842215778423,
+              "ci": [
+                -0.0008538983964065496,
+                0.0054785146366571405
+              ],
+              "repeat": {
+                "p": 0.22219777802221977
+              }
+            }
+          },
+          "us_minus_rest": {
+            "delta": 0.0003628561400690369,
+            "ci_group": [
+              -0.0028013875680082618,
+              0.0036616497114053495
+            ]
+          }
+        }
+      }
+    }
+  },
+  "substitution": {
+    "pooled": {
+      "ordinary": {
+        "opposed_pair_factor": {
+          "better": [],
+          "worse": [
+            "mesh",
+            "epc",
+            "pe",
+            "onsides"
+          ],
+          "qualifies": false
+        },
+        "evidence_curated": {
+          "better": [
+            "mesh",
+            "epc",
+            "pe"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "evidence_multi": {
+          "better": [],
+          "worse": [],
+          "qualifies": false
+        },
+        "target_weight_broad": {
+          "better": [
+            "mesh",
+            "epc",
+            "pe"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "evidence_preliminary": {
+          "better": [
+            "mesh",
+            "epc",
+            "pe"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "species_exponent": {
+          "better": [
+            "mesh"
+          ],
+          "worse": [],
+          "qualifies": false
+        }
+      },
+      "grouped": {
+        "opposed_pair_factor": {
+          "better": [],
+          "worse": [
+            "mesh",
+            "epc",
+            "pe"
+          ],
+          "qualifies": false
+        },
+        "evidence_curated": {
+          "better": [
+            "mesh"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "evidence_multi": {
+          "better": [],
+          "worse": [],
+          "qualifies": false
+        },
+        "target_weight_broad": {
+          "better": [
+            "mesh",
+            "epc",
+            "pe"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "evidence_preliminary": {
+          "better": [
+            "mesh",
+            "pe"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "species_exponent": {
+          "better": [],
+          "worse": [],
+          "qualifies": false
+        }
+      },
+      "repeat": {
+        "opposed_pair_factor": {
+          "better": [],
+          "worse": [
+            "mesh",
+            "epc",
+            "pe",
+            "onsides"
+          ],
+          "qualifies": false
+        },
+        "evidence_curated": {
+          "better": [
+            "mesh"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "evidence_multi": {
+          "better": [],
+          "worse": [],
+          "qualifies": false
+        },
+        "target_weight_broad": {
+          "better": [
+            "mesh",
+            "epc",
+            "pe"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "evidence_preliminary": {
+          "better": [
+            "mesh",
+            "pe"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "species_exponent": {
+          "better": [],
+          "worse": [],
+          "qualifies": false
+        }
+      }
+    },
+    "us": {
+      "ordinary": {
+        "opposed_pair_factor": {
+          "better": [],
+          "worse": [
+            "mesh",
+            "epc",
+            "pe"
+          ],
+          "qualifies": false
+        },
+        "evidence_curated": {
+          "better": [
+            "mesh",
+            "epc",
+            "pe"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "evidence_multi": {
+          "better": [],
+          "worse": [],
+          "qualifies": false
+        },
+        "target_weight_broad": {
+          "better": [
+            "mesh",
+            "epc",
+            "pe"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "evidence_preliminary": {
+          "better": [
+            "mesh",
+            "epc",
+            "pe"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "species_exponent": {
+          "better": [
+            "mesh"
+          ],
+          "worse": [],
+          "qualifies": false
+        }
+      },
+      "grouped": {
+        "opposed_pair_factor": {
+          "better": [],
+          "worse": [
+            "mesh",
+            "epc",
+            "pe"
+          ],
+          "qualifies": false
+        },
+        "evidence_curated": {
+          "better": [
+            "mesh"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "evidence_multi": {
+          "better": [],
+          "worse": [],
+          "qualifies": false
+        },
+        "target_weight_broad": {
+          "better": [
+            "mesh",
+            "epc",
+            "pe"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "evidence_preliminary": {
+          "better": [
+            "mesh",
+            "pe"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "species_exponent": {
+          "better": [],
+          "worse": [],
+          "qualifies": false
+        }
+      },
+      "repeat": {
+        "opposed_pair_factor": {
+          "better": [],
+          "worse": [
+            "mesh",
+            "epc",
+            "pe"
+          ],
+          "qualifies": false
+        },
+        "evidence_curated": {
+          "better": [
+            "mesh"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "evidence_multi": {
+          "better": [],
+          "worse": [],
+          "qualifies": false
+        },
+        "target_weight_broad": {
+          "better": [
+            "mesh",
+            "epc",
+            "pe"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "evidence_preliminary": {
+          "better": [
+            "mesh",
+            "pe"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "species_exponent": {
+          "better": [],
+          "worse": [],
+          "qualifies": false
+        }
+      }
+    },
+    "rest": {
+      "ordinary": {
+        "opposed_pair_factor": {
+          "better": [],
+          "worse": [
+            "mesh",
+            "epc",
+            "pe",
+            "onsides-all"
+          ],
+          "qualifies": false
+        },
+        "evidence_curated": {
+          "better": [
+            "mesh",
+            "epc",
+            "pe"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "evidence_multi": {
+          "better": [],
+          "worse": [],
+          "qualifies": false
+        },
+        "target_weight_broad": {
+          "better": [
+            "mesh",
+            "epc",
+            "pe"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "evidence_preliminary": {
+          "better": [
+            "mesh",
+            "epc",
+            "pe"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "species_exponent": {
+          "better": [
+            "mesh"
+          ],
+          "worse": [],
+          "qualifies": false
+        }
+      },
+      "grouped": {
+        "opposed_pair_factor": {
+          "better": [],
+          "worse": [
+            "mesh",
+            "epc",
+            "pe"
+          ],
+          "qualifies": false
+        },
+        "evidence_curated": {
+          "better": [
+            "mesh"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "evidence_multi": {
+          "better": [],
+          "worse": [],
+          "qualifies": false
+        },
+        "target_weight_broad": {
+          "better": [
+            "mesh",
+            "epc",
+            "pe"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "evidence_preliminary": {
+          "better": [
+            "mesh",
+            "pe"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "species_exponent": {
+          "better": [],
+          "worse": [],
+          "qualifies": false
+        }
+      },
+      "repeat": {
+        "opposed_pair_factor": {
+          "better": [],
+          "worse": [
+            "mesh",
+            "epc",
+            "pe"
+          ],
+          "qualifies": false
+        },
+        "evidence_curated": {
+          "better": [
+            "mesh"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "evidence_multi": {
+          "better": [],
+          "worse": [],
+          "qualifies": false
+        },
+        "target_weight_broad": {
+          "better": [
+            "mesh",
+            "epc",
+            "pe"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "evidence_preliminary": {
+          "better": [
+            "mesh",
+            "pe"
+          ],
+          "worse": [],
+          "qualifies": false
+        },
+        "species_exponent": {
+          "better": [],
+          "worse": [],
+          "qualifies": false
+        }
+      }
+    }
+  }
+}

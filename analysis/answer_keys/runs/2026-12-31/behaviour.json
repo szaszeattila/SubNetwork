@@ -1,0 +1,107 @@
+{
+  "catalogue": {
+    "entries": 3291,
+    "built": "2026-10-16T14:54:31",
+    "release": "chembl_37"
+  },
+  "sha256": {
+    "41467_2024_54375_MOESM3_ESM.zip": "a082153f6a07150de2307ba192e348810579454257de00a03ecb3de0b6a2e75c",
+    "NT650_info.csv": "ced7afe12611adeb2b683015f8aff540d3121b14ef3be73092baf9bd9e6255bc",
+    "NT650_MI_data.npy.zip": "68fb5d35641cd3a8ee6d99a20e0c6b6e98413122f1d3f442882467097b105daa"
+  },
+  "rdkit": "2026.09.3",
+  "numpy": "2.6.0",
+  "unique_parent_keys": 2799,
+  "library_rows": 661,
+  "observed_codes": 660,
+  "wells": 6144,
+  "treatment_wells": 5280,
+  "runs": 64,
+  "wells_per_code": {
+    "5": 11,
+    "6": 43,
+    "7": 157,
+    "8": 226,
+    "9": 170,
+    "10": 53
+  },
+  "distinct_structures": 647,
+  "matched": 58,
+  "matched_wells": 472,
+  "questions": {
+    "epc": 21,
+    "mesh": 47,
+    "onsides": 21,
+    "onsides-all": 25,
+    "pe": 29
+  },
+  "outside_both_primary": 11,
+  "with_shared_target": 55,
+  "with_five_alternatives": 53,
+  "first_five": {
+    "screen": {
+      "min_wells_per_half": 2,
+      "identities": 647,
+      "mean_common": 0.42813,
+      "chance_common": 0.0387,
+      "none": 447,
+      "majority": 19,
+      "lists_with_ties": 0,
+      "self_first": [
+        66,
+        29
+      ]
+    },
+    "catalogue": {
+      "min_wells_per_half": 2,
+      "identities": 58,
+      "mean_common": 1.034483,
+      "chance_common": 0.438596,
+      "none": 13,
+      "majority": 5,
+      "lists_with_ties": 0,
+      "self_first": [
+        11,
+        6
+      ],
+      "reachable": {
+        "first": 47,
+        "second": 45,
+        "common": 22
+      }
+    }
+  },
+  "odd": {
+    "screen": {
+      "min_wells_per_half": 1,
+      "identities": 647,
+      "mean_common": 0.443586,
+      "chance_common": 0.0387,
+      "none": 440,
+      "majority": 12,
+      "lists_with_ties": 0,
+      "self_first": [
+        74,
+        65
+      ]
+    },
+    "catalogue": {
+      "min_wells_per_half": 1,
+      "identities": 58,
+      "mean_common": 0.724138,
+      "chance_common": 0.438596,
+      "none": 26,
+      "majority": 2,
+      "lists_with_ties": 0,
+      "self_first": [
+        7,
+        8
+      ],
+      "reachable": {
+        "first": 47,
+        "second": 44,
+        "common": 18
+      }
+    }
+  }
+}

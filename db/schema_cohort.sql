@@ -218,9 +218,10 @@ CREATE TABLE IF NOT EXISTS molecule_atc (
 -- similarity score.
 CREATE TABLE IF NOT EXISTS molecule_classes (
     parent_molregno  INTEGER NOT NULL REFERENCES molecules(parent_molregno),
-    source           TEXT NOT NULL,     -- 'atc' | 'usan' | 'mesh_pa' | 'mesh_struct'
+    source           TEXT NOT NULL,     -- 'atc' | 'usan' | 'mesh_pa' | 'mesh_struct' | 'fda_epc' | 'fda_moa' | 'fda_pe'
     code             TEXT NOT NULL,     -- ATC level-5 code, the stem as ChEMBL writes it ('-pramine'),
-                                        -- or a MeSH descriptor UI ('D000929')
+                                        -- a MeSH descriptor UI ('D000929'), or an FDA
+                                        -- class id from RxClass ('N0000175696')
     subgroup         TEXT NOT NULL DEFAULT '',  -- USAN sub-stem ('-tioxetine'), '' for none; '' for ATC
     label            TEXT,              -- ATC: WHO substance name; USAN: the stem's own annotation
     carriers         TEXT NOT NULL,     -- '|' joined ChEMBL ids of the forms that carry it;
@@ -228,7 +229,10 @@ CREATE TABLE IF NOT EXISTS molecule_classes (
                                         -- MeSH record ('UNII:3G6A5W338E|MeSH:D002110', a CAS after
                                         -- the UNII, or 'Wikidata:Q60235|MeSH:D002110'); for
                                         -- mesh_struct the form matched, its UNII and the molecule's
-                                        -- own MeSH record ('CHEMBL113|UNII:3G6A5W338E|MeSH:D002110')
+                                        -- own MeSH record ('CHEMBL113|UNII:3G6A5W338E|MeSH:D002110');
+                                        -- for fda_epc / fda_moa / fda_pe the UNIIs that reached the
+                                        -- RxNorm ingredient, the ingredient and the sources that
+                                        -- asserted the class ('UNII:QUC7NX6WMB|RxCUI:36437|FDASPL+MEDRT')
     PRIMARY KEY (parent_molregno, source, code, subgroup)
 );
 
@@ -237,8 +241,8 @@ CREATE TABLE IF NOT EXISTS molecule_classes (
 -- the MeSH actions above it. NULL where ChEMBL gives a stem no annotation of
 -- its own, rather than one borrowed from a member.
 CREATE TABLE IF NOT EXISTS class_labels (
-    source           TEXT NOT NULL,     -- 'atc' | 'usan' | 'mesh_pa' | 'mesh_struct'
-    code             TEXT NOT NULL,     -- 'N', 'N06', 'N06A', 'N06AA'; '-pramine'; 'D000929'
+    source           TEXT NOT NULL,     -- 'atc' | 'usan' | 'mesh_pa' | 'mesh_struct' | 'fda_epc' | 'fda_moa' | 'fda_pe'
+    code             TEXT NOT NULL,     -- 'N', 'N06', 'N06A', 'N06AA'; '-pramine'; 'D000929'; 'N0000175696'
     level            INTEGER,           -- ATC level 1-4; MeSH tree depth; NULL for a stem
     label            TEXT,
     parents          TEXT,              -- '|' joined codes of the classes directly above (mesh_pa, mesh_struct)
@@ -710,4 +714,48 @@ CREATE TABLE IF NOT EXISTS target_orthologues (
     runner_up_identity REAL,
     coverage           REAL,             -- shorter length / longer length
     status             TEXT NOT NULL     -- 'matched', or the rule that refused it
+);
+
+-- The adverse effects drug labels list, from OnSIDES (v3.1.1, pinned; a model's
+-- reading of US, UK, EU and Japanese labels into MedDRA terms), written only by
+-- scripts/resolve_cohort_label_effects.py. An answer key for the similarity
+-- harness and nothing else: never on the page, never evidence about a target,
+-- never part of the score (docs/SIMILARITY-LITERATURE.md, step 3).
+--
+-- A molecule reaches its RxNorm ingredient by the FDA classes' route (InChIKey
+-- -> UNII -> ingredient), and only labels whose products are that one
+-- ingredient are read: a combination's effects are its partner's too. Two
+-- molecules can share an ingredient (haloperidol and haloperidol decanoate),
+-- and then share every row here.
+CREATE TABLE IF NOT EXISTS label_effect_molecules (
+    parent_molregno  INTEGER PRIMARY KEY REFERENCES molecules(parent_molregno),
+    rxcui            TEXT NOT NULL,     -- the RxNorm ingredient
+    n_labels         INTEGER NOT NULL,  -- its single-ingredient labels in OnSIDES
+    labels_by_source TEXT NOT NULL      -- the same, by country ('JP:2|UK:4|US:120')
+);
+
+-- One row per molecule and effect: on how many of the molecule's labels it
+-- appears, and in which sections (OnSIDES's AR adverse reactions, BW boxed
+-- warning, WP warnings and precautions, NA a label not split into sections).
+CREATE TABLE IF NOT EXISTS label_effects (
+    parent_molregno  INTEGER NOT NULL REFERENCES molecules(parent_molregno),
+    effect           TEXT NOT NULL,     -- a MedDRA code: the PT where the term reaches one,
+                                        -- else the OnSIDES term's own (label_effect_terms)
+    n_labels         INTEGER NOT NULL,
+    sections         TEXT NOT NULL,     -- '|' joined, 'AR|WP'
+    PRIMARY KEY (parent_molregno, effect)
+);
+
+-- How each OnSIDES term the catalogue's labels use was placed in MedDRA's
+-- hierarchy, which OnSIDES does not carry: through ADReCS v3.3 (pinned), by PT
+-- code, or for an LLT by its exact name among one PT's synonyms. An LLT naming
+-- several PTs is never resolved to one of them.
+CREATE TABLE IF NOT EXISTS label_effect_terms (
+    term             TEXT PRIMARY KEY,  -- the MedDRA code OnSIDES gives
+    term_type        TEXT NOT NULL,     -- 'PT' | 'LLT'
+    name             TEXT NOT NULL,
+    effect           TEXT NOT NULL,     -- what label_effects counts it as
+    placement        TEXT NOT NULL,     -- 'pt' | 'llt_one' | 'llt_several' | 'unplaced'
+    socs             TEXT               -- '|' joined MedDRA SOC codes; for llt_several those
+                                        -- every candidate PT shares; NULL when unplaced
 );

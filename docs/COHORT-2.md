@@ -612,7 +612,7 @@ only Preliminary ones, 13 only the broader layer, 3 only retained observations,
 and 76 no eligible evidence in ChEMBL 37. The ATC grade goes from 32.7% to
 31.7% top-1 and MRR 0.4607 to 0.4467; with the 221 skipped in each list it is
 32.4% and 0.4589, so most of the fall is a judge that cannot label them
-([SIMILARITY-HARNESS.md](SIMILARITY-HARNESS.md) §13).
+([SIMILARITY-HARNESS.md](SIMILARITY-HARNESS.md) §18).
 
 **Left open.** The 410 rows of the two sections already in the catalogue carry
 no listing, so their pages do not cite the wiki. And
@@ -671,7 +671,7 @@ ChEMBL preferred name, so the wiki's name is their label. The ATC grade goes
 from 31.7% to 32.0% top-1 and MRR 0.4467 to 0.4477; with all 296 skipped in
 each list it is 32.7% and 0.4601, the D21 build's own grade, so what the
 listing costs the ranking is again the judge's
-([SIMILARITY-HARNESS.md](SIMILARITY-HARNESS.md) §13).
+([SIMILARITY-HARNESS.md](SIMILARITY-HARNESS.md) §18).
 
 How the 296 sit against Wikipedia, Wikidata, TripSit and PsychonautWiki is in
 [NOOTROPIC-WIKI-COMPARISON.md](NOOTROPIC-WIKI-COMPARISON.md), *The listed
@@ -742,7 +742,7 @@ to 30.3% top-1 and MRR 0.4477 to 0.4343, under both floors in
 each list it is 33.5% and 0.4646, above the D26 build's 32.7% and 0.4601 the
 same way. So the floors now grade with listed entries skipped
 (`skippingListed`, `evaluate.mjs --skip-listed`), and were not lowered
-([SIMILARITY-HARNESS.md](SIMILARITY-HARNESS.md) §13).
+([SIMILARITY-HARNESS.md](SIMILARITY-HARNESS.md) §18).
 
 **Left open.** The catalogue now holds Wikipedia's psychoactive and
 designer-drug categories wholesale where ChEMBL has a structure, which includes
