@@ -1,0 +1,54 @@
+{
+  "version": "2.0.0",
+  "frozen": "2026-12-31",
+  "source": "docs/ANSWER-KEYS-RULE-V2.md",
+  "changelog": [
+    {
+      "version": "2.0.0",
+      "date": "2026-12-31",
+      "change": "From v1.1.0 to a grouped MeSH and EPC screen with a minimum gain on both, separate diagnostics and one pairwise and triplet confirmation."
+    }
+  ],
+  "primary": ["mesh", "epc"],
+  "diagnostic": ["pe", "onsides", "onsides-all"],
+  "benchmarks": ["atc", "atc-repaired"],
+  "test": {
+    "statistic": "nDCG@10",
+    "pairing": "candidate minus current on identical questions and reachable sets, unfiltered, graded, one build",
+    "aggregation": "mean over questions",
+    "groups": { "class": "first eligible sorted class", "onsides": "RxNorm ingredient" },
+    "p_value": "two-sided sign flips of group sums against zero",
+    "resamples": 100000,
+    "sign_seed": 17,
+    "bootstrap_seed": 19,
+    "alpha": 0.05,
+    "correction": "Holm over all registered candidates times all primary keys, separately over all candidates times all diagnostic keys"
+  },
+  "screen": {
+    "min_delta_inclusive": 0.010,
+    "require": "each primary key passes Holm and the minimum gain",
+    "conflict": "reject on any primary loss, flag diagnostic losses without veto",
+    "selection": "largest minimum primary delta among qualifiers, then registration order"
+  },
+  "controls": {
+    "keys": ["use", "structure"],
+    "flag": "control delta >= key delta > 0 on common questions",
+    "veto": false
+  },
+  "confirmation": {
+    "when": "once after committing the single selection, no runner-up",
+    "rate_tolerance": 1e-12,
+    "pairs": {
+      "version": "1.0.0",
+      "directions": { "positive": 232, "negative": 160, "opposite": 94 },
+      "no_worse": ["negative", "opposite", "ordering"]
+    },
+    "triplets": {
+      "version": "1.0.0",
+      "questions": 141,
+      "anchors": 64,
+      "strict_gain": ["correct", "anchor_mean"],
+      "ties_correct": false
+    }
+  }
+}

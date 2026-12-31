@@ -1143,3 +1143,15 @@ diagnostic. `power.mjs` uses the five adoption keys. `resolution.mjs`
 includes the two additional ATC benchmarks. In JSON, `metric` identifies
 the units of the paired results. The `ndcg` and `mrr` arrays in a decision
 cell give the current and candidate values in that order.
+
+## 21. Prospective adoption rule v2.0.0 (2026-12-31)
+
+[Step 8](ANSWER-KEYS-RULE-V2.md) freezes a grouped test and minimum
+gain for MeSH and EPC. PE and both OnSIDES scopes have a separate
+diagnostic correction. Use and structure controls flag possible
+confounding. A single selected change must preserve the three pairwise
+readings and improve triplet ordering by question and by anchor.
+
+The [executable specification](../analysis/answer_keys/README.md#step-8-prospective-adoption-rule-v200)
+uses synthetic tests. No setting has been graded under v2. The §20 command
+and its rule file stay at v1.1.0 to reproduce the dated analyses.

@@ -66,6 +66,7 @@ Three things about it are load-bearing and easy to undo by accident:
   A custom sweep tests the keys named in `--key` together. Only
   `../answer_keys/decide.mjs` applies the five-key rule. The two ATC
   benchmarks are available for diagnostics and excluded from that rule.
+  For new comparisons use the [v2 protocol](../../docs/ANSWER-KEYS-RULE-V2.md).
   MRR remains available for comparison.
 - **The historical benchmark is ATC level 4**, read from `molecules.atc_level5`. The
   `X` classes are dropped: `N06AX` is "other antidepressants", a group defined

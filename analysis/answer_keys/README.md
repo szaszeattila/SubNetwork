@@ -173,6 +173,40 @@ same questions per scope. The US minus non-US interval resamples paired
 ingredient groups. In `substitution` each reading replaces both label
 columns in a fresh 30-test family. Neither confirmation key is graded.
 
+## Step 8. Prospective adoption rule v2.0.0
+
+Read the [frozen protocol](../../docs/ANSWER-KEYS-RULE-V2.md) before
+registering settings. [adoption_rule_v2.json](adoption_rule_v2.json)
+and [rule_v2.mjs](rule_v2.mjs) specify the decision. Run the synthetic
+checks without any ranking data or held-out answers.
+
+```bash
+node --test tests/adoption_rule_v2.test.mjs
+```
+
+The module exposes three functions. It has no default sweep or command
+that opens a holdout.
+
+1. After checking build and reachable candidate identities, call
+   `groupedCell(candidate, name, key, before, after)` on paired harness
+   grades for each registered change and each of the five keys. Archive
+   the cells with the step 4 and 5 diagnostics.
+2. `screen(candidates, cells)` takes the registered names in order and
+   all cells. It returns two separately corrected families, flags,
+   verdicts and one selection or null. Archive that decision before
+   confirmation.
+3. `confirm(result, candidate, read)` accepts the recorded selection.
+   Only then does it call `read(candidate)` for both summaries. Return
+   `pairs` with its version and the before and after `gradePairs` summaries,
+   and `triplets` with its version and the output of `compare`. Use the
+   original viewers with numerical scores for triplets. The harness's
+   slim memoised rows omit scores. Archive the result even on failure.
+   One-time use depends on this record across runs.
+
+The v1.1.0 rule file, `decide.mjs` and the dated runs retain
+their original meaning. Do not use v1.1.0 to select or confirm a v2
+candidate.
+
 ## Historical ATC audit
 
 Read-only. Asks what the ATC answer key in

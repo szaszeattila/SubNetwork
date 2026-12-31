@@ -1,6 +1,6 @@
 # Answer key roadmap
 
-December 31, 2026 · [Current rule v1.1.0](SIMILARITY-HARNESS.md#20-graded-ndcg10-and-five-adoption-keys-2026-12-29)
+December 31, 2026 · [Prospective rule v2.0.0](ANSWER-KEYS-RULE-V2.md) · [Baseline rule v1.1.0](SIMILARITY-HARNESS.md#20-graded-ndcg10-and-five-adoption-keys-2026-12-29)
 
 The ranking is intended to find shared pharmacological action. A better
 score against a drug class or a label can also come from shared use, chemical
@@ -20,9 +20,15 @@ It remains unscored.
 Removing PE or making OnSIDES optional left all six screening decisions
 unchanged. No label gain passed the corrected tests on both regulator
 groups. On the matched questions, even the pooled labels showed no
-significant gain after correction. Step 8 will specify
-the rule and independent confirmation before evaluating new settings.
-The current rule and ranking remain unchanged.
+significant gain after correction.
+
+**[Step 8 completed on December 31](ANSWER-KEYS-RULE-V2.md).**
+Rule v2.0.0 requires a grouped, Holm-corrected gain of at least 0.010
+nDCG@10 on both MeSH and EPC. PE and the two label scopes are diagnostic.
+Shared use and structure raise review flags. Only one selected setting
+can proceed to pairwise and triplet confirmation. We froze the rule
+without testing settings or scoring either holdout. The ranking is
+unchanged. Step 9 assesses behavioural datasets.
 
 ## Order of work
 

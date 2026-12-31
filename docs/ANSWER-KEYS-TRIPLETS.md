@@ -72,7 +72,8 @@ The exact two-sided McNemar result on discordant items is descriptive.
 Repeated anchors, molecules and related questions violate independence.
 Even six flips all in one direction only give a nominal two-sided 0.03125.
 This benchmark cannot establish equivalence from an unchanged result.
-Step 8 determines how confirmation affects adoption.
+[Step 8](ANSWER-KEYS-RULE-V2.md#one-confirmation-for-the-selected-change)
+requires gains in both the number correct and the mean across anchors.
 
 ## Frozen benchmark v1.0.0
 
@@ -179,4 +180,5 @@ The key is versioned in the repository. Holding it out depends on keeping
 its contents out of tuning. The CLI requires an explicit confirmation and
 accepts one setting. It cannot prevent repeated runs. Record the selected
 change and its justification before confirmation, then archive that single
-result. Rule v1.1.0 still uses the earlier pairwise key.
+result. Rule v1.1.0 used the pairwise key alone.
+Rule v2.0.0 requires both checks for the same selection.

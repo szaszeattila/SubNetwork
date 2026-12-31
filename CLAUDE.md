@@ -305,10 +305,10 @@ analysis/answer_keys/     what the ATC answer key calls a miss, and whether it
                           out of every sweep, and what the keys can resolve,
                           how reliable and how confounded they are
                           (docs/ANSWER-KEYS-REVIEW.md); adoption_rule.json,
-                          the versioned rule a constant changes under, and
-                          decide.mjs, which applies it. The independently
-                          reviewed triplets are held out of sweeps and
-                          v1.1.0 (docs/ANSWER-KEYS-TRIPLETS.md). Read-only.
+                          the v1.1.0 rule reproduced by decide.mjs, and
+                          adoption_rule_v2.json with rule_v2.mjs for new
+                          comparisons (docs/ANSWER-KEYS-RULE-V2.md). Pairs
+                          and triplets are held out of sweeps. Read-only.
 analysis/cohort1/         the read-only analysis behind COHORT-REPORT.md
 analysis/mesh_route_b/    MeSH actions through the FDA UNII against the PubChem
                           route (docs/MESH-ACTIONS-ROUTE-B.md); read-only
@@ -766,9 +766,11 @@ MRR is 0.3882 under ATC, 0.4271 under the repaired key and 0.5156 under EPC.
 <!-- END GENERATED: cohort-status -->
 
 The [five-key baseline](docs/ANSWER-KEYS-BASELINE.md) uses the October
-export with FDA and label inputs rebuilt on December 30. Its grouped tests
-are diagnostic. The [roadmap](docs/ANSWER-KEYS-ROADMAP.md) records what
-remains before any change to the adoption rule.
+export with FDA and label inputs rebuilt on December 30. Status and
+`decide.mjs` describe v1.1.0. For new comparisons follow the frozen
+[step 8 rule v2.0.0](docs/ANSWER-KEYS-RULE-V2.md). It requires grouped
+gains on MeSH and EPC, then one pairwise and triplet confirmation.
+The [roadmap](docs/ANSWER-KEYS-ROADMAP.md) records the evidence behind it.
 
 Three browser measurements sit outside the block because they were taken once,
 in Chrome, against a 4.03 MB payload: parse and index in 216 ms, selecting a

@@ -42,7 +42,8 @@ export function groupedTest(before, after, key, B, repeat = 0) {
   return groupedDeltas(ids, deltas, key, B, repeat);
 }
 
-export function groupedDeltas(ids, deltas, key, B, repeat = 0) {
+export function groupedDeltas(ids, deltas, key, B, repeat = 0,
+  { sign_seed = 17, bootstrap_seed = 19 } = {}) {
   const byGroup = groupsOf(ids, deltas, key);
   const groups = [...byGroup.values()], names = [...byGroup.keys()];
   const sum = (xs) => xs.reduce((a, b) => a + b, 0);
@@ -50,12 +51,12 @@ export function groupedDeltas(ids, deltas, key, B, repeat = 0) {
   const omit = groups.length > 1 ? totals.map((t, i) =>
     (total - t) / (ids.length - groups[i].length)) : [];
   const range = omit.length ? [Math.min(...omit), Math.max(...omit)] : null;
-  return { p: signFlip(totals, mulberry32(17), B),
+  return { p: signFlip(totals, mulberry32(sign_seed), B),
     // A second seed and more draws distinguish borderline calls from stable
     // ones. This separate family has no role in either primary verdict.
     ...(repeat ? { repeat: { p: signFlip(totals, mulberry32(23), repeat) } } : {}),
     groups_with_change: totals.filter((t) => t !== 0).length,
-    ci: bootstrap(groups, mulberry32(19), B),
+    ci: bootstrap(groups, mulberry32(bootstrap_seed), B),
     leave_one_out: range, omitted_groups: range && range.map((d) => names[omit.indexOf(d)]) };
 }
 
