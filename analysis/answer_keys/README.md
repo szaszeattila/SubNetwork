@@ -122,6 +122,31 @@ python3 analysis/answer_keys/control_inputs.py > indications.json
 cmp indications.json "$out/indications.json"
 ```
 
+## Step 6. Held-out triplets
+
+[Protocol, review and coverage](../../docs/ANSWER-KEYS-TRIPLETS.md).
+The first check validates the frozen digest, identities, sources, reviews
+and adjudicated choices offline. The second reconstructs eligibility on
+the step 5 export, with its FDA rebuild, frozen answers and RDKit version.
+Neither computes scores.
+
+```bash
+node analysis/answer_keys/triplets.mjs --check
+SUBNETWORK_KEY_DB="$PWD/db/cache/answer_keys/inputs.sqlite" \
+  PATH="$PWD/db/cache/step5-env/bin:$PATH" node analysis/answer_keys/triplet_audit.mjs
+```
+
+The audit checks the original input hashes against the dated step 5
+report. It uses the viewer’s visible target IDs and the same full-versus-zero
+classification as the controls, including unjudged and half-credit exclusions.
+
+Only after selecting one setting independently, use
+`node analysis/answer_keys/triplets.mjs --confirm constant=value` once.
+Use the same build for both settings. Inspect the overall and overlapping
+challenge summaries. Ties count separately and fail strict ordering.
+`descriptive_p` treats the discordant items as independent and is
+descriptive only. Neither the sweep nor `decide.mjs` uses this key.
+
 ## Historical ATC audit
 
 Read-only. Asks what the ATC answer key in

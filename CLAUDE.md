@@ -306,7 +306,9 @@ analysis/answer_keys/     what the ATC answer key calls a miss, and whether it
                           how reliable and how confounded they are
                           (docs/ANSWER-KEYS-REVIEW.md); adoption_rule.json,
                           the versioned rule a constant changes under, and
-                          decide.mjs, which applies it. Read-only.
+                          decide.mjs, which applies it. The independently
+                          reviewed triplets are held out of sweeps and
+                          v1.1.0 (docs/ANSWER-KEYS-TRIPLETS.md). Read-only.
 analysis/cohort1/         the read-only analysis behind COHORT-REPORT.md
 analysis/mesh_route_b/    MeSH actions through the FDA UNII against the PubChem
                           route (docs/MESH-ACTIONS-ROUTE-B.md); read-only

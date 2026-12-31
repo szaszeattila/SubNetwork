@@ -23,6 +23,13 @@ under analysis/ - stay under their sources' own terms:
   Wikidata                            CC0 1.0
   OnSIDES v3.1.1 (Tanaka et al.)     CC BY 4.0, doi:10.1016/j.medj.2025.100642
 
+The triplets.json benchmark under analysis/answer_keys/ identifies parents
+from ChEMBL 37 (EMBL-EBI). Its structure and overlap annotations use the
+cohort export and retain the source terms above. Its action descriptions
+summarise US product labels via openFDA (SPL document IDs in the key).
+Transporter binding data are credited to Iversen (2006), Table 2,
+doi:10.1038/sj.bjp.0706428, after Tatsumi et al. and Wong et al.
+
 The indications.json snapshot under analysis/answer_keys/runs/ contains
 phase-4 MeSH identifiers from ChEMBL 37 (EMBL-EBI), grouped by parent and
 restricted to the catalogue. It retains CC BY-SA 3.0

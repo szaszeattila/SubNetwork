@@ -64,7 +64,7 @@ export function share(a, b) {
   return false;
 }
 
-function inputs(data, file) {
+export function inputs(data, file) {
   const bytes = readFileSync(file), indications = JSON.parse(bytes);
   if (indications.release !== catalogue(data).release || indications.phase !== 4) {
     throw new HarnessError("Indication snapshot requires the same ChEMBL release and phase 4");
@@ -128,13 +128,18 @@ export function comparisons(answers, others, width) {
   return totals;
 }
 
-export function classify(key, query, candidates) {
+export function binaryJudgements(key, query, candidates) {
   const peers = key.peersOf(query), answers = [], others = [];
   for (const row of candidates) {
     if (key.judged && !key.judged(row.id, query)) continue;
     if (peers.has(row.id)) answers.push(row);
     else if (!key.gain || key.gain(query, peers, row.id) === 0) others.push(row);
   }
+  return { answers, others };
+}
+
+export function classify(key, query, candidates) {
+  const { answers, others } = binaryJudgements(key, query, candidates);
   const totals = comparisons(answers, others, variants.length);
   if (key.moaOf) {
     // A stricter subset of the EPC hard cases. Require positive annotation

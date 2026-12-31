@@ -7,14 +7,15 @@ score against a drug class or a label can also come from shared use, chemical
 structure or the same curated information appearing on both sides. We need
 to measure those possibilities before changing ranking weights.
 
-**Steps 1–5 completed on December 30.** The [first three steps](ANSWER-KEYS-BASELINE.md)
+**Steps 1–6 completed on December 30.** The [first three steps](ANSWER-KEYS-BASELINE.md)
 cover the five-key baseline, frozen OnSIDES answers, regulator comparison
 and grouped sensitivity checks. The [step 4 evidence comparison](ANSWER-KEYS-EVIDENCE.md)
 shows how much the scores and coverage depend on curation. The
 [step 5 controls](ANSWER-KEYS-CONTROLS.md) flagged shared use on all
-six OnSIDES comparisons. Step 6 is next, with particular attention to
-cases where structural similarity and mechanism disagree. No ranking
-change has been adopted.
+six OnSIDES comparisons. The [step 6 triplet benchmark](ANSWER-KEYS-TRIPLETS.md)
+is frozen with 141 independently reviewed questions across 64 anchors.
+It remains unscored. Step 7 reassesses PE and mandatory OnSIDES support.
+No ranking change has been adopted.
 
 ## Order of work
 
