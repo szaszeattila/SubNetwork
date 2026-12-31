@@ -8,7 +8,9 @@ The rest remains a proposal. No scoring constant or page behaviour changed.
 **Update, 2026-12-31.** [Rule v2.0.0](ANSWER-KEYS-RULE-V2.md)
 screens on MeSH and EPC, reports PE and both label scopes separately,
 and treats the controls as flags. It requires pairwise and triplet
-confirmation on one selection.
+confirmation on one selection. The [step 9 assessment](ANSWER-KEYS-BEHAVIOUR.md)
+found usable zebrafish profiles but too few repeatable, reachable
+neighbours to proceed with the pilot proposed in §3.3.
 
 The original proposal follows. It asks the question the user put on 2026-11-16:
 setting aside what is already built, what would be the best keys for grading

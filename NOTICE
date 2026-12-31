@@ -23,6 +23,15 @@ under analysis/ - stay under their sources' own terms:
   Wikidata                            CC0 1.0
   OnSIDES v3.1.1 (Tanaka et al.)     CC BY 4.0, doi:10.1016/j.medj.2025.100642
 
+The aggregate behaviour.json report under analysis/answer_keys/runs/
+uses Deep phenotypic profiling of neuroactive drugs in larval zebrafish,
+University of California, San Francisco, v0.1 (doi:10.5281/zenodo.10652682)
+and Gendelev et al., Supplementary Data 1 (doi:10.1038/s41467-024-54375-y),
+CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). We binned and
+averaged motion traces, compared neighbours across replicate groups and
+counted exact structure matches to ChEMBL 37 parents. No profiles or
+library structures are included.
+
 The triplets.json benchmark under analysis/answer_keys/ identifies parents
 from ChEMBL 37 (EMBL-EBI). Its structure and overlap annotations use the
 cohort export and retain the source terms above. Its action descriptions

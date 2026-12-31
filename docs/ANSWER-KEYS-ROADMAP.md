@@ -28,7 +28,13 @@ nDCG@10 on both MeSH and EPC. PE and the two label scopes are diagnostic.
 Shared use and structure raise review flags. Only one selected setting
 can proceed to pairwise and triplet confirmation. We froze the rule
 without testing settings or scoring either holdout. The ranking is
-unchanged. Step 9 assesses behavioural datasets.
+unchanged.
+
+**[Step 9 completed on December 31](ANSWER-KEYS-BEHAVIOUR.md).**
+We deferred a behavioural pilot. Full InChIKeys linked 58 catalogue
+parents to the randomized DeepFish screen. The two splits left 22 and
+18 parents with a behavioural neighbour that both halves selected and
+the graph could reach. Rule v2.0.0 and the holdouts remain unchanged.
 
 ## Order of work
 

@@ -771,6 +771,9 @@ export with FDA and label inputs rebuilt on December 30. Status and
 [step 8 rule v2.0.0](docs/ANSWER-KEYS-RULE-V2.md). It requires grouped
 gains on MeSH and EPC, then one pairwise and triplet confirmation.
 The [roadmap](docs/ANSWER-KEYS-ROADMAP.md) records the evidence behind it.
+The [step 9 assessment](docs/ANSWER-KEYS-BEHAVIOUR.md) deferred the
+behavioural pilot because few neighbours repeated across wells and
+shared a visible target with the query.
 
 Three browser measurements sit outside the block because they were taken once,
 in Chrome, against a 4.03 MB payload: parse and index in 216 ms, selecting a

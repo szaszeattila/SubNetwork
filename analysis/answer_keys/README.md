@@ -207,6 +207,47 @@ The v1.1.0 rule file, `decide.mjs` and the dated runs retain
 their original meaning. Do not use v1.1.0 to select or confirm a v2
 candidate.
 
+## Step 9. Behavioural datasets
+
+The [assessment](../../docs/ANSWER-KEYS-BEHAVIOUR.md) compares replicate
+halves of the randomized NT-650 screen. It never computes the viewer's
+ranking. Use the step 5 export and December 30 FDA inputs, including
+`SUBNETWORK_KEY_DB` for the separate rebuild. The two OnSIDES question
+sets come from the frozen file. Download only the library supplement and
+the two aligned [DeepFish files](https://zenodo.org/records/10652682)
+into the ignored cache (about 489 MB).
+
+```bash
+cache=db/cache/step9
+mkdir -p "$cache"
+uv venv "$cache/env" --python 3.12
+uv pip install --python "$cache/env/bin/python" rdkit==2026.9.3 numpy==2.6.0
+base=https://pmc-oa-opendata.s3.amazonaws.com/PMC11570628.1
+file=41467_2024_54375_MOESM3_ESM.zip
+curl -fL --retry 4 "$base/$file" -o "$cache/$file"
+for file in NT650_info.csv NT650_MI_data.npy.zip; do
+  curl -fL --retry 4 -C - "https://zenodo.org/records/10652682/files/$file?download=1" -o "$cache/$file"
+done
+"$cache/env/bin/python" -m unittest discover -s tests -p test_answer_key_behaviour.py
+"$cache/env/bin/python" analysis/answer_keys/behaviour.py > "$cache/behaviour.json"
+diff -u analysis/answer_keys/runs/2026-12-31/behaviour.json "$cache/behaviour.json"
+```
+
+The same Zenodo files are available at
+`https://zenodo.org/api/records/10652682/files/<filename>/content`.
+Keep the ZIPs intact. The motion archive stores the uncompressed size
+modulo 2³². After verifying the pinned SHA-256, the reader restores
+the size in memory and checks the NPY shape and ZIP CRC while streaming.
+The names in the CSV play no part in matching.
+
+`behaviour_catalogue.mjs` reads the five keys' eligible queries and
+the visible targets of each molecule. `behaviour.py` counts shared
+neighbours per query within the full screen and within the exact
+parent matches. `self_first` gives the number of queries whose own
+profile in the other half was a closest match, first forward and then
+in reverse. `reachable.common` requires one neighbour shared by both
+halves that also shares a target with the query.
+
 ## Historical ATC audit
 
 Read-only. Asks what the ATC answer key in
